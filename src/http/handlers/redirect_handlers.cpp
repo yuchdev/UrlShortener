@@ -109,6 +109,41 @@ void incrementRedirectStats(const Link& link)
     url_shortener::updateLinkAndInvalidateCache(updated);
 }
 
+/**
+ * @brief Builds the response for an active link whose stored
+ * `target_url` is unusable as a `Location` header value.
+ *
+ * Defense-in-depth for data persisted before the validator rejected
+ * control bytes (CWE-113 / CWE-93): the link resolved to an active
+ * state, so a 404 would misreport it as missing — instead a 500 is
+ * returned, reflecting that the server holds structurally unusable
+ * stored data for a real slug. A 500 click event is emitted to keep
+ * analytics consistent with the other redirect error paths. The
+ * offending URL value is never logged.
+ * @param req Current request, for version/request-id propagation.
+ * @param config Server configuration for the error envelope.
+ * @param is_tls `true` on HTTPS connections.
+ * @param slug Resolved slug, for the emitted click event.
+ * @param link Resolved active link carrying the unusable target.
+ * @return A 500 `internal_error` API error response.
+ */
+BeastResponse unusableTargetError(
+    const BeastRequest& req,
+    const ::ServerConfig& config,
+    const bool is_tls,
+    const std::string& slug,
+    const std::optional<Link>& link)
+{
+    emitClickEvent(req, config, slug, link, 500);
+    return url_shortener::makeApiErrorResponse(
+        req,
+        config,
+        is_tls,
+        500,
+        "internal_error",
+        "Link temporarily unavailable");
+}
+
 BeastResponse linkStateError(
     const BeastRequest& req,
     const ::ServerConfig& config,
@@ -196,6 +231,14 @@ BeastResponse handlePrefixedRedirect(
             "Request blocked by policy hook");
     }
 
+    // Defense in depth: never write a control-byte-bearing target into the
+    // Location header, even if it was stored before the validator rejected
+    // such bytes (CWE-113 response splitting). Single cheap byte scan; the
+    // fast path is otherwise unchanged.
+    if (url_shortener::containsUnsafeUrlControlBytes(link->target_url)) {
+        return unusableTargetError(req, config, is_tls, slug, link);
+    }
+
     incrementRedirectStats(*link);
 
     const auto redirect_status = url_shortener::redirectStatusFor(*link);
@@ -237,6 +280,14 @@ BeastResponse handleRootRedirect(
             429,
             "feature_not_enabled",
             "Request blocked by policy hook");
+    }
+
+    // Defense in depth: never write a control-byte-bearing target into the
+    // Location header, even if it was stored before the validator rejected
+    // such bytes (CWE-113 response splitting). Single cheap byte scan; the
+    // fast path is otherwise unchanged.
+    if (url_shortener::containsUnsafeUrlControlBytes(link->target_url)) {
+        return unusableTargetError(req, config, is_tls, slug, link);
     }
 
     incrementRedirectStats(*link);
