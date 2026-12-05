@@ -58,6 +58,7 @@ using url_shortener::commands::CommandResponse;
 using url_shortener::commands::format_csv_row;
 using url_shortener::commands::JobRunner;
 using url_shortener::commands::JobRunnerOptions;
+using url_shortener::commands::line_status;
 using url_shortener::commands::LineSource;
 using url_shortener::commands::LinkListFilter;
 using url_shortener::commands::LinkPage;
@@ -290,6 +291,87 @@ BOOST_AUTO_TEST_CASE(path_special_files_rejected)
         BOOST_TEST(is_rejected(LineSource::from_path(name, allow_policy()),
                                "invalid_field"));
     }
+#endif
+}
+
+// Type: unit (descriptor-backed filesystem policy).
+// Scenario: Linux procfs is rejected through direct and aliased paths with and
+//   without a root; ordinary empty files and rootless symlinks remain readable.
+// On failure first check: descriptor fstatfs and the rooted openat walk.
+BOOST_AUTO_TEST_CASE(path_procfs_and_regular_aliases)
+{
+    TempDir dir;
+    const fs::path empty = dir.path / "empty.csv";
+    write_file(empty, "");
+    for (const auto& policy : {allow_policy(), rooted_policy(dir.path)}) {
+        auto result = LineSource::from_path(empty.string(), policy);
+        BOOST_REQUIRE(std::holds_alternative<LineSource>(result));
+        std::string line;
+        BOOST_CHECK(std::get<LineSource>(result).next(line, 100)
+                    == line_status::eof);
+    }
+
+#ifndef _WIN32
+    std::error_code ec;
+    const fs::path regular = dir.path / "regular.csv";
+    write_file(regular, "ordinary\n");
+    const fs::path ordinary_alias = dir.path / "ordinary-alias.csv";
+    fs::create_symlink(regular, ordinary_alias, ec);
+    if (!ec) {
+        auto result =
+            LineSource::from_path(ordinary_alias.string(), allow_policy());
+        BOOST_REQUIRE(std::holds_alternative<LineSource>(result));
+        std::string line;
+        BOOST_CHECK(std::get<LineSource>(result).next(line, 100)
+                    == line_status::line);
+        BOOST_TEST(line == "ordinary");
+        BOOST_TEST(is_rejected(LineSource::from_path(ordinary_alias.string(),
+                                                     rooted_policy(dir.path)),
+                               "invalid_field"));
+    }
+
+#    ifdef __linux__
+    const fs::path proc_root = "/proc/self";
+    const fs::path proc_file = proc_root / "environ";
+    if (fs::exists(proc_file)) {
+        BOOST_TEST(is_rejected(
+            LineSource::from_path(proc_file.string(), allow_policy()),
+            "invalid_field"));
+        BOOST_TEST(is_rejected(
+            LineSource::from_path(proc_file.string(), rooted_policy(proc_root)),
+            "invalid_field"));
+        ec.clear();
+        const fs::path proc_alias = dir.path / "proc-alias";
+        fs::create_symlink(proc_file, proc_alias, ec);
+        if (!ec) {
+            BOOST_TEST(is_rejected(
+                LineSource::from_path(proc_alias.string(), allow_policy()),
+                "invalid_field"));
+            BOOST_TEST(
+                is_rejected(LineSource::from_path(proc_alias.string(),
+                                                  rooted_policy(dir.path)),
+                            "invalid_field"));
+        }
+        ec.clear();
+        const fs::path root_alias = dir.path / "proc-root-alias";
+        fs::create_directory_symlink(proc_root, root_alias, ec);
+        if (!ec) {
+            BOOST_TEST(is_rejected(
+                LineSource::from_path((root_alias / "environ").string(),
+                                      rooted_policy(root_alias)),
+                "invalid_field"));
+        }
+    }
+    const fs::path sys_root = "/sys/kernel";
+    const fs::path sys_file = sys_root / "uevent_seqnum";
+    std::ifstream sys_probe(sys_file);
+    if (sys_probe.is_open() && fs::is_regular_file(sys_file)) {
+        BOOST_TEST(std::holds_alternative<LineSource>(
+            LineSource::from_path(sys_file.string(), allow_policy())));
+        BOOST_TEST(std::holds_alternative<LineSource>(
+            LineSource::from_path(sys_file.string(), rooted_policy(sys_root))));
+    }
+#    endif
 #endif
 }
 

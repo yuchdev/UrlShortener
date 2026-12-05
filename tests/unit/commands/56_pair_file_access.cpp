@@ -5,8 +5,12 @@
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
+#include <ios>
+#include <istream>
+#include <streambuf>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -14,6 +18,12 @@
 
 #ifndef _WIN32
 #    include <sys/stat.h>
+#    ifdef __linux__
+#        include <cerrno>
+
+#        include <fcntl.h>
+#        include <unistd.h>
+#    endif
 #endif
 
 #include "url_shortener/commands/pair_file_access.hpp"
@@ -28,9 +38,31 @@ using url_shortener::commands::line_status;
 using url_shortener::commands::LineSource;
 using url_shortener::commands::PathError;
 using url_shortener::commands::PathPolicy;
+using url_shortener::commands::read_bounded_line;
 
 namespace
 {
+
+/// Simulates an input stream that fails after an optional initial chunk.
+class failing_streambuf final : public std::streambuf
+{
+public:
+    explicit failing_streambuf(std::string initial)
+        : m_initial(std::move(initial))
+    {
+        char* first = m_initial.data();
+        setg(first, first, first + m_initial.size());
+    }
+
+protected:
+    int_type underflow() override
+    {
+        throw std::ios_base::failure("simulated read error");
+    }
+
+private:
+    std::string m_initial;
+};
 
 /// A capability that permits local paths with no root jail.
 PathPolicy allow_policy()
@@ -182,6 +214,61 @@ BOOST_FIXTURE_TEST_CASE(read_empty_file, TempDirFixture)
     std::string line;
     BOOST_TEST((src.next(line, kMaxImportLineBytes) == line_status::eof));
 }
+
+// Type: unit (read error propagation).
+// Scenario: streambuf errors before or during a line become io_error and do
+// not expose a partial line, including an error while peeking after CR.
+// On failure first check: badbit handling in read_bounded_line.
+BOOST_AUTO_TEST_CASE(read_bounded_line_reports_stream_errors)
+{
+    for (const std::string initial : {"", "partial", "partial\r"}) {
+        failing_streambuf buffer(initial);
+        std::istream in(&buffer);
+        std::string line = "old";
+        const auto status = read_bounded_line(in, line, 100);
+        BOOST_TEST((status == line_status::io_error));
+        BOOST_TEST(in.bad());
+        BOOST_TEST(line.empty());
+    }
+}
+
+#ifdef __linux__
+// Type: integration (Linux securityfs).
+// Scenario: when the AppArmor control file permits an open but rejects reads
+// with EINVAL, both rooted and rootless sources report io_error rather than
+// EOF. On failure first check: fd_streambuf::underflow and stream badbit
+// handling.
+BOOST_AUTO_TEST_CASE(read_kernel_file_error_is_not_eof)
+{
+    const fs::path file = "/sys/kernel/security/apparmor/.load";
+    const int fd = ::open(file.c_str(), O_RDONLY | O_NONBLOCK | O_CLOEXEC);
+    if (fd < 0) {
+        BOOST_TEST_MESSAGE("AppArmor control file not readable; skipping");
+        return;
+    }
+    struct stat st
+    {
+    };
+    char ch;
+    const bool rejects_read = ::fstat(fd, &st) == 0 && S_ISREG(st.st_mode)
+        && ::read(fd, &ch, 1) < 0 && errno == EINVAL;
+    ::close(fd);
+    if (!rejects_read) {
+        BOOST_TEST_MESSAGE("AppArmor EINVAL read not available; skipping");
+        return;
+    }
+    for (const auto& policy :
+         {allow_policy(), rooted_policy(file.parent_path())})
+    {
+        auto result = LineSource::from_path(file.string(), policy);
+        BOOST_REQUIRE(std::holds_alternative<LineSource>(result));
+        std::string line = "old";
+        BOOST_TEST((std::get<LineSource>(result).next(line, 100)
+                    == line_status::io_error));
+        BOOST_TEST(line.empty());
+    }
+}
+#endif
 
 // Type: unit (resource bound).
 // Scenario: a line exactly at the cap is accepted; one byte over is too_long
