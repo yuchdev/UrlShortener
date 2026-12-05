@@ -75,7 +75,8 @@ std::string formatTimestamp(
  * resolution.
  * @param value String to parse.
  * @return The parsed UTC time point; `std::nullopt` if `value` does not
- * conform to the format above or carries an out-of-range calendar field.
+ * conform to the format above, carries an out-of-range calendar field, or
+ * cannot be represented by the platform's `time_t` and `system_clock`.
  */
 std::optional<std::chrono::system_clock::time_point> parseRfc3339Zulu(
     const std::string& value);

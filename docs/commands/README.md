@@ -196,7 +196,8 @@ written). Types: `string`, `bool`, `int`, `timestamp`, `list<string>`,
 `YYYY-MM-DDTHH:MM:SS`, optionally `.` plus 1-9 fractional digits, then a
 mandatory uppercase `Z`. Numeric offsets, lowercase `t`/`z`, date-only values,
 impossible calendar dates (e.g. `2026-02-29`) and leap second `:60` are
-rejected.
+rejected. Timestamps must also fit the platform's `time_t` and
+`system_clock` range.
 
 ### 3.1 Link commands (existing behavior, now envelope-addressable)
 

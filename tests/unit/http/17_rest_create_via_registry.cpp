@@ -257,7 +257,7 @@ BOOST_AUTO_TEST_CASE(create_all_optional_fields_round_trip)
 {
     const std::string body =
         R"({"url":"https://example.com/full","slug":"c17full",)"
-        R"("redirect_type":"permanent","expires_at":"2999-01-01T00:00:00Z",)"
+        R"("redirect_type":"permanent","expires_at":"2099-01-01T00:00:00Z",)"
         R"("enabled":false,"tags":["alpha","beta"],)"
         R"("metadata":{"team":"core","tier":"gold"},)"
         R"("campaign":{"name":"cn","source":"cs","medium":"cm",)"

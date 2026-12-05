@@ -196,15 +196,15 @@ BOOST_AUTO_TEST_CASE(patch_expires_at_set_null_clears_absent_keeps)
 {
     create_link("p19expiry");
 
-    patch("p19expiry", R"({"expires_at":"2999-01-01T00:00:00Z"})");
+    patch("p19expiry", R"({"expires_at":"2099-01-01T00:00:00Z"})");
     BOOST_TEST(preview_body("p19expiry").find(
-                   "\"expires_at\":\"2999-01-01T00:00:00Z\"")
+                   "\"expires_at\":\"2099-01-01T00:00:00Z\"")
                != std::string::npos);
 
     // An unrelated field change (absent expires_at) keeps the expiry.
     patch("p19expiry", R"({"enabled":true})");
     BOOST_TEST(preview_body("p19expiry").find(
-                   "\"expires_at\":\"2999-01-01T00:00:00Z\"")
+                   "\"expires_at\":\"2099-01-01T00:00:00Z\"")
                != std::string::npos);
 
     // Explicit null clears it.

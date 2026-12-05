@@ -359,14 +359,14 @@ BOOST_AUTO_TEST_CASE(characterize_patch_expires_at_set_then_cleared)
     auto set_expiry = dispatch(make_request(
         bhttp::verb::patch,
         "/api/v1/links/lhcharpatch03",
-        "{\"expires_at\":\"2999-01-01T00:00:00Z\"}"));
+        "{\"expires_at\":\"2099-01-01T00:00:00Z\"}"));
     BOOST_TEST(set_expiry.result_int() == 200);
 
     // expires_at is not part of serializeLink(); it is observable via preview.
     auto preview_set = dispatch(make_request(
         bhttp::verb::get,
         "/api/v1/links/lhcharpatch03/preview"));
-    BOOST_TEST(preview_set.body().find("\"expires_at\":\"2999-01-01T00:00:00Z\"") != std::string::npos);
+    BOOST_TEST(preview_set.body().find("\"expires_at\":\"2099-01-01T00:00:00Z\"") != std::string::npos);
 
     auto clear_expiry = dispatch(make_request(
         bhttp::verb::patch,
