@@ -4,6 +4,7 @@
 #include <condition_variable>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -117,12 +118,13 @@ struct RepositoryLinkStoreOptions
  * `findById`, `slugExists`, `update`, `invalidateCache`) are safe to
  * call concurrently; they forward through the thread-safe collaborators
  * (`m_repo_`, `m_l1_`, `m_cache_`). `recordRedirect`, merge-on-load, and
- * `flush_stats` coordinate on `m_stats_mutex_`, which guards `m_pending_`
- * only and is never held across repository I/O. The flusher thread is
- * the only thread that calls the repository from inside `flush_stats`
- * during normal operation; the request threads never do.
+ * `flush_stats` coordinate on `m_stats_mutex_`, which is never held across
+ * repository I/O. `m_flush_mutex_` serializes flush transitions with
+ * management-page read-plus-overlay snapshots; redirect requests do not take
+ * it. The flusher thread is the only thread that calls the repository from
+ * inside `flush_stats` during normal operation; the request threads never do.
  *
- * Two mutexes, with a strict lock order:
+ * Three mutexes, with a strict lock order:
  * 1. `m_write_mutex_` (coarse "store write" lock) is held by `create`,
  *    `update`, and by `flush_stats` **around each slug's**
  *    read-modify-write (per slug, released between slugs so a long flush
@@ -136,14 +138,16 @@ struct RepositoryLinkStoreOptions
  *    **not** take `m_write_mutex_`: the redirect fast path stays O(1)
  *    with no new lock (C10), and reads remain independent of writers
  *    (last-writer-wins on the repository).
- * 2. `m_stats_mutex_` (fine "pending map" lock) guards `m_pending_` only.
+ * 2. `m_flush_mutex_` serializes flush cycles with list-page read/overlay
+ *    snapshots. It is not taken by the redirect path.
+ * 3. `m_stats_mutex_` (fine "pending map" lock) guards `m_pending_` only.
  *
- * Lock order is `m_write_mutex_` **then** `m_stats_mutex_`, and never the
- * reverse: the only nesting is `flush_stats`/`create`/`update` holding
- * `m_write_mutex_` and then briefly taking `m_stats_mutex_` (via the swap
- * / `requeue_delta` / `merge`). `m_stats_mutex_` is never held while
- * taking `m_write_mutex_` and never held across repository I/O. This
- * makes the pair deadlock-free. The *cross-process* lost-update window
+ * Flush operations acquire `m_flush_mutex_` before `m_write_mutex_` and
+ * `m_stats_mutex_`; management-page reads acquire `m_flush_mutex_` before
+ * `m_stats_mutex_`. Create/update use `m_write_mutex_` before
+ * `m_stats_mutex_`. `m_stats_mutex_` is never held while taking either outer
+ * mutex or across repository I/O. This makes the locks deadlock-free. The
+ * *cross-process* lost-update window
  * (two processes flushing the same slug) is unaffected and remains
  * accepted per decision-log D12 (amended) — the write mutex is
  * process-local only.
@@ -382,13 +386,22 @@ public:
      * `last_accessed_at` — the same overlay `merge_pending_stats` applies to a
      * single `findBySlug` load, so a `link.list` page reports the identical
      * live stats `link.get` would for the same slug at the same instant
-     * (closing the list-vs-detail divergence). A no-op when `m_pending_` is
-     * empty (write-through, or nothing pending). Matched by `LinkView::slug`;
-     * only `stats` is touched. Never reads the repository and never touches the
-     * redirect fast path.
+     * (closing the list-vs-detail divergence). A no-op when no deltas are
+     * pending (write-through, or nothing pending). Matched by
+     * `LinkView::slug`; only `stats` is touched. Never reads the repository and
+     * never touches the redirect fast path.
      * @param[in,out] views Page of views whose `stats` receive the overlay.
      */
     void mergeLiveStats(std::vector<LinkView>& views) const override;
+
+    /**
+     * @brief Serializes a management-page repository read and live overlay
+     * against flush transitions.
+     * @param read_page Callback that performs the page read and fills @p views.
+     * @param[in,out] views Page of views to receive the live-stat overlay.
+     */
+    void readPageWithLiveStats(const std::function<void()>& read_page,
+                               std::vector<LinkView>& views) const override;
 
     /**
      * @brief Persists every pending redirect-stat delta now.
@@ -488,11 +501,11 @@ private:
      *
      * Under `m_stats_mutex_`, looks up @p slug in `m_pending_` and, when
      * present, adds its `redirects` to all three counters and advances
-     * `last_accessed_at`. This keeps "persisted counters + pending deltas"
-     * as the value observed outside a flush, so an L1 TTL expiry (5 s)
+     * `last_accessed_at`. This keeps "persisted counters + pending deltas" as
+     * the value observed outside a flush, so an L1 TTL expiry (5 s)
      * shorter than the flush interval (30 s), or a size eviction, does not
-     * regress counts. (Transient under-read race R-2 during a flush swap
-     * is documented on `flush_stats`.)
+     * regress counts. A list-page read and overlay are serialized with a
+     * flush to avoid straddling its persistence transition.
      * @param slug Slug whose pending delta to apply.
      * @param[in,out] link Decoded link whose `stats` are incremented in
      * place; must not be null.
@@ -566,10 +579,12 @@ private:
     ///< (D12).
     std::mutex m_write_mutex_;
 
-    ///< Guards `m_pending_` only; a short lock taken by `recordRedirect`,
-    ///< `merge_pending_stats`, `requeue_delta`, and the swap in
-    ///< `flush_stats`. Never held across repository I/O. Mutable so the
-    ///< `const` read paths can merge pending deltas under it.
+    ///< Serializes a flush cycle with a management-page read and live overlay.
+    ///< Never taken by redirect requests.
+    mutable std::mutex m_flush_mutex_;
+
+    ///< Guards `m_pending_` only; never held across repository I/O. Mutable
+    ///< so the `const` read paths can merge pending deltas.
     mutable std::mutex m_stats_mutex_;
 
     ///< Slug -> not-yet-persisted redirect delta. Empty between flushes

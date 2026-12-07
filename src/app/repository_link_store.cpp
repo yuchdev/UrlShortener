@@ -481,20 +481,31 @@ void RepositoryLinkStore::mergeLiveStats(std::vector<LinkView>& views) const
     }
 }
 
+void RepositoryLinkStore::readPageWithLiveStats(
+    const std::function<void()>& read_page, std::vector<LinkView>& views) const
+{
+    // Only management-page reads take this lock; redirect requests do not
+    // acquire it and cannot be delayed by a repository flush.
+    std::lock_guard<std::mutex> flush_lock(m_flush_mutex_);
+    read_page();
+    mergeLiveStats(views);
+}
+
 void RepositoryLinkStore::merge_pending_stats(const std::string& slug,
                                               Link* link) const
 {
     std::lock_guard<std::mutex> lock(m_stats_mutex_);
-    const auto it = m_pending_.find(slug);
-    if (it == m_pending_.end()) {
-        return;
+    const auto pending = m_pending_.find(slug);
+    if (pending != m_pending_.end()) {
+        link->stats.total_redirects += pending->second.redirects;
+        link->stats.redirects_24h += pending->second.redirects;
+        link->stats.redirects_7d += pending->second.redirects;
     }
-    const StatsDelta& delta = it->second;
-    link->stats.total_redirects += delta.redirects;
-    link->stats.redirects_24h += delta.redirects;
-    link->stats.redirects_7d += delta.redirects;
-    if (delta.last_accessed_at.has_value()) {
-        link->stats.last_accessed_at = formatTimestamp(*delta.last_accessed_at);
+    if (pending != m_pending_.end()
+        && pending->second.last_accessed_at.has_value())
+    {
+        link->stats.last_accessed_at =
+            formatTimestamp(*pending->second.last_accessed_at);
     }
 }
 
@@ -521,6 +532,10 @@ void RepositoryLinkStore::flush_stats()
 void RepositoryLinkStore::drain_pending(
     std::optional<std::chrono::steady_clock::time_point> deadline)
 {
+    // Keep a page read and its live overlay on one side of the persistence
+    // transition. The redirect path never takes this management/read lock.
+    std::lock_guard<std::mutex> flush_lock(m_flush_mutex_);
+
     // 1. Swap pending out under the stats lock; new deltas accumulate in a
     //    fresh map while we persist, and the lock is never held across I/O.
     std::unordered_map<std::string, StatsDelta> pending;

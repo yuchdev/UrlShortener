@@ -162,39 +162,43 @@ Result<LinkListPage> RepositoryLinkLister::list(
 
     const ::ListLinksQuery repo_query = build_list_links_query(query);
 
-    ::LinkPage page;
-    ::RepoError repo_error = ::RepoError::none;
-    if (!m_repository->ListLinksPage(repo_query, &page, &repo_error)) {
-        // Collapse every backend error to a fixed detail; the driver message
-        // is never surfaced (threat model T-54, fixed-string rule).
-        return {std::nullopt,
-                AppError {AppErrorCode::storage_failure, "list failed"}};
-    }
-
     LinkListPage result;
-    result.total = page.total;
     result.offset = query.offset;
     result.limit = query.limit;
-    result.items.reserve(page.items.size());
-    for (const ::LinkRecord& record : page.items) {
-        Link link;
-        std::string error;
-        if (!record_to_link(record, &link, &error)) {
-            // Cannot occur for an item that passed `extra_filter` (the same
-            // decode already succeeded there); treat a late failure as an
-            // internal invariant breach rather than a client error.
-            return {std::nullopt,
-                    AppError {AppErrorCode::internal, "decode failed"}};
-        }
-        result.items.push_back(m_views.ViewOf(link));
-    }
+    AppError read_error;
+    m_views.ReadPageWithLiveStats(
+        [&]
+        {
+            ::LinkPage page;
+            ::RepoError repo_error = ::RepoError::none;
+            if (!m_repository->ListLinksPage(repo_query, &page, &repo_error)) {
+                // Collapse every backend error to a fixed detail; the driver
+                // message is never surfaced (threat model T-54).
+                read_error =
+                    AppError {AppErrorCode::storage_failure, "list failed"};
+                return;
+            }
 
-    // Apply the store's write-behind redirect-stat overlay to the whole page in
-    // one batched pass, so each row reports the same live stats `link.get`
-    // (findBySlug, which merges the overlay) would for the same slug at the
-    // same instant. A no-op for a store without an overlay (write-through /
-    // legacy).
-    m_views.ApplyLiveStats(result.items);
+            result.total = page.total;
+            result.items.reserve(page.items.size());
+            for (const ::LinkRecord& record : page.items) {
+                Link link;
+                std::string error;
+                if (!record_to_link(record, &link, &error)) {
+                    // Cannot occur for an item that passed `extra_filter`
+                    // (the same decode already succeeded there); treat a late
+                    // failure as an internal invariant breach.
+                    read_error =
+                        AppError {AppErrorCode::internal, "decode failed"};
+                    return;
+                }
+                result.items.push_back(m_views.ViewOf(link));
+            }
+        },
+        result.items);
+    if (read_error.code != AppErrorCode::none) {
+        return {std::nullopt, read_error};
+    }
 
     return {std::move(result), AppError {}};
 }

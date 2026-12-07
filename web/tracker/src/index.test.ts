@@ -16,10 +16,19 @@ function setCurrentScript(element: Element | null): void {
 
 describe('entry point', () => {
   afterEach(() => {
-    Reflect.deleteProperty(document, 'currentScript');
+    if (typeof document !== 'undefined') {
+      Reflect.deleteProperty(document, 'currentScript');
+    }
     vi.resetModules();
     trackFingerprint.mockClear();
     sendRedirectBeacon.mockClear();
+  });
+
+  it('is safe to import without browser globals', async () => {
+    vi.stubGlobal('document', undefined);
+    vi.stubGlobal('HTMLScriptElement', undefined);
+    await expect(import('./index')).resolves.toBeDefined();
+    expect(trackFingerprint).not.toHaveBeenCalled();
   });
 
   it('starts nothing when imported as a module', async () => {

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <functional>
 #include <map>
 #include <memory>
 #include <optional>
@@ -487,6 +488,25 @@ public:
     {
         (void)views;
     }
+
+    /**
+     * @brief Runs a management-page read and overlays live redirect stats as
+     * one snapshot relative to background flushes.
+     *
+     * Stores with a write-behind flusher may override this to prevent the
+     * repository read from racing with persistence. The callback must only
+     * perform the bounded management-page read and projection; it is never
+     * used by redirect requests.
+     *
+     * @param read_page Callback that fills @p views from one repository page.
+     * @param[in,out] views Page of views to populate and overlay.
+     */
+    virtual void readPageWithLiveStats(const std::function<void()>& read_page,
+                                       std::vector<LinkView>& views) const
+    {
+        read_page();
+        mergeLiveStats(views);
+    }
 };
 
 /**
@@ -762,6 +782,15 @@ public:
      * @param[in,out] views Page of views whose `stats` receive the overlay.
      */
     void ApplyLiveStats(std::vector<LinkView>& views) const;
+
+    /**
+     * @brief Runs a repository-backed management-page read with the live-stat
+     * overlay protected against concurrent write-behind flush transitions.
+     * @param read_page Callback that fills @p views from one repository page.
+     * @param[in,out] views Page of views to populate and overlay.
+     */
+    void ReadPageWithLiveStats(const std::function<void()>& read_page,
+                               std::vector<LinkView>& views) const;
 
 private:
     /**

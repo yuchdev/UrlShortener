@@ -410,6 +410,12 @@ void LinkCommandService::ApplyLiveStats(std::vector<LinkView>& views) const
     store_.mergeLiveStats(views);
 }
 
+void LinkCommandService::ReadPageWithLiveStats(
+    const std::function<void()>& read_page, std::vector<LinkView>& views) const
+{
+    store_.readPageWithLiveStats(read_page, views);
+}
+
 LinkView LinkCommandService::toView(const Link& link) const
 {
     LinkView view;

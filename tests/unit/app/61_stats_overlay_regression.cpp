@@ -13,15 +13,17 @@
  * surface the same overlay the single-link read shows (defect 2).
  * Boundaries: N redirects not yet flushed; each mutation path; list vs. get.
  * On failure first check: RepositoryLinkStore::update stats-preservation
- * (GetById + set_stats_attribute), RepositoryLinkStore::mergeLiveStats, and
- * RepositoryLinkLister calling LinkCommandService::ApplyLiveStats.
+ * (GetById + set_stats_attribute), the store's page-read/flush synchronization,
+ * and RepositoryLinkLister calling LinkCommandService::ReadPageWithLiveStats.
  */
 #define BOOST_TEST_MODULE StatsOverlayRegression
 #include <atomic>
 #include <chrono>
+#include <condition_variable>
 #include <cstdint>
 #include <cstdio>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <thread>
 #include <vector>
@@ -52,8 +54,8 @@ struct Fixture
 {
     std::shared_ptr<::IMetadataRepository> repo =
         std::make_shared<::InMemoryMetadataRepository>();
-    std::shared_ptr<ManualClock> clock = std::make_shared<ManualClock>(
-        std::chrono::system_clock::time_point {});
+    std::shared_ptr<ManualClock> clock =
+        std::make_shared<ManualClock>(std::chrono::system_clock::time_point {});
     std::shared_ptr<app::ExpiringLinkCache> l1 =
         std::make_shared<app::ExpiringLinkCache>(*clock,
                                                  std::chrono::seconds(0));
@@ -223,6 +225,100 @@ struct DirectFixture
 };
 
 }  // namespace
+
+/**
+ * [Unit][App] A page snapshot cannot straddle the flusher's drain-and-persist
+ * transition: the list read is held after its stale repository snapshot, then
+ * a concurrent flush is forced to wait until the live overlay is applied.
+ *
+ * Scenario:
+ *   Given one unflushed redirect and a page read paused after its repository
+ *   snapshot.
+ *   When the flusher runs concurrently and the page read resumes.
+ *   Then the page reports the redirect exactly once before the flush completes.
+ *
+ * Boundaries: one link, one pending redirect, one concurrent explicit flush.
+ *
+ * If this breaks, first check the shared page-read/flush mutex and the pending
+ * overlay applied by `ReadPageWithLiveStats`.
+ */
+BOOST_AUTO_TEST_CASE(list_read_and_live_overlay_are_atomic_with_flush)
+{
+    DirectFixture f;
+    const url_shortener::Link link = makeLink("flushpg");
+    url_shortener::app::AppError error;
+    BOOST_REQUIRE(f.store.create(link, &error));
+    const auto loaded = f.store.findBySlug(link.slug);
+    BOOST_REQUIRE(loaded.has_value());
+    BOOST_REQUIRE(f.store.recordRedirect(*loaded));
+
+    test_fakes::FakeLinkStatsReader stats_reader;
+    const ServerConfig config = test_fakes::makeTestConfig();
+    app::LinkCommandService service {f.store, stats_reader, config};
+    app::RepositoryLinkLister lister {f.repo, service};
+
+    std::mutex gate_mutex;
+    std::condition_variable gate_cv;
+    bool page_copied = false;
+    bool release_page = false;
+    f.repo->after_list_snapshot = [&]
+    {
+        std::unique_lock<std::mutex> lock(gate_mutex);
+        page_copied = true;
+        gate_cv.notify_one();
+        gate_cv.wait(lock, [&] { return release_page; });
+    };
+
+    std::optional<app::Result<app::LinkListPage>> listed;
+    app::LinkListQuery query;
+    std::thread list_thread([&] { listed = lister.list(query); });
+    bool page_snapshot_ready = false;
+    {
+        std::unique_lock<std::mutex> lock(gate_mutex);
+        page_snapshot_ready = gate_cv.wait_for(
+            lock, std::chrono::seconds(2), [&] { return page_copied; });
+    }
+    if (!page_snapshot_ready) {
+        {
+            std::lock_guard<std::mutex> lock(gate_mutex);
+            release_page = true;
+        }
+        gate_cv.notify_one();
+        list_thread.join();
+        BOOST_FAIL("list did not reach its repository snapshot barrier");
+    }
+
+    std::atomic<bool> flush_started {false};
+    std::atomic<bool> flush_done {false};
+    std::thread flush_thread(
+        [&]
+        {
+            flush_started.store(true, std::memory_order_release);
+            f.store.flush_stats();
+            flush_done.store(true, std::memory_order_release);
+        });
+    while (!flush_started.load(std::memory_order_acquire)) {
+        std::this_thread::yield();
+    }
+    std::this_thread::sleep_for(std::chrono::milliseconds(50));
+    const bool flush_waited_for_page =
+        !flush_done.load(std::memory_order_acquire);
+
+    {
+        std::lock_guard<std::mutex> lock(gate_mutex);
+        release_page = true;
+    }
+    gate_cv.notify_one();
+    list_thread.join();
+    flush_thread.join();
+    f.repo->after_list_snapshot = {};
+
+    BOOST_TEST(flush_waited_for_page);
+    BOOST_REQUIRE(listed.has_value());
+    BOOST_REQUIRE(listed->ok() && listed->value.has_value());
+    BOOST_REQUIRE_EQUAL(listed->value->items.size(), 1u);
+    BOOST_CHECK_EQUAL(listed->value->items.front().stats.total_redirects, 1u);
+}
 
 /**
  * [Unit][App] F5(i): when the in-`update()` GetById re-read misses with NO

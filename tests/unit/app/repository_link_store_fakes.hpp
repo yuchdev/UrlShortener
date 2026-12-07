@@ -19,6 +19,7 @@
 
 #include <chrono>
 #include <cstddef>
+#include <functional>
 #include <mutex>
 #include <optional>
 #include <string>
@@ -144,6 +145,10 @@ public:
 
     ///< Error returned by `ListLinks` when not `none`.
     ::RepoError list_error = ::RepoError::none;
+
+    ///< Optional barrier invoked after a list snapshot is copied and its
+    ///< repository lock released, for deterministic read/flush race tests.
+    std::function<void()> after_list_snapshot;
 
     ///< Error returned by `Exists` when not `none`.
     ::RepoError exists_error = ::RepoError::none;
@@ -318,7 +323,7 @@ public:
         const ::ListLinksQuery& query,
         ::RepoError* error = nullptr) const override
     {
-        std::lock_guard<std::mutex> lock(m_records_mutex_);
+        std::unique_lock<std::mutex> lock(m_records_mutex_);
         ++list_calls;
         if (list_error != ::RepoError::none) {
             if (error != nullptr) {
@@ -342,6 +347,10 @@ public:
              ++i)
         {
             page.push_back(filtered[i]);
+        }
+        lock.unlock();
+        if (after_list_snapshot) {
+            after_list_snapshot();
         }
         return page;
     }

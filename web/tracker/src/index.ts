@@ -46,7 +46,10 @@ export function sendRedirectBeacon(slug: string): TrackOutcome {
 // `document.currentScript` is set only while a classic script runs, so this
 // starts nothing when the module is imported (tests, bundlers).
 const script = typeof document === 'undefined' ? null : document.currentScript;
-const slug = script instanceof HTMLScriptElement ? script.dataset.slug : undefined;
+const slug = typeof HTMLScriptElement !== 'undefined'
+  && script instanceof HTMLScriptElement
+  ? script.dataset.slug
+  : undefined;
 if (slug !== undefined) {
   void trackFingerprint(slug);
 }

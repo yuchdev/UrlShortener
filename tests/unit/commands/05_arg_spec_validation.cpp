@@ -339,6 +339,33 @@ BOOST_AUTO_TEST_CASE(message_omits_values)
     BOOST_TEST(reason_is(error, "wrong_type"));
 }
 
+// Scenario: raw and decoded secret arguments remain value-free on rejects that
+// occur before their secret spec is visited, including nested object fields.
+BOOST_AUTO_TEST_CASE(secret_values_are_not_exposed_by_early_rejects)
+{
+    ArgSpec password = string_arg("password");
+    password.secret = true;
+    const std::string marker = "VALIDATION_MARKER";
+    const CommandError unknown =
+        run({password},
+            std::string(R"({"extra":"x","password":")") + marker + R"("})");
+    BOOST_TEST((unknown.code == CommandErrorCode::invalid_field));
+    BOOST_TEST(unknown.message.find(marker) == std::string::npos);
+
+    ArgSpec credential = string_arg("credential");
+    credential.secret = true;
+    ArgSpec options;
+    options.name = "options";
+    options.type = ArgType::object;
+    options.fields = {credential};
+    const CommandError nested =
+        run({options},
+            std::string(R"({"options":{"extra":"x","credential":")") + marker
+                + R"("}})");
+    BOOST_TEST((nested.code == CommandErrorCode::invalid_field));
+    BOOST_TEST(nested.message.find(marker) == std::string::npos);
+}
+
 // ---------------------------------------------------------------------------
 // ArgsView accessors decode strings (escapes and \u) and return nullopt for
 // absent/null.
