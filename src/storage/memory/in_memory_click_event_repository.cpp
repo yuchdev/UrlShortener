@@ -44,7 +44,10 @@ bool InMemoryClickEventRepository::GetAggregateStats(
     *stats = {};
     std::unordered_map<int, std::uint64_t> by_status;
     std::unordered_map<std::string, std::uint64_t> by_domain;
+    // Per bucket: total count and the 3xx subset, both accumulated in this one
+    // pass so a caller gets the per-bucket success split without a re-scan.
     std::unordered_map<long long, std::uint64_t> by_bucket;
+    std::unordered_map<long long, std::uint64_t> by_bucket_success;
     for (const auto& e : events_) {
         if (query.slug && e.slug != *query.slug)
             continue;
@@ -52,26 +55,36 @@ bool InMemoryClickEventRepository::GetAggregateStats(
             continue;
         if (e.occurred_at < query.from || e.occurred_at >= query.to)
             continue;
+        const bool is_success = e.status_code >= 300 && e.status_code < 400;
         stats->total_attempts++;
-        if (e.status_code >= 300 && e.status_code < 400)
+        if (is_success)
             stats->successful_redirects++;
         by_status[e.status_code]++;
         by_domain[e.domain]++;
         if (query.bucket) {
             auto b = bucket_start(e.occurred_at, *query.bucket);
-            by_bucket[std::chrono::duration_cast<std::chrono::seconds>(
-                          b.time_since_epoch())
-                          .count()]++;
+            const long long key =
+                std::chrono::duration_cast<std::chrono::seconds>(
+                    b.time_since_epoch())
+                    .count();
+            by_bucket[key]++;
+            if (is_success)
+                by_bucket_success[key]++;
         }
     }
     for (auto& [k, v] : by_status)
         stats->status_code_counts.push_back({static_cast<uint16_t>(k), v});
     for (auto& [k, v] : by_domain)
         stats->domain_counts.push_back({k, v});
-    for (auto& [k, v] : by_bucket)
-        stats->time_buckets.push_back(
-            {std::chrono::system_clock::time_point {std::chrono::seconds(k)},
-             v});
+    for (auto& [k, v] : by_bucket) {
+        analytics::TimeBucketCount tb;
+        tb.bucket_start =
+            std::chrono::system_clock::time_point {std::chrono::seconds(k)};
+        tb.count = v;
+        const auto s = by_bucket_success.find(k);
+        tb.successful_redirects = s != by_bucket_success.end() ? s->second : 0;
+        stats->time_buckets.push_back(tb);
+    }
     std::sort(stats->time_buckets.begin(),
               stats->time_buckets.end(),
               [](auto& a, auto& b) { return a.bucket_start < b.bucket_start; });

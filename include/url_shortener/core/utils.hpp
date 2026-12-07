@@ -373,6 +373,26 @@ std::optional<bool> extractJsonBoolField(const std::string& body,
                                          const std::string& field);
 
 /**
+ * @brief Extracts the integer value of a JSON number field by naive string
+ * scanning.
+ *
+ * Locates `"<field>"` in `body`, scans past `:` and whitespace, and parses a
+ * JSON number value (an optional leading `-` followed by digits) as a
+ * `long long`. Any fractional/exponent tail is ignored (the integer prefix is
+ * returned), matching the epoch-seconds wire contract. A value written as a
+ * JSON string (e.g. `"123"`), a boolean, `null`, or a container is **not** a
+ * number and yields `std::nullopt` so the caller can tell a numeric value from
+ * a mistyped string one.
+ * @param body Raw JSON request body.
+ * @param field Field name to look up (without quotes).
+ * @return The parsed integer on a numeric value; `std::nullopt` if the field is
+ * absent, its value is not a bare JSON number, or the number is out of
+ * `long long` range.
+ */
+std::optional<long long> extractJsonIntegerField(const std::string& body,
+                                                 const std::string& field);
+
+/**
  * @brief Checks whether `"<field>"` appears anywhere in `body`.
  *
  * Does not validate that the key is followed by a colon; a false

@@ -53,6 +53,19 @@ struct AuditRecord
     ///< wire name of the @ref CommandErrorCode it failed with (e.g.
     ///< `"not_authorized"`, `"invalid_field"`, `"internal"`).
     std::string outcome;
+
+    ///< The sorted, de-duplicated NAMES of the top-level arguments the caller
+    ///< supplied (never their VALUES), with the addressing argument (`slug`/
+    ///< `id`, already captured by @ref target) excluded - e.g. `{"enabled"}`
+    ///< for a disable, `{"campaign","tags"}` for a tag+campaign edit. It lets a
+    ///< reviewer tell a disable from a tag edit without widening the C6 "no
+    ///< argument values" invariant: every entry is a validated argument name
+    ///< (`[a-z][a-z0-9_]*`), the list is count- and total-length-capped, and it
+    ///< is derived by the registry from the scanned argument KEYS alone, so no
+    ///< value can ever reach it. Present for every mutating attempt including a
+    ///< denial or a validation failure; empty when the caller supplied no
+    ///< non-addressing argument.
+    std::vector<std::string> fields;
 };
 
 /**
@@ -110,6 +123,23 @@ public:
  * plus the five sanitized record fields, each valid UTF-8 of at most 128 bytes.
  */
 std::vector<observability::LogField> audit_fields(const AuditRecord& record);
+
+/**
+ * @brief Encodes a list of audit field NAMES as a compact JSON array string
+ * (`["campaign","enabled"]`), the single shared rendering both sinks use.
+ *
+ * Each name is escaped with the sanctioned `jsonString` encoder, so the result
+ * is always a well-formed JSON array even if a name somehow held a quote. The
+ * `LoggerAuditSink` emits this verbatim as the value of its `fields` key and
+ * the `PersistentAuditSink` embeds it as `{"fields":<array>}` in
+ * `admin_audit_log.metadata_json`, so the two sinks always agree on the shape
+ * and content for one record (contract C6: names only, never values).
+ *
+ * @param names The field names to encode; already sorted, de-duplicated and
+ * capped by the registry.
+ * @return The JSON array text `[]` when empty, else `["n1","n2",...]`.
+ */
+std::string audit_field_names_json(const std::vector<std::string>& names);
 
 /**
  * @brief The production @ref IAuditSink: writes each record to the application

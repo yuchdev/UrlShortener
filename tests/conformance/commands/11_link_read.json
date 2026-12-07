@@ -41,6 +41,7 @@
               "short_url": "<regex:.*/read-me>",
               "created_at": "<ts>",
               "updated_at": "<ts>",
+              "expires_at": null,
               "status": "active",
               "redirect_type": "temporary",
               "tags": [],

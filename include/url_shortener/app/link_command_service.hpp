@@ -464,6 +464,29 @@ public:
         updated.stats.last_accessed_at = currentTimestamp();
         return update(updated, error);
     }
+
+    /**
+     * @brief Merges any not-yet-persisted (write-behind) redirect-stat deltas
+     * into @p views so a batched list projection reports the same live stats
+     * `findBySlug` would for each slug.
+     *
+     * The list/browse path reads records straight from the repository and so
+     * sees only the persisted counters; a store that buffers redirect deltas
+     * before flushing them (write-behind) must apply its pending overlay here
+     * for the page's rows in one pass, so `link.list` and `link.get` never
+     * disagree about a link's lifetime stats at the same instant. Matched by
+     * `LinkView::slug`; only `stats` is touched.
+     *
+     * Default: a no-op. Stores without a write-behind overlay (the legacy
+     * in-memory default, which persists every redirect synchronously) already
+     * return live stored stats, so there is nothing to merge.
+     *
+     * @param[in,out] views Page of views whose `stats` receive the overlay.
+     */
+    virtual void mergeLiveStats(std::vector<LinkView>& views) const
+    {
+        (void)views;
+    }
 };
 
 /**
@@ -604,8 +627,11 @@ public:
      * field documentation for per-field PATCH semantics.
      * @return `Result<LinkView>` reflecting the updated state on
      * success; `not_found` if the slug does not exist;
-     * `invalid_field` if any present field fails validation;
-     * `storage_failure` if the repository write failed.
+     * `slug_conflict` if the slug belongs to a soft-deleted link (restore it
+     * first — a PATCH never silently edits a deleted record, same guard as
+     * `ReplaceLinkTarget`); `invalid_field` if any present field fails
+     * validation; `storage_failure` if the repository write failed. A
+     * successful update never changes the stored redirect statistics.
      */
     Result<LinkView> UpdateLink(const UpdateLinkCommand& command) const;
 
@@ -645,7 +671,10 @@ public:
      * state.
      * @return `Result<LinkView>` reflecting the updated state on
      * success; `not_found` if the slug does not exist;
-     * `storage_failure` if the repository write failed.
+     * `slug_conflict` if the slug belongs to a soft-deleted link (restore it
+     * first — enable/disable never silently edits a deleted record, same guard
+     * as `ReplaceLinkTarget`); `storage_failure` if the repository write
+     * failed.
      */
     Result<LinkView> SetLinkEnabled(const SetLinkEnabledCommand& command) const;
 
@@ -718,6 +747,21 @@ public:
      * projection of the same link.
      */
     LinkView ViewOf(const Link& link) const;
+
+    /**
+     * @brief Applies the backing store's write-behind redirect-stat overlay to
+     * a page of views, so list rows agree with `link.get` on live stats.
+     *
+     * Thin forwarder to `ILinkStore::mergeLiveStats` (the service holds the
+     * store the lister cannot reach directly). Used by the browse listers after
+     * projecting a page: it merges any not-yet-persisted redirect deltas for
+     * the page's slugs in a single batched pass (no per-row query, no second
+     * scan). A no-op for stores without an overlay. Performs no record read and
+     * does not mutate this service.
+     *
+     * @param[in,out] views Page of views whose `stats` receive the overlay.
+     */
+    void ApplyLiveStats(std::vector<LinkView>& views) const;
 
 private:
     /**
@@ -801,7 +845,8 @@ private:
  * @brief Serializes a `LinkView` to its full JSON representation.
  *
  * Emits all link fields: `id`, `slug`, `url`, `short_url`,
- * `created_at`, `updated_at`, `status`, `redirect_type`, `enabled`,
+ * `created_at`, `updated_at`, `expires_at` (RFC3339 UTC string when set,
+ * otherwise `null`; always present), `status`, `redirect_type`,
  * `tags`, `metadata` (keys sorted lexicographically), `campaign`,
  * and `stats`. For the reduced preview projection, see
  * `serializeLinkPreviewJson`.

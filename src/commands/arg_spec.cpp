@@ -8,6 +8,8 @@
 
 #include "url_shortener/commands/arg_spec.hpp"
 
+#include <openssl/crypto.h>
+
 #include "url_shortener/core/utils.hpp"
 
 namespace url_shortener::commands
@@ -457,6 +459,19 @@ bool check_against_specs(const std::vector<ArgSpec>& specs,
 
 }  // namespace
 
+ArgsView::~ArgsView()
+{
+    // Zeroise the raw source token of every secret-marked member so a password
+    // never lingers in this view's freed heap (threat model T-188, CWE-316).
+    for (const std::string& secret_name : m_secret_names) {
+        for (json_member& member : m_members) {
+            if (member.key == secret_name && !member.raw.empty()) {
+                OPENSSL_cleanse(&member.raw[0], member.raw.size());
+            }
+        }
+    }
+}
+
 bool ArgsView::has(std::string_view name) const
 {
     return find_member(m_members, name) != nullptr;
@@ -606,6 +621,15 @@ bool validate_args(const std::vector<ArgSpec>& specs,
 
     if (out != nullptr) {
         out->m_members = std::move(scan.members);
+        // Record which members carry a secret VALUE so the view scrubs their
+        // raw token on destruction (threat model T-188). Names only; no value
+        // is read here.
+        out->m_secret_names.clear();
+        for (const ArgSpec& spec : specs) {
+            if (spec.secret) {
+                out->m_secret_names.push_back(spec.name);
+            }
+        }
     }
     return true;
 }

@@ -1,0 +1,31 @@
+-- SQLite-compatible admin identity migration 008 (ADR 0004 §10/§12, Task 06.0).
+--
+-- Adds the `current_risk_reasons` column to the `fingerprint` summary row so the
+-- SuspicionAnalyzer's reason codes are persisted alongside the current score and
+-- level and returned by `fingerprint.get` as `risk_reasons[]` (Task 06.0 defect:
+-- the handler previously wrote a literal empty array and the worker dropped the
+-- analyzer's reasons).
+--
+-- The column stores a COMPACT, COMMA-SEPARATED list of the fixed 16 snake_case
+-- `RiskReason` codes (fingerprint/risk_score.hpp); the writer joins the
+-- analyzer's reasons, the reader splits on `,`. It is written ONLY by Task 06.0's
+-- tracking pipeline from analyzer output (never settable by a client field,
+-- T-180) and holds no hash, raw identifier, or free-form value, so (like the rest
+-- of these tables) it stays EXPLICITLY OUT of the db.tables / db.rows allowlist.
+--
+-- The authoritative runtime DDL lives in SqlIdentitySchema::Bootstrap (the single
+-- owner), which creates the column on a fresh database and ALTERs it onto an
+-- existing one idempotently; this file is the normative numbered-migration
+-- reference and must stay in sync. Do NOT rewrite 007_admin_identity.sql.
+--
+-- IDEMPOTENCY (SQLite): the bare `ALTER TABLE ... ADD COLUMN` below is NOT
+-- self-idempotent — SQLite has no `ADD COLUMN IF NOT EXISTS` and re-running it on
+-- a database that already has the column raises "duplicate column name". On
+-- SQLite, idempotency is therefore provided by SqlIdentitySchema::Bootstrap's
+-- `add_column_if_missing` helper (it probes the table's columns and skips the
+-- ALTER when present), NOT by this statement. This is the SQLite counterpart to
+-- the Postgres migration (db/migrations/postgres/008_fingerprint_risk_reasons.up.sql),
+-- which expresses the same guarantee inline with `ADD COLUMN IF NOT EXISTS`.
+
+ALTER TABLE fingerprint
+    ADD COLUMN current_risk_reasons TEXT NOT NULL DEFAULT '';

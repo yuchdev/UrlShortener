@@ -7,8 +7,6 @@
  * path, address, TLS field or the analytics salt (milestone contract C6, threat
  * model T-53).
  */
-#include <url_shortener/app/system_info.hpp>
-
 #include <array>
 #include <mutex>
 #include <sstream>
@@ -16,6 +14,8 @@
 #include <string_view>
 #include <utility>
 
+#include <url_shortener/admin/service/privacy_policy.hpp>
+#include <url_shortener/app/system_info.hpp>
 #include <url_shortener/config/storage_config.hpp>
 #include <url_shortener/core/config.hpp>
 #include <url_shortener/core/utils.hpp>
@@ -77,7 +77,7 @@ constexpr std::array<std::string_view, 2> k_rate_limit_backends = {
  * fixed placeholder @ref k_unknown_backend. The raw value is never returned
  * when it is not on the allowlist (threat model T-53).
  */
-template <std::size_t N>
+template<std::size_t N>
 std::string normalize_backend(const std::string& value,
                               const std::array<std::string_view, N>& allowed)
 {
@@ -110,9 +110,7 @@ void append_string_field(std::ostringstream& os,
  * @param key The JSON key (a fixed, non-secret literal).
  * @param value The boolean value.
  */
-void append_bool_field(std::ostringstream& os,
-                       std::string_view key,
-                       bool value)
+void append_bool_field(std::ostringstream& os, std::string_view key, bool value)
 {
     os << '"' << key << "\":" << (value ? "true" : "false");
 }
@@ -174,11 +172,10 @@ SystemInfo make_system_info(const ::StorageConfig& storage_config,
         normalize_backend(storage_config.cache.backend, k_cache_backends);
     info.analytics = normalize_backend(storage_config.analytics.backend,
                                        k_analytics_backends);
-    info.rate_limit =
-        storage_config.rate_limit.enabled
-            ? normalize_backend(storage_config.rate_limit.backend,
-                                k_rate_limit_backends)
-            : std::string(k_disabled_backend);
+    info.rate_limit = storage_config.rate_limit.enabled
+        ? normalize_backend(storage_config.rate_limit.backend,
+                            k_rate_limit_backends)
+        : std::string(k_disabled_backend);
 
     info.persistent =
         (info.metadata == "sqlite" || info.metadata == "postgres");
@@ -198,6 +195,21 @@ SystemInfo make_system_info(const ::StorageConfig& storage_config,
     info.shortener.max_request_target_length =
         server_config.max_request_target_length;
     info.shortener.request_id_max_length = server_config.request_id_max_length;
+
+    // Privacy/masking facts (ADR 0004 §9 D5): sourced from the one
+    // `admin::makePrivacyPolicy` projection so the Settings view and the
+    // masking service read the same non-secret inputs. The policy carries NO
+    // secret (its allowlist forbids the salt/API key/CSRF key/DSN/TLS
+    // path/data-dir/bind address, threat model T-229); the fixed `masking`
+    // label is set below.
+    const admin::PrivacyPolicy::Config& privacy =
+        admin::makePrivacyPolicy(server_config).config();
+    info.privacy.identity_retention_days = privacy.identity_retention_days;
+    info.privacy.audit_retention_days = privacy.audit_retention_days;
+    info.privacy.coarse_ip_granularity = privacy.coarse_ip_granularity;
+    info.privacy.fingerprint_provider = privacy.fingerprint_provider;
+    info.privacy.tracking_enabled = privacy.tracking_enabled;
+    info.privacy.masking = "coarse";
 
     return info;
 }
@@ -239,11 +251,11 @@ std::string serializeSystemInfoJson(const SystemInfo& info, bool read_only)
     os << ",\"shortener\":{";
     append_string_field(os, "base_domain", info.shortener.base_domain);
     os << ',';
-    append_uint_field(os, "generated_slug_length",
-                      info.shortener.generated_slug_length);
+    append_uint_field(
+        os, "generated_slug_length", info.shortener.generated_slug_length);
     os << ',';
-    append_string_field(os, "default_redirect_type",
-                        info.shortener.default_redirect_type);
+    append_string_field(
+        os, "default_redirect_type", info.shortener.default_redirect_type);
     os << ',';
     os << "\"default_expiry_seconds\":";
     if (info.shortener.default_expiry_seconds) {
@@ -253,20 +265,42 @@ std::string serializeSystemInfoJson(const SystemInfo& info, bool read_only)
         os << "null";
     }
     os << ',';
-    append_bool_field(os, "allow_private_targets",
-                      info.shortener.allow_private_targets);
+    append_bool_field(
+        os, "allow_private_targets", info.shortener.allow_private_targets);
     os << ',';
-    append_bool_field(os, "analytics_enabled",
-                      info.shortener.analytics_enabled);
+    append_bool_field(
+        os, "analytics_enabled", info.shortener.analytics_enabled);
     os << ',';
-    append_uint_field(os, "max_request_body_bytes",
-                      info.shortener.max_request_body_bytes);
+    append_uint_field(
+        os, "max_request_body_bytes", info.shortener.max_request_body_bytes);
     os << ',';
-    append_uint_field(os, "max_request_target_length",
+    append_uint_field(os,
+                      "max_request_target_length",
                       info.shortener.max_request_target_length);
     os << ',';
-    append_uint_field(os, "request_id_max_length",
-                      info.shortener.request_id_max_length);
+    append_uint_field(
+        os, "request_id_max_length", info.shortener.request_id_max_length);
+    os << '}';
+
+    // Privacy/masking facts (ADR 0004 §9 D5). Only allowlisted, non-secret
+    // fields are emitted; `masking` is the fixed posture label set at this
+    // serializer.
+    os << ",\"privacy\":{";
+    append_uint_field(
+        os, "identity_retention_days", info.privacy.identity_retention_days);
+    os << ',';
+    append_uint_field(
+        os, "audit_retention_days", info.privacy.audit_retention_days);
+    os << ',';
+    append_string_field(
+        os, "coarse_ip_granularity", info.privacy.coarse_ip_granularity);
+    os << ',';
+    append_string_field(
+        os, "fingerprint_provider", info.privacy.fingerprint_provider);
+    os << ',';
+    append_bool_field(os, "tracking_enabled", info.privacy.tracking_enabled);
+    os << ',';
+    append_string_field(os, "masking", info.privacy.masking);
     os << '}';
 
     os << '}';

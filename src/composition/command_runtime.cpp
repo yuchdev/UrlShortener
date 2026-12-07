@@ -6,6 +6,11 @@
 
 #include "url_shortener/composition/command_runtime.hpp"
 
+#include "url_shortener/admin/commands/export_commands.hpp"
+#include "url_shortener/admin/service/admin_analytics_service.hpp"
+#include "url_shortener/admin/service/masking_service.hpp"
+#include "url_shortener/admin/service/persistent_audit_sink.hpp"
+#include "url_shortener/admin/service/privacy_policy.hpp"
 #include "url_shortener/app/app_error.hpp"
 #include "url_shortener/app/click_events_table_source.hpp"
 #include "url_shortener/app/legacy_adapters.hpp"
@@ -29,9 +34,12 @@
 #include "url_shortener/composition/job_runtime.hpp"
 #include "url_shortener/composition/link_backend_bootstrap.hpp"
 #include "url_shortener/composition/link_command_service_factory.hpp"
+#include "url_shortener/core/clock.hpp"
 #include "url_shortener/core/config.hpp"
 #include "url_shortener/observability/logger_factory.hpp"
+#include "url_shortener/storage/i_admin_analytics_repository.hpp"
 #include "url_shortener/storage/i_metadata_repository.hpp"
+#include "url_shortener/storage/inmemory/inmemory_admin_analytics_repository.hpp"
 #include "url_shortener/storage/link_repository.hpp"
 #include "url_shortener/storage/memory/in_memory_click_event_repository.hpp"
 
@@ -81,21 +89,23 @@ app::list_status export_status_of(const std::string& value)
 
 /**
  * @brief Binds a @ref commands::LinkPageSource over the shared browse lister so
- * `link.export` pages through the one query path `link.list` uses (contract C1).
+ * `link.export` pages through the one query path `link.list` uses (contract
+ * C1).
  *
  * The returned callable captures **both** @p lister and @p service by value
  * (`std::shared_ptr` copies), so a `link.export` job body that copies it keeps
  * the whole query graph alive after the submitting @ref CommandRuntime and its
  * registry are destroyed (threat model T-87). Capturing @p service is
  * load-bearing, not redundant: the concrete listers
- * (`LegacyLinkLister`/`RepositoryLinkLister`) hold the `LinkCommandService` by a
+ * (`LegacyLinkLister`/`RepositoryLinkLister`) hold the `LinkCommandService` by
+ * a
  * **raw** `const&` to project each `LinkView`, so without an owning copy here a
  * job that outlives the runtime would dereference a destroyed service (a
  * use-after-free the lifetime test guards). The callable never references the
  * runtime, the request or a `ServerConfig&`. It translates the string
- * @ref commands::LinkListFilter into an `app::LinkListQuery` (sort/order fixed to
- * `created_at desc` by the export command for stable offset paging) and projects
- * the resulting `app::LinkListPage` onto a @ref commands::LinkPage.
+ * @ref commands::LinkListFilter into an `app::LinkListQuery` (sort/order fixed
+ * to `created_at desc` by the export command for stable offset paging) and
+ * projects the resulting `app::LinkListPage` onto a @ref commands::LinkPage.
  *
  * @param lister The process-wide browse port, shared by ownership; must be
  * non-null.
@@ -108,9 +118,10 @@ commands::LinkPageSource list_page_from(
     std::shared_ptr<app::ILinkLister> lister,
     std::shared_ptr<app::LinkCommandService> service)
 {
-    return [lister, service](const commands::LinkListFilter& filter,
-                             std::size_t offset,
-                             std::size_t limit) -> app::Result<commands::LinkPage>
+    return
+        [lister, service](const commands::LinkListFilter& filter,
+                          std::size_t offset,
+                          std::size_t limit) -> app::Result<commands::LinkPage>
     {
         app::LinkListQuery query;
         query.status = export_status_of(filter.status);
@@ -123,7 +134,8 @@ commands::LinkPageSource list_page_from(
         if (!filter.campaign.empty()) {
             query.campaign = filter.campaign;
         }
-        query.sort = app::list_sort::created_at;  // export fixes created_at desc
+        query.sort =
+            app::list_sort::created_at;  // export fixes created_at desc
         query.descending = true;
         query.offset = offset;
         query.limit = limit;
@@ -158,10 +170,23 @@ CommandRuntime build_command_runtime(const ServerConfig& server,
     //    logging destination is each mode's responsibility: the mode
     //    initializes logging before calling this function (decision log D14);
     //    this function does not initialize logging itself.
-    runtime.audit_sink = options.audit_sink
-        ? options.audit_sink
-        : std::make_shared<commands::LoggerAuditSink>(
-              observability::LoggerFactory::Component("audit"));
+    //    The admin runtime (ADR 0004 §8) installs a persistent sink over the
+    //    unified `admin_audit_log` trail in place of the LoggerAuditSink, so
+    //    every mutating admin command is persisted with no extra call sites;
+    //    public runtimes keep the logger sink. An explicitly injected sink
+    //    (tests) always wins.
+    if (options.audit_sink) {
+        runtime.audit_sink = options.audit_sink;
+    }
+    else if (options.admin.has_value() && options.admin->audit != nullptr) {
+        runtime.audit_sink = std::make_shared<admin::PersistentAuditSink>(
+            *options.admin->audit,
+            observability::LoggerFactory::Component("admin_audit"));
+    }
+    else {
+        runtime.audit_sink = std::make_shared<commands::LoggerAuditSink>(
+            observability::LoggerFactory::Component("audit"));
+    }
 
     // 2. Link command service over the active link store. The factory binds the
     //    service to LinkBackend::store() (the installed RepositoryLinkStore, or
@@ -214,15 +239,87 @@ CommandRuntime build_command_runtime(const ServerConfig& server,
         *runtime.registry, *runtime.link_lister, *runtime.tables, info);
     commands::register_builtin_commands(*runtime.registry);
 
+    // Admin commands enter the one registry here, and ONLY when the admin
+    // runtime bundle is present (ADR 0004 §1, contract C11). The public
+    // REST/CLI/TUI/stdio runtimes pass no admin options, so their registries
+    // never contain `auth.me` or any later admin descriptor — the only surface
+    // that exposes them is the admin listener.
+    if (options.admin.has_value()) {
+        // Build the analytics service backing `analytics.overview` (ADR 0004
+        // §6/§12): the real redirect totals/series come from the process-wide
+        // in-memory click repository (the hot path writes it), the active-link
+        // count from the browse lister, and the identity/risk overlays from the
+        // admin-analytics repository — the caller's, or an owned default
+        // (zero-state) in-memory adapter so the command is always registered
+        // and returns correct zeros. A process-static SystemClock backs the
+        // default range when the caller injects none; a reference to it is
+        // stable for the process lifetime.
+        static SystemClock s_admin_analytics_clock;
+        if (options.admin->analytics != nullptr) {
+            // Non-owning: the caller guarantees it outlives the runtime; wrap
+            // in a non-deleting shared_ptr so the runtime member type is
+            // uniform.
+            runtime.admin_analytics_repo =
+                std::shared_ptr<storage::IAdminAnalyticsRepository>(
+                    options.admin->analytics,
+                    [](storage::IAdminAnalyticsRepository*) {});
+        }
+        else {
+            runtime.admin_analytics_repo =
+                std::make_shared<storage::InMemoryAdminAnalyticsRepository>();
+        }
+        const IClock& analytics_clock = options.admin->clock != nullptr
+            ? *options.admin->clock
+            : s_admin_analytics_clock;
+        runtime.admin_analytics_service =
+            std::make_shared<admin::AdminAnalyticsService>(
+                analyticsClickRepository(),
+                *runtime.link_lister,
+                *runtime.admin_analytics_repo,
+                analytics_clock,
+                runtime.link_service.get());
+        // Availability conjunct (ADR 0004 §10 ruling 7, Task 06.0 subtask 06):
+        // tracking.available = tracking enabled AND >=1 tracking_event row. The
+        // admin runtime exists only with --admin-enabled, so the effective
+        // tracking-enabled value here is the configured flag (the
+        // admin-disabled force-off cannot apply to a runtime that only exists
+        // under admin).
+        runtime.admin_analytics_service->setTrackingEnabled(
+            server.fingerprint.tracking_enabled);
+
+        // Export commands (Task 08.0 subtask 02): their factories/bodies read
+        // the process-wide click repository (GetAggregateStats/ListEvents) and
+        // mask `export.events` rows through the one MaskingService built from
+        // the non-secret privacy policy (contract C5 single path). The
+        // values-free completion/failure audit row (D4) is written admin-side
+        // by `runExportResultRoute` (which knows the job id a body cannot), so
+        // the bodies take no audit dependency. The masking service is
+        // shared-owned by the registered descriptors (each factory keeps its
+        // own copy), so it outlives any job body that captured it. The admin
+        // runtime does NOT carry `allow_paths`, so exports are inline-only
+        // (D1); the job route also refuses a `path` argument (G4).
+        admin::ExportCommandDeps export_deps;
+        export_deps.masking = std::make_shared<admin::MaskingService>(
+            admin::makePrivacyPolicy(server));
+        export_deps.clicks = &analyticsClickRepository();
+        export_deps.clock = options.admin->clock;
+
+        admin::registerAdminCommands(*runtime.registry,
+                                     *options.admin,
+                                     runtime.admin_analytics_service.get(),
+                                     &export_deps);
+    }
+
     // 6b. Jobs: the one process-wide JobRunner (milestone C11, decision log
     //     D13), shared by every runtime of the process and held by the runtime
     //     as a std::shared_ptr. The job-inspection commands and the pair
     //     commands (link.import always; link.export bound to the shared lister)
     //     register on the same registry; set_job_submitter wires the runner as
-    //     the kind=job dispatch target; the jobs table joins the db.* allowlist.
-    //     File-path capability is forwarded from options unchanged (default-deny,
-    //     threat model T-95): the builder never forces it on, so the REST
-    //     per-request runtime refuses `path` while local-operator modes opt in.
+    //     the kind=job dispatch target; the jobs table joins the db.*
+    //     allowlist. File-path capability is forwarded from options unchanged
+    //     (default-deny, threat model T-95): the builder never forces it on, so
+    //     the REST per-request runtime refuses `path` while local-operator
+    //     modes opt in.
     std::shared_ptr<commands::JobRunner> runner = process_job_runner();
     commands::register_job_commands(*runtime.registry, *runner);
 

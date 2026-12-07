@@ -333,6 +333,78 @@ inline void run_link_store_contract(const LinkStoreFixture& fixture)
         }
     }
 
+    // --- Case 11: a metadata update never changes stored statistics, and
+    //     mergeLiveStats surfaces the pending write-behind overlay (defects 1
+    //     and 2). Runs on both backends from a single store instance so the
+    //     pending delta is observable. ---
+    BOOST_TEST_CONTEXT(
+        "case 11: update preserves stats + mergeLiveStats overlay")
+    {
+        using url_shortener::app::LinkView;
+
+        auto store = fixture.make_store();
+        BOOST_REQUIRE(store->create(make_sample_link("case11")));
+
+        const auto seed = store->findBySlug("case11");
+        BOOST_REQUIRE(seed.has_value());
+
+        // Three write-behind redirects (not flushed): pending delta = 3.
+        for (int i = 0; i < 3; ++i) {
+            BOOST_CHECK(store->recordRedirect(*seed));
+        }
+
+        // findBySlug merges the overlay -> live total 3.
+        auto live = store->findBySlug("case11");
+        BOOST_REQUIRE(live.has_value());
+        BOOST_CHECK_EQUAL(live->stats.total_redirects, 3u);
+
+        // mergeLiveStats applies the SAME overlay to a batched page (defect 2).
+        {
+            LinkView view;
+            view.slug = "case11";
+            std::vector<LinkView> page {view};
+            store->mergeLiveStats(page);
+            BOOST_CHECK_EQUAL(page[0].stats.total_redirects, 3u);
+            BOOST_CHECK(page[0].stats.last_accessed_at.has_value());
+        }
+
+        // A metadata update writes back the view's merged stats; it must NOT
+        // persist the overlay (which, with the pending delta still present,
+        // would double-count on the next read). Apply two updates.
+        for (int round = 0; round < 2; ++round) {
+            auto to_update = store->findBySlug("case11");
+            BOOST_REQUIRE(to_update.has_value());
+            to_update->enabled = (round % 2 == 0);
+            to_update->updated_at =
+                "2028-0" + std::to_string(round + 1) + "-01T00:00:00Z";
+            AppError error;
+            BOOST_REQUIRE_MESSAGE(store->update(*to_update, &error),
+                                  "update failed: " << error.detail);
+
+            const auto after = store->findBySlug("case11");
+            BOOST_REQUIRE(after.has_value());
+            // Still exactly 3 (stored 0 + pending 3), never inflated.
+            BOOST_CHECK_EQUAL(after->stats.total_redirects, 3u);
+            BOOST_CHECK_EQUAL(after->stats.redirects_24h, 3u);
+            BOOST_CHECK_EQUAL(after->stats.redirects_7d, 3u);
+        }
+
+        // After a flush the stored counters catch up to exactly 3 (no loss,
+        // no double count) and a subsequent update still preserves them.
+        store->flush_stats();
+        {
+            auto after_flush = store->findBySlug("case11");
+            BOOST_REQUIRE(after_flush.has_value());
+            BOOST_CHECK_EQUAL(after_flush->stats.total_redirects, 3u);
+
+            after_flush->enabled = true;
+            BOOST_REQUIRE(store->update(*after_flush));
+            const auto again = store->findBySlug("case11");
+            BOOST_REQUIRE(again.has_value());
+            BOOST_CHECK_EQUAL(again->stats.total_redirects, 3u);
+        }
+    }
+
     // --- Case 9: 8 threads create one slug; exactly one wins. ---
     BOOST_TEST_CONTEXT("case 9: concurrent create, exactly one winner")
     {

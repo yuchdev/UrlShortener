@@ -50,10 +50,25 @@ public:
 private:
     /**
      * @brief Boost.Asio completion handler called when the HTTP request
-     * has been fully read.  Applies request-size limits, dispatches to
-     * `handleShortenerRequest` (or issues an HTTPS redirect if
-     * `config_.http_redirect_to_https` is set), records metrics, logs
-     * the completed request, then starts an async write.
+     * **header** has been read.  Chooses the body cap (the tracking cap
+     * for a live `/api/v1/tracking/` target, otherwise
+     * `config_.max_request_body_bytes`); a declared Content-Length over
+     * the cap is refused with `413` immediately (before any body octet is
+     * buffered), and the cap is installed on `parser_` so a chunked body
+     * is refused while streaming — rather than after Beast's 1 MB default
+     * buffer (G6 / threat model T-209).  Then starts reading the body.
+     */
+    void onReadHeader(const boost::beast::error_code& ec, std::size_t);
+
+    /**
+     * @brief Boost.Asio completion handler called when the HTTP request
+     * body read completes (or fails the installed `body_limit`).  On a
+     * `body_limit` failure it answers `413` (closing the connection)
+     * without ever buffering the oversized body; otherwise it applies the
+     * request-target-length limit, dispatches to `handleShortenerRequest`
+     * (or issues an HTTPS redirect if `config_.http_redirect_to_https` is
+     * set), records metrics, logs the completed request, then starts an
+     * async write.
      */
     void onRead(const boost::beast::error_code& ec, std::size_t);
 
@@ -70,7 +85,19 @@ private:
     ///< session handles.
     boost::beast::flat_buffer buffer_;
 
-    ///< Parsed HTTP request; populated by the async_read in `run()`.
+    ///< Incremental parser for the single request; the header is read
+    ///< first (`onReadHeader`) so a route-specific `body_limit` can be
+    ///< installed before the body is streamed, then `release()`d into
+    ///< `req_`.  This is the only per-request allocation the streaming
+    ///< body cap adds (G6 / threat model T-209).
+    boost::beast::http::request_parser<boost::beast::http::string_body> parser_;
+
+    ///< `true` when the request target selected the tracking body cap in
+    ///< `onReadHeader`; it picks the `413` error envelope on a `body_limit`
+    ///< failure (tracking's fixed `payload_too_large` vs. the generic one).
+    bool is_tracking_body_ = false;
+
+    ///< Parsed HTTP request; released from `parser_` once the body is read.
     boost::beast::http::request<boost::beast::http::string_body> req_;
 
     ///< Response built by the handler; kept alive until `onWrite` fires.
@@ -131,15 +158,28 @@ private:
     /**
      * @brief Boost.Asio completion handler called when the TLS handshake
      * completes.  Increments the appropriate counter; on success starts
-     * an async_read; on failure logs and returns.
+     * an async read of the request header; on failure logs and returns.
      */
     void onHandshake(const boost::beast::error_code& ec);
 
     /**
      * @brief Boost.Asio completion handler called when the HTTP request
-     * has been fully read over TLS.  Applies request-size limits,
-     * dispatches to `handleShortenerRequest`, records metrics, logs, then
-     * starts an async write.
+     * **header** has been read over TLS.  Chooses the body cap (the
+     * tracking cap for a live `/api/v1/tracking/` target, otherwise
+     * `config_.max_request_body_bytes`); a declared Content-Length over
+     * the cap is refused with `413` before any body octet is buffered, and
+     * the cap is installed so a chunked body is refused while streaming
+     * (G6 / threat model T-209).  Then starts reading the body.
+     */
+    void onReadHeader(const boost::beast::error_code& ec, std::size_t);
+
+    /**
+     * @brief Boost.Asio completion handler called when the HTTP request
+     * body read completes (or fails the installed `body_limit`) over TLS.
+     * On a `body_limit` failure it answers `413` (closing the connection)
+     * without buffering the oversized body; otherwise it applies request
+     * limits, dispatches to `handleShortenerRequest`, records metrics,
+     * logs, then starts an async write.
      */
     void onRead(const boost::beast::error_code& ec, std::size_t);
 
@@ -161,7 +201,18 @@ private:
     ///< Per-request read buffer.
     boost::beast::flat_buffer buffer_;
 
-    ///< Parsed HTTP request; populated by the async_read in `run()`.
+    ///< Incremental parser for the single request; the header is read
+    ///< first (`onReadHeader`) so a route-specific `body_limit` can be
+    ///< installed before the body is streamed, then `release()`d into
+    ///< `req_` (G6 / threat model T-209).
+    boost::beast::http::request_parser<boost::beast::http::string_body> parser_;
+
+    ///< `true` when the request target selected the tracking body cap in
+    ///< `onReadHeader`; it picks the `413` error envelope on a `body_limit`
+    ///< failure.
+    bool is_tracking_body_ = false;
+
+    ///< Parsed HTTP request; released from `parser_` once the body is read.
     boost::beast::http::request<boost::beast::http::string_body> req_;
 
     ///< Response built by the handler; kept alive until `onWrite` fires.

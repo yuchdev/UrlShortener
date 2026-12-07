@@ -1,0 +1,405 @@
+name: Admin Console
+
+# Milestone 0002 (admin console) gate: the decoupled frontend jobs (ADR 0004
+# §13 - npm scripts only, no CMake/CTest coupling) plus the backend
+# build/unit/integration/contract jobs scoped to the admin__ / fingerprint__ /
+# tracking__ CTest groups.
+#
+# This workflow runs ALONGSIDE ubuntu-unit-tests.yml,
+# ubuntu-integration-tests.yml and e2e-tests.yml; it does not replace them.
+# Those keep running the whole unit/integration suites on every push; this one
+# adds the frontend toolchain, the `contract` label (not run elsewhere) and the
+# browser e2e suite, and only when an admin-console path changes.
+#
+# E2E approach (spec 09.0/02 requirement 4): the Playwright suite runs against
+# the REAL backend binary, not an MSW mock. web/admin/e2e/global-setup.ts
+# seeds a throwaway admin store through the `admin-create-first-admin` CLI and
+# launches the binary (taken from URL_SHORTENER_BIN) with the admin listener -
+# and, where a spec needs redirects, the public listener - on free ports bound
+# to 127.0.0.1 only. Nothing binds 0.0.0.0. The binary is built once by the
+# `backend-build` job and handed over as an artifact.
+#
+# No repository secrets are used. Every credential and analytics salt the
+# tests need is generated at runtime by the harness itself (global-setup.ts,
+# tests/e2e/scripts/sections/3*.sh) and dies with the job.
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: &admin_console_paths
+      # Frontend (ADR 0004 §13: web/tracker, not web/public-tracker).
+      - "web/admin/**"
+      - "web/tracker/**"
+      # Backend admin / fingerprint / tracking modules and public headers.
+      - "src/admin/**"
+      - "src/fingerprint/**"
+      - "src/tracking/**"
+      - "include/url_shortener/admin/**"
+      - "include/url_shortener/fingerprint/**"
+      - "include/url_shortener/tracking/**"
+      # Admin storage adapters and migrations.
+      - "src/storage/**"
+      - "include/url_shortener/storage/**"
+      - "db/migrations/postgres/**"
+      # The test groups this workflow runs, and their fixtures.
+      - "tests/unit/admin/**"
+      - "tests/integration/admin/**"
+      - "tests/contract/**"
+      - "tests/unit/fingerprint/**"
+      - "tests/integration/tracking/**"
+      - "tests/fixtures/fingerprints/**"
+      - "tests/e2e/scripts/sections/3[1-7]_*.sh"
+      # Build wiring: a test missing from sources.cmake silently isn't built.
+      - "CMakeLists.txt"
+      - "sources.cmake"
+      - "scripts/setup_ubuntu_dependencies.sh"
+      # Milestone specs and this workflow.
+      - "docs/roadmap/0002-admin_console/**"
+      - ".github/workflows/admin-console.yml"
+  push:
+    branches: ["master"]
+    paths: *admin_console_paths
+
+# Least privilege for every job: read the repository, nothing else. Artifact
+# upload/download uses the job token and needs no further scope.
+permissions:
+  contents: read
+
+# A newer run for the same PR/branch supersedes the older one.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  # web/admin and web/tracker both declare engines.node ">=22".
+  NODE_VERSION: "22"
+  # CTest scope of this workflow (register_labeled_cpp_tests prefixes).
+  ADMIN_TEST_REGEX: "^(admin|fingerprint|tracking)__"
+
+jobs:
+  # ---------------------------------------------------------------------------
+  # Frontend: web/admin (lint, typecheck, unit tests, build) - one job each.
+  # ---------------------------------------------------------------------------
+  frontend-admin:
+    name: frontend ${{ matrix.script }} (web/admin)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        script: [lint, typecheck, test, build]
+    defaults:
+      run:
+        working-directory: web/admin
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Setup Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: web/admin/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      # `test` is plain `vitest`; with CI=true (set by the runner) it runs
+      # once and exits instead of watching.
+      - name: npm run ${{ matrix.script }}
+        run: npm run ${{ matrix.script }}
+
+  # ---------------------------------------------------------------------------
+  # Frontend: web/tracker (public ThumbmarkJS tracker bundle).
+  # ---------------------------------------------------------------------------
+  frontend-tracker:
+    name: frontend lint/typecheck/test/build (web/tracker)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: web/tracker
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Setup Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: web/tracker/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Unit tests
+        run: npm run test
+
+      - name: Build
+        run: npm run build
+
+  # ---------------------------------------------------------------------------
+  # Backend build: same image, dependency script and configure flags as
+  # ubuntu-integration-tests.yml (default TUI=ON). Built once; the server
+  # binary and the scoped test executables are handed to the jobs below.
+  # ---------------------------------------------------------------------------
+  backend-build:
+    name: backend build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Install dependencies
+        run: ./scripts/setup_ubuntu_dependencies.sh
+
+      - name: Configure
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build
+        run: cmake --build build
+
+      # A group that lost its registration (e.g. a list dropped from
+      # sources.cmake) must fail here, not pass by running nothing.
+      - name: Assert the admin test groups are registered
+        run: |
+          set -euo pipefail
+          count() { ctest --test-dir build -N "$@" | grep -cE 'Test +#' || true; }
+          fail=0
+          check() {
+            local what="$1"; shift
+            local n; n="$(count "$@")"
+            echo "${what}: ${n} test(s)"
+            if [[ "${n}" -eq 0 ]]; then
+              echo "ERROR: no tests registered for ${what}" >&2
+              fail=1
+            fi
+          }
+          check "unit admin__"          -L unit        -R '^admin__'
+          check "unit fingerprint__"    -L unit        -R '^fingerprint__'
+          check "integration admin__"   -L integration -R '^admin__'
+          check "integration tracking__" -L integration -R '^tracking__'
+          check "contract admin__"      -L contract    -R '^admin__'
+          check "e2e sections 31-37"    -L e2e         -R '^e2e_3[1-7]_'
+          exit "${fail}"
+
+      # Only what the downstream jobs execute: the server binary, the scoped
+      # test executables (CTest name == executable name in the build root),
+      # every CTestTestfile.cmake and any shared library built in-tree. The
+      # tree is unpacked at the same workspace path downstream, so the
+      # absolute paths CTest recorded stay valid.
+      - name: Package server binary and scoped test executables
+        run: |
+          set -euo pipefail
+          list="${RUNNER_TEMP}/backend-files.txt"
+          echo "build/url_shortener" > "${list}"
+          {
+            ctest --test-dir build -N -L "unit|integration" -R "${ADMIN_TEST_REGEX}"
+            ctest --test-dir build -N -L "contract"
+          } | sed -nE 's|^ *Test +#[0-9]+: (.+)$|build/\1|p' | sort -u >> "${list}"
+          find build -name CTestTestfile.cmake >> "${list}"
+          find build \( -name '*.so' -o -name '*.so.*' \) >> "${list}"
+          while IFS= read -r path; do
+            if [[ ! -e "${path}" ]]; then
+              echo "ERROR: expected build output is missing: ${path}" >&2
+              exit 1
+            fi
+          done < "${list}"
+          echo "Packaging $(wc -l < "${list}") paths"
+          tar -I 'zstd -T0' -cf backend-build.tar.zst -T "${list}"
+          ls -lh backend-build.tar.zst
+
+      - name: Upload backend build
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: backend-build
+          path: backend-build.tar.zst
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+
+  # ---------------------------------------------------------------------------
+  # Backend unit tests: label `unit`, admin__ + fingerprint__ targets.
+  # ---------------------------------------------------------------------------
+  backend-unit:
+    name: backend unit tests
+    needs: backend-build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      # Runtime shared libraries (Boost, OpenSSL, libpq, SQLite) and ctest.
+      - name: Install dependencies
+        run: ./scripts/setup_ubuntu_dependencies.sh
+
+      - name: Download backend build
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: backend-build
+
+      - name: Unpack backend build
+        run: tar -I zstd -xf backend-build.tar.zst
+
+      - name: Run admin/fingerprint unit tests
+        run: >-
+          ctest --test-dir build --output-on-failure --no-tests=error
+          -L "unit" -R "^(admin|fingerprint)__"
+
+  # ---------------------------------------------------------------------------
+  # Backend integration tests: label `integration`, admin__ + tracking__
+  # targets, then the admin shell e2e sections (31-35 admin console, 36
+  # tracking, 37 exports/privacy) against the real binary. Those sections
+  # start their own server on free 127.0.0.1 ports and generate their
+  # credentials and salt at runtime.
+  # ---------------------------------------------------------------------------
+  backend-integration:
+    name: backend integration tests
+    needs: backend-build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Install dependencies
+        run: ./scripts/setup_ubuntu_dependencies.sh
+
+      - name: Download backend build
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: backend-build
+
+      - name: Unpack backend build
+        run: tar -I zstd -xf backend-build.tar.zst
+
+      - name: Run admin/tracking integration tests
+        run: >-
+          ctest --test-dir build --output-on-failure --no-tests=error
+          -L "integration" -R "^(admin|tracking)__"
+
+      - name: Run admin shell e2e sections (31-37)
+        run: >-
+          ctest --test-dir build --output-on-failure --no-tests=error
+          -L "e2e" -R "^e2e_3[1-7]_"
+
+  # ---------------------------------------------------------------------------
+  # Backend contract tests: the whole `contract` label - the admin__
+  # repository suites (audit, analytics, identity, tracking-event write) plus
+  # the metadata__ suites, which no other workflow runs. Without
+  # URL_SHORTENER_TEST_POSTGRES_DSN the suites cover in-memory + SQLite; the
+  # PostgreSQL leg is skipped, as in the existing workflows.
+  # ---------------------------------------------------------------------------
+  backend-contract:
+    name: backend contract tests
+    needs: backend-build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Install dependencies
+        run: ./scripts/setup_ubuntu_dependencies.sh
+
+      - name: Download backend build
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: backend-build
+
+      - name: Unpack backend build
+        run: tar -I zstd -xf backend-build.tar.zst
+
+      - name: Run contract tests
+        run: >-
+          ctest --test-dir build --output-on-failure --no-tests=error
+          -L "contract"
+
+  # ---------------------------------------------------------------------------
+  # Frontend e2e (Playwright, chromium) against the real binary on loopback.
+  # Covers login, dashboard, permissions, URL pairs and the rest of
+  # web/admin/e2e/*.spec.ts.
+  # ---------------------------------------------------------------------------
+  frontend-e2e:
+    name: frontend e2e smoke (web/admin)
+    needs: backend-build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      URL_SHORTENER_BIN: ${{ github.workspace }}/build/url_shortener
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      # Runtime shared libraries the server binary links against.
+      - name: Install dependencies
+        run: ./scripts/setup_ubuntu_dependencies.sh
+
+      - name: Download backend build
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: backend-build
+
+      - name: Unpack backend build
+        run: tar -I zstd -xf backend-build.tar.zst
+
+      # global-setup.ts SKIPS the whole suite (exit 0) when the binary is
+      # missing; in CI that must be a failure, not a green run.
+      - name: Verify the server binary
+        run: |
+          set -euo pipefail
+          if [[ ! -x "${URL_SHORTENER_BIN}" ]]; then
+            echo "ERROR: server binary not found at ${URL_SHORTENER_BIN}" >&2
+            exit 1
+          fi
+          "${URL_SHORTENER_BIN}" --help > /dev/null
+
+      - name: Setup Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: web/admin/package-lock.json
+
+      - name: Install dependencies (web/admin)
+        working-directory: web/admin
+        run: npm ci
+
+      # The admin listener serves web/admin/dist (--admin-assets-dir).
+      - name: Build the SPA
+        working-directory: web/admin
+        run: npm run build
+
+      # playwright.config.ts has a single chromium project.
+      - name: Install Playwright browser and system dependencies
+        working-directory: web/admin
+        run: npx playwright install --with-deps chromium
+
+      - name: Run e2e suite
+        working-directory: web/admin
+        run: npm run e2e
+
+      # playwright.config.ts deliberately keeps traces and videos OFF (they
+      # would record the typed credentials and the session cookie), so the
+      # failure output is test-results/: screenshots (password fields masked)
+      # and error context. Nothing is uploaded on success.
+      - name: Upload Playwright failure output
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: playwright-test-results
+          path: |
+            web/admin/test-results/
+            web/admin/playwright-report/
+          if-no-files-found: ignore
+          retention-days: 7

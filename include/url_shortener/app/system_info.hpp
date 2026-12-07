@@ -68,6 +68,47 @@ struct ShortenerSettings
 };
 
 /**
+ * @brief The non-secret privacy/masking facts surfaced by `system.info` for the
+ * read-only admin Settings view (ADR 0004 §9 D5, Task 08.0 subtask 02; threat
+ * model T-229).
+ *
+ * Every member is an allowlisted, non-secret projection of
+ * `admin::PrivacyPolicy::Config` (retention windows, the coarse-IP granularity
+ * label, the fingerprint provider **name**, the tracking flag) plus the fixed
+ * `masking` label. The struct must **never** gain a secret-bearing field: it
+ * must not carry `URL_SHORTENER_ANALYTICS_HASH_SALT`,
+ * `URL_SHORTENER_FINGERPRINT_PRO_API_KEY`, `URL_SHORTENER_ADMIN_CSRF_KEY`, a
+ * SOCI DSN, a TLS key path, `--admin-data-dir`, or any bind address — a
+ * secret-scan assertion (subtask 04) guards the serialized output (standing req
+ * 11).
+ */
+struct PrivacySettings
+{
+    ///< Identity-row retention age in days (`--admin-identity-retention-days`).
+    std::uint32_t identity_retention_days = 90;
+
+    ///< Audit-trail retention age in days (`--admin-audit-retention-days`).
+    std::uint32_t audit_retention_days = 365;
+
+    ///< Fixed coarse-IP display granularity label (e.g. `"ipv4_24_ipv6_48"`); a
+    ///< display string, never a tunable.
+    std::string coarse_ip_granularity = "ipv4_24_ipv6_48";
+
+    ///< Selected fingerprint provider NAME
+    ///< (`noop`/`thumbmark`/`fingerprint_pro`,
+    ///< `--fingerprint-provider`); never the provider's API key.
+    std::string fingerprint_provider = "noop";
+
+    ///< Whether the public fingerprint-tracking endpoints are enabled
+    ///< (`--fingerprint-tracking-enabled`). A flag, not a secret.
+    bool tracking_enabled = false;
+
+    ///< Fixed masking posture label; always `"coarse"` (ADR 0004 §11 — coarse/
+    ///< masked IP + opaque surrogate ids, no full IP or hash for any role).
+    std::string masking = "coarse";
+};
+
+/**
  * @brief A non-secret snapshot of the running server's version, selected
  * storage backends and shortener settings, backing `system.info`.
  *
@@ -106,6 +147,10 @@ struct SystemInfo
 
     ///< The non-secret shortener/request-hardening settings subset.
     ShortenerSettings shortener;
+
+    ///< The non-secret privacy/masking facts (ADR 0004 §9 D5), rendered by the
+    ///< read-only admin Settings view. Carries no secret (threat model T-229).
+    PrivacySettings privacy;
 };
 
 /**

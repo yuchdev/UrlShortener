@@ -194,21 +194,24 @@ BOOST_AUTO_TEST_CASE(restore_never_deleted_is_200_unchanged)
     BOOST_TEST(res.body().find("\"status\":\"active\"") != std::string::npos);
 }
 
-// Type: unit (enable on a soft-deleted link does not resurrect it).
-// Scenario: enabling a deleted link returns 200 but the status stays "deleted"
-//   (the soft-deletion wins over the enabled flag in resolveLinkStatus).
-// Boundaries: enable only toggles the enabled flag; it never clears the
-//   soft-deletion, and the status projection prefers deleted.
-// On failure first check: did enable start clearing the soft-deletion, or did
-//   the status projection stop preferring deleted?
-BOOST_AUTO_TEST_CASE(enable_on_deleted_link_keeps_deleted_status)
+// Type: unit (enable on a soft-deleted link is refused; defect 6).
+// Scenario: enabling a deleted link returns 409 slug_conflict and performs no
+//   mutation - the link must be restored first (same guard as
+//   ReplaceLinkTarget).
+// Boundaries: the soft-deleted record; the guard fires before any store write.
+// On failure first check: did SetLinkEnabled lose its deleted_at guard, or did
+//   slug_conflict stop mapping to 409?
+BOOST_AUTO_TEST_CASE(enable_on_deleted_link_is_refused_409)
 {
     create_link("lc20endeleted");
     BOOST_TEST(del("lc20endeleted").result_int() == 200);
 
     const auto res = lifecycle("lc20endeleted", "enable");
-    BOOST_TEST(res.result_int() == 200);
-    BOOST_TEST(res.body().find("\"status\":\"deleted\"") != std::string::npos);
+    BOOST_TEST(res.result_int() == 409);
+    BOOST_TEST(res.body().find("slug_conflict") != std::string::npos);
+    // The guard returns before any store write, so the record is untouched
+    // (still soft-deleted); a second enable is refused identically.
+    BOOST_TEST(lifecycle("lc20endeleted", "enable").result_int() == 409);
 }
 
 // Type: unit (unknown slug is 404 not_found on every route).

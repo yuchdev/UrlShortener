@@ -69,14 +69,24 @@ Data flow:
 │   ├── tui/               # command_client, in_process_client, screens/
 │   ├── composition/       # command_runtime, link_backend_bootstrap, storage_factory
 │   ├── cli/               # cli_parser, serve_stdio_dispatch
+│   ├── admin/             # AdminRouter, AdminRouteRegistry, session, CSRF,
+│   │                      # admin commands/routes/services, masking, export
+│   │                      # (AdminHttpServer itself is http/admin_http_server.hpp)
+│   ├── fingerprint/       # IFingerprintProvider, normalizer, suspicion analyzer
+│   ├── tracking/          # BoundedTrackingQueue, TrackingIngestWorker
 │   ├── security/          # AccessGuard, ControlSet
 │   ├── observability/     # storage_observability (redactSecretValue)
 │   └── config/            # storage_config, server_config types
 ├── src/
 │   ├── core/              # utils.cpp
-│   ├── http/              # server, sessions, request_handlers, handlers/
+│   ├── http/              # server, sessions, request_handlers, handlers/,
+│   │                      # admin_http_server (the admin acceptor)
+│   ├── admin/             # admin router, session/CSRF, routes, commands, services,
+│   │                      # masking, export
+│   ├── fingerprint/       # provider implementations, normalizer, suspicion analyzer
+│   ├── tracking/          # tracking handlers, bounded queue, ingest service/worker
 │   ├── app/               # link_backend, link_command_service, repository_link_store, table sources
-│   ├── storage/           # adapter implementations
+│   ├── storage/           # adapter implementations (incl. admin identity/audit repos)
 │   ├── analytics/         # analytics_worker, bounded_click_event_queue, analytics_service
 │   ├── commands/          # all command implementations, json_scan, ndjson session
 │   ├── transport/         # stdio_adapter.cpp
@@ -87,16 +97,21 @@ Data flow:
 │   ├── observability/     # storage_observability.cpp
 │   ├── config/            # storage_config.cpp
 │   └── main.cpp
+├── web/
+│   ├── admin/             # React SPA (TypeScript, Vite, TanStack, ECharts, Tailwind)
+│   └── tracker/           # Public tracker bundle (ThumbmarkJS; built, not deployed)
 ├── tests/
-│   ├── unit/              # commands/, tui/, http/, observability/, cli/, ...
-│   ├── contract/          # metadata/ (IMetadataRepository contract suite)
-│   ├── integration/       # sqlite/, psql/, redis/, analytics/
+│   ├── unit/              # commands/, admin/, fingerprint/, tui/, http/, ...
+│   ├── contract/          # metadata/, admin/ (IMetadataRepository + admin repo suites)
+│   ├── integration/       # sqlite/, psql/, redis/, analytics/, admin/, tracking/
 │   ├── conformance/       # commands/*.json corpus, runners/, py/ harness
+│   ├── fixtures/          # fingerprints/ (fingerprint payload and Pro verification fixtures)
 │   ├── perf/              # analytics/, redirect/
 │   └── e2e/               # scripts/ (POSIX-only shell tests)
 └── docs/
-    ├── adr/               # ADR 0001-0003
-    ├── api/               # generated HTTP API reference
+    ├── adr/               # ADR 0001-0004
+    ├── admin-console/     # Admin console operator/contributor reference
+    ├── api/               # generated HTTP API reference (public listener only)
     ├── commands/          # command catalog, adding-a-transport.md
     ├── cli/               # CLI reference
     ├── tui/               # TUI user guide and development guide
@@ -111,12 +126,23 @@ Responsibilities: parse CLI options into `ServerConfig`; call
 `composition::InitLinkBackend` to select and install the storage backend; initialize
 `boost::asio::io_context`; manage process signals (`SIGINT`, `SIGTERM`, `SIGHUP`).
 
-### 3.2 Server and sessions (`src/http/`)
+### 3.2 Server and sessions (`src/http/`, `src/admin/http/`)
 
-`HttpServer` manages listeners and spawns `PlainSession` or `TlsSession` objects for
-the asynchronous read/write loop per connection. The HTTP server always binds
-`0.0.0.0`; there is no bind-address flag yet (deferred to Milestone 0007). Because
+`HttpServer` manages the public listeners and spawns `PlainSession` or `TlsSession`
+objects for the asynchronous read/write loop per connection. The public listener
+bind address is `0.0.0.0` by default; `--http-bind-address` overrides it. Because
 the command API grants Admin to loopback peers, deployments must firewall the port.
+
+`AdminHttpServer` (`src/http/admin_http_server.cpp`; its router, session middleware
+and endpoints live in `src/admin/http/`) is a **separate, optional acceptor** with
+its own `io_context` and thread, bound to loopback (`127.0.0.1`, port `9000`) by
+default and enabled with `--admin-enabled true`. It serves the admin SPA (static,
+no session) and the `/admin/api/v1/*` routes behind session + CSRF authentication;
+it is never reachable on the public listener. Non-loopback admin bind values are refused at
+startup. Admin TLS is not implemented. See
+[`docs/admin-console/README.md`](docs/admin-console/README.md) for setup and
+[`docs/admin-console/security-and-privacy.md`](docs/admin-console/security-and-privacy.md)
+for the security model.
 
 ### 3.3 Request handling and route metadata
 
@@ -147,8 +173,8 @@ to preserve redirect latency; `AnalyticsWorker` drains the queue in the backgrou
 Every link-management operation is a JSON command defined once in
 `include/url_shortener/commands/` and executed by `CommandRegistry::execute`.
 The pipeline is: validate envelope → authorize (`AccessGuard`) → `ArgSpec` check →
-handler → `app::LinkCommandService`. Transports (REST, CLI `cmd`, stdio, TUI) only
-differ in how the JSON envelope moves in and out; they contain no per-command logic.
+handler → `app::LinkCommandService`. Transports (REST, CLI `cmd`, stdio, TUI, admin)
+only differ in how the JSON envelope moves in and out; they contain no per-command logic.
 
 The normative command catalog is [`docs/commands/README.md`](docs/commands/README.md)
 (ADR 0002); `docs/commands/adding-a-transport.md` describes `ITransportAdapter`.
@@ -156,6 +182,17 @@ The normative command catalog is [`docs/commands/README.md`](docs/commands/READM
 The command API (`POST /api/v1/commands`) is off by default and enabled with
 `--command-api-enabled`. The `db.*` commands expose exactly three browsable tables:
 `links`, `click_events`, and `jobs`.
+
+The admin transport (`AdminHttpServer`) executes commands through its **own**
+`CommandRegistry` instance, built by the same composition root
+(`composition::build_command_runtime`, with `CommandRuntimeOptions::admin` set) and
+only when `--admin-enabled true` is given. That registry holds the shared commands
+plus the admin commands (`auth.me`, `analytics.*`, `visitor.*`, `fingerprint.*`,
+`ip.*`, `user.*`, `audit.list`, `export.*`). The admin commands are never
+registered in the public or local runtimes, so they are unreachable from the public
+API and local modes. `user.*` and `audit.list` require `manage_users` permission
+(Admin-only). See
+[`docs/admin-console/admin-api.md`](docs/admin-console/admin-api.md).
 
 ### 3.6 Jobs
 

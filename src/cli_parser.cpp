@@ -12,11 +12,14 @@
 #include <utility>
 #include <vector>
 
+#include <boost/asio/ip/address.hpp>
 #include <boost/program_options.hpp>
+#include <url_shortener/admin/http/admin_csrf.hpp>
 #include <url_shortener/cli/arg_coercion.hpp>
 #include <url_shortener/cli/cli_parser.hpp>
 #include <url_shortener/cli/link_command_args.hpp>
 #include <url_shortener/commands/envelope.hpp>
+#include <url_shortener/security/token_generator.hpp>
 
 namespace po = boost::program_options;
 
@@ -151,6 +154,48 @@ uint16_t parsePort(uint32_t value)
                                 + " is out of valid range [1, 65535].");
     }
     return static_cast<uint16_t>(value);
+}
+
+/**
+ * @brief Whether an admin bind-address literal is loopback.
+ *
+ * Accepts the `localhost` hostname and any address literal boost resolves to a
+ * loopback address (`127.0.0.0/8`, `::1`). An unparseable literal is treated as
+ * non-loopback (fail-closed), so a non-loopback admin bind without TLS is
+ * refused (threat model 0002-01.0 T-135/R7).
+ * @param addr The configured `--admin-bind-address` value.
+ * @return `true` when @p addr is loopback; `false` otherwise.
+ */
+bool isLoopbackAddressLiteral(const std::string& addr)
+{
+    if (addr == "localhost") {
+        return true;
+    }
+    boost::system::error_code ec;
+    const boost::asio::ip::address parsed =
+        boost::asio::ip::make_address(addr, ec);
+    if (ec) {
+        return false;
+    }
+    return parsed.is_loopback();
+}
+
+/**
+ * @brief Whether @p addr is a bare IPv4 or IPv6 address literal.
+ *
+ * Used to validate `--http-bind-address`: a hostname (e.g. `localhost`,
+ * `example.com`) or any malformed value is rejected so the public listener only
+ * ever binds a concrete interface literal (security review T-156). No DNS
+ * resolution is attempted.
+ * @param addr The configured `--http-bind-address` value.
+ * @return `true` when @p addr parses as an IPv4/IPv6 literal; `false`
+ * otherwise.
+ */
+bool isValidIpLiteral(const std::string& addr)
+{
+    boost::system::error_code ec;
+    boost::asio::ip::make_address(addr, ec);
+    return !ec;
 }
 
 /**
@@ -1222,6 +1267,16 @@ ParseResult parse_cli_impl(int argc, char* argv[])
     {
         cfg.shortener_allow_private_targets = parseBool(env);
     }
+    // HMAC salt for client-identifier hashing (CLAUDE.md "salt is a secret").
+    // Read as the default so --analytics-client-hash-salt still overrides it;
+    // when admin mode is enabled the admin block below refuses the built-in dev
+    // default so the audit `source_ip_hash` is never keyed by a public value
+    // (threat model subtask-05 review #9).
+    if (const char* env = std::getenv("URL_SHORTENER_ANALYTICS_HASH_SALT");
+        env != nullptr && env[0] != '\0')
+    {
+        cfg.analytics_client_hash_salt = std::string(env);
+    }
     if (const char* env = std::getenv("URL_SHORTENER_STORAGE_CONFIG");
         env != nullptr)
     {
@@ -1315,6 +1370,79 @@ ParseResult parse_cli_impl(int argc, char* argv[])
         return result;
     }
 
+    // Top-level `admin-create-first-admin` one-shot (ADR 0004 §4). A local-only
+    // bootstrap: reads the password from stdin at dispatch time (never argv),
+    // so the parser only collects `--username`, the required `--password-stdin`
+    // marker, and `--admin-data-dir` (which selects the SAME store the server
+    // uses). Recognized only as argv[1]; short-circuits before any listener.
+    if (argc >= 2 && std::string(argv[1]) == "admin-create-first-admin") {
+        std::vector<std::string> tokens(argv + 2, argv + argc);
+        for (const auto& token : tokens) {
+            if (token == "--help" || token == "-h") {
+                result.help_text =
+                    "Usage: url_shortener admin-create-first-admin --username "
+                    "<u> --password-stdin [--admin-data-dir <dir>]\n\n"
+                    "Creates the first admin user (local one-shot; never over "
+                    "HTTP).\n"
+                    "The password is read from stdin only (never argv), with "
+                    "echo disabled on a TTY.\n"
+                    "Fails if an active admin already exists. "
+                    "--admin-data-dir selects the admin auth store\n"
+                    "(the same store the server resolves from --admin-data-"
+                    "dir).\n";
+                result.help_requested = true;
+                return result;
+            }
+        }
+        url_shortener::cli::AdminCreateFirstAdminOptions opts;
+        bool password_stdin = false;
+        for (std::size_t i = 0; i < tokens.size(); ++i) {
+            const std::string& token = tokens[i];
+            if (token == "--username") {
+                const std::string& value =
+                    cmdFlagValue(tokens, i, "--username");
+                if (value.empty()) {
+                    throw std::invalid_argument(
+                        "Empty value for --username flag.");
+                }
+                opts.username = value;
+            }
+            else if (token == "--password-stdin") {
+                password_stdin = true;
+            }
+            else if (token == "--admin-data-dir") {
+                const std::string& value =
+                    cmdFlagValue(tokens, i, "--admin-data-dir");
+                if (value.empty()) {
+                    throw std::invalid_argument(
+                        "Empty value for --admin-data-dir flag.");
+                }
+                result.config.admin.data_dir = value;
+            }
+            else if (token.rfind("--", 0) == 0) {
+                throw std::invalid_argument(
+                    "Unknown admin-create-first-admin option: "
+                    + sanitizeEchoedOption(token.substr(0, token.find('='))));
+            }
+            else {
+                throw std::invalid_argument(
+                    "Unexpected positional argument for "
+                    "admin-create-first-admin.");
+            }
+        }
+        if (opts.username.empty()) {
+            throw std::invalid_argument(
+                "admin-create-first-admin requires --username.");
+        }
+        if (!password_stdin) {
+            throw std::invalid_argument(
+                "admin-create-first-admin requires --password-stdin (the "
+                "password is read from stdin, never from the command line).");
+        }
+        result.admin_create_first_admin = std::move(opts);
+        return result;
+    }
+
     // ---- Option storage for values that need custom conversion ----
     std::string http_enabled_str;
     std::string http_redirect_to_https_str;
@@ -1332,6 +1460,50 @@ ParseResult parse_cli_impl(int argc, char* argv[])
     std::string command_api_enabled_str;
     std::string command_api_role_str;
 
+    std::string admin_enabled_str;
+    uint32_t admin_port_raw = cfg.admin.port;
+    std::string admin_tls_enabled_str;
+    uint32_t admin_session_idle_raw = cfg.admin.session_idle_seconds;
+    uint32_t admin_session_absolute_raw = cfg.admin.session_absolute_seconds;
+    uint32_t admin_login_rate_limit_raw =
+        static_cast<uint32_t>(cfg.admin.login_rate_limit);
+    uint32_t admin_login_rate_window_raw = cfg.admin.login_rate_window_seconds;
+    uint32_t admin_list_rate_limit_raw =
+        static_cast<uint32_t>(cfg.admin.admin_list_rate_limit);
+    uint32_t admin_list_rate_window_raw =
+        cfg.admin.admin_list_rate_window_seconds;
+    uint32_t admin_mutation_rate_limit_raw =
+        static_cast<uint32_t>(cfg.admin.admin_mutation_rate_limit);
+    uint32_t admin_mutation_rate_window_raw =
+        cfg.admin.admin_mutation_rate_window_seconds;
+    uint32_t admin_identity_rate_limit_raw =
+        static_cast<uint32_t>(cfg.admin.admin_identity_rate_limit);
+    uint32_t admin_identity_rate_window_raw =
+        cfg.admin.admin_identity_rate_window_seconds;
+    // Signed so a zero/negative window is caught with our own clear floor
+    // message rather than a generic Boost.ProgramOptions parse error.
+    int admin_audit_retention_days_raw = cfg.admin.admin_audit_retention_days;
+    int admin_identity_retention_days_raw =
+        cfg.admin.admin_identity_retention_days;
+
+    std::string fingerprint_tracking_enabled_str;
+    std::string fingerprint_provider_str = cfg.fingerprint.provider;
+    uint32_t fingerprint_risk_medium_raw = cfg.fingerprint.risk_medium;
+    uint32_t fingerprint_risk_high_raw = cfg.fingerprint.risk_high;
+    uint32_t fingerprint_risk_critical_raw = cfg.fingerprint.risk_critical;
+    uint32_t fingerprint_rate_limit_raw =
+        static_cast<uint32_t>(cfg.fingerprint.tracking_rate_limit);
+    uint32_t fingerprint_rate_window_raw =
+        cfg.fingerprint.tracking_rate_window_seconds;
+    uint32_t fingerprint_max_body_raw = cfg.fingerprint.tracking_max_body_bytes;
+    uint32_t fingerprint_queue_capacity_raw =
+        cfg.fingerprint.tracking_queue_capacity;
+    uint32_t fingerprint_batch_size_raw = cfg.fingerprint.tracking_batch_size;
+    uint32_t fingerprint_flush_interval_raw =
+        cfg.fingerprint.tracking_flush_interval_ms;
+    uint32_t fingerprint_busy_timeout_raw =
+        cfg.fingerprint.tracking_busy_timeout_ms;
+
     // ---- Build options_description ----
     po::options_description general("General options");
     general.add_options()("help,h", "Print this help message and exit.");
@@ -1341,6 +1513,11 @@ ParseResult parse_cli_impl(int argc, char* argv[])
         "http-port",
         po::value<uint32_t>(&http_port_raw)->value_name("PORT"),
         "HTTP listening port (default: 8000).")(
+        "http-bind-address",
+        po::value<std::string>(&cfg.http_bind_address)->value_name("ADDR"),
+        "Bind address for the public HTTP/HTTPS listeners (default: 0.0.0.0). "
+        "An IPv4/IPv6 literal; use 127.0.0.1 or ::1 to restrict exposure. An "
+        "IPv6 bind is v6-only (binds exactly that address, not mapped IPv4).")(
         "http-enabled",
         po::value<std::string>(&http_enabled_str)->value_name("BOOL"),
         "Enable HTTP listener (true/false, default: true).")(
@@ -1500,6 +1677,137 @@ ParseResult parse_cli_impl(int argc, char* argv[])
         "same-host reverse proxy every request is loopback, so keep user. "
         "X-Forwarded-For is not honoured (default: user).");
 
+    po::options_description admin_opts("Admin console options (ADR 0004)");
+    admin_opts.add_options()(
+        "admin-enabled",
+        po::value<std::string>(&admin_enabled_str)->value_name("BOOL"),
+        "Enable the dedicated loopback admin-console listener; off by default "
+        "(true/false, default: false).")(
+        "admin-bind-address",
+        po::value<std::string>(&cfg.admin.bind_address)->value_name("ADDR"),
+        "Admin listener bind address (default: 127.0.0.1). A non-loopback "
+        "value is refused at startup (the admin plane is loopback-only).")(
+        "admin-port",
+        po::value<uint32_t>(&admin_port_raw)->value_name("PORT"),
+        "Admin listener TCP port (default: 9000).")(
+        "admin-assets-dir",
+        po::value<std::string>(&cfg.admin.assets_dir)->value_name("DIR"),
+        "Filesystem root of the built admin SPA (default: web/admin/dist).")(
+        "admin-data-dir",
+        po::value<std::string>(&cfg.admin.data_dir)->value_name("DIR"),
+        "Directory for the admin auth/audit SQLite store (admin_auth.db, "
+        "created 0600). Required when --admin-enabled; no CWD-relative "
+        "default. "
+        "The admin-create-first-admin CLI uses the same store.")(
+        "admin-tls-enabled",
+        po::value<std::string>(&admin_tls_enabled_str)->value_name("BOOL"),
+        "Reserved; not implemented. The admin listener serves plain HTTP on "
+        "loopback only, so setting this to true fails validation.")(
+        "admin-session-idle-seconds",
+        po::value<uint32_t>(&admin_session_idle_raw)->value_name("SECONDS"),
+        "Admin session idle-timeout window (default: 1800).")(
+        "admin-session-absolute-seconds",
+        po::value<uint32_t>(&admin_session_absolute_raw)->value_name("SECONDS"),
+        "Admin session absolute lifetime (default: 28800).")(
+        "admin-login-rate-limit",
+        po::value<uint32_t>(&admin_login_rate_limit_raw)->value_name("N"),
+        "Max admin login attempts per window per (peer,username) and per peer "
+        "(default: 10; 0 disables).")(
+        "admin-login-rate-window-seconds",
+        po::value<uint32_t>(&admin_login_rate_window_raw)
+            ->value_name("SECONDS"),
+        "Admin login throttle window length (default: 60).")(
+        "admin-list-rate-limit",
+        po::value<uint32_t>(&admin_list_rate_limit_raw)->value_name("N"),
+        "Max admin read-route requests per window per session; covers all "
+        "admin "
+        "read routes (default: 120; 0 disables).")(
+        "admin-list-rate-window-seconds",
+        po::value<uint32_t>(&admin_list_rate_window_raw)->value_name("SECONDS"),
+        "Admin read-route throttle window length (default: 60).")(
+        "admin-mutation-rate-limit",
+        po::value<uint32_t>(&admin_mutation_rate_limit_raw)->value_name("N"),
+        "Max admin mutation requests (PATCH/POST) per window per session; a "
+        "separate smaller budget than the read routes (default: 30; 0 "
+        "disables).")(
+        "admin-mutation-rate-window-seconds",
+        po::value<uint32_t>(&admin_mutation_rate_window_raw)
+            ->value_name("SECONDS"),
+        "Admin mutation-route throttle window length (default: 60).")(
+        "admin-audit-retention-days",
+        po::value<int>(&admin_audit_retention_days_raw)->value_name("DAYS"),
+        "Retention age in days for both audit trails; a background job deletes "
+        "older rows (default: 365; hard floor 30; a value below 30, zero or "
+        "negative is refused at startup).")(
+        "admin-identity-rate-limit",
+        po::value<uint32_t>(&admin_identity_rate_limit_raw)->value_name("N"),
+        "Max admin identity read requests (visitor/fingerprint/ip list/get/"
+        "related) per window per session; a separate smaller budget than the "
+        "generic read routes (default: 30; 0 disables).")(
+        "admin-identity-rate-window-seconds",
+        po::value<uint32_t>(&admin_identity_rate_window_raw)
+            ->value_name("SECONDS"),
+        "Admin identity-route throttle and read-audit dedup window length "
+        "(default: 60).")(
+        "admin-identity-retention-days",
+        po::value<int>(&admin_identity_retention_days_raw)->value_name("DAYS"),
+        "Retention age in days for the identity/tracking event tables; a "
+        "background job deletes older tracking rows (default: 90; hard floor "
+        "7; "
+        "a value below 7, zero or negative is refused at startup).");
+
+    po::options_description fingerprint_opts(
+        "Fingerprint tracking options (ADR 0004)");
+    fingerprint_opts.add_options()(
+        "fingerprint-tracking-enabled",
+        po::value<std::string>(&fingerprint_tracking_enabled_str)
+            ->value_name("BOOL"),
+        "Enable the public tracking endpoints; off by default. Has effect only "
+        "with --admin-enabled (true/false, default: false).")(
+        "fingerprint-provider",
+        po::value<std::string>(&fingerprint_provider_str)->value_name("NAME"),
+        "Fingerprint provider: noop, thumbmark, or fingerprint_pro (default: "
+        "noop).")(
+        "fingerprint-risk-medium",
+        po::value<uint32_t>(&fingerprint_risk_medium_raw)->value_name("SCORE"),
+        "Risk score at/above which the level is medium (default: 25).")(
+        "fingerprint-risk-high",
+        po::value<uint32_t>(&fingerprint_risk_high_raw)->value_name("SCORE"),
+        "Risk score at/above which the level is high (default: 50).")(
+        "fingerprint-risk-critical",
+        po::value<uint32_t>(&fingerprint_risk_critical_raw)
+            ->value_name("SCORE"),
+        "Risk score at/above which the level is critical (default: 75).")(
+        "fingerprint-tracking-rate-limit",
+        po::value<uint32_t>(&fingerprint_rate_limit_raw)->value_name("N"),
+        "Max accepted tracking POSTs per peer per window; keyed on the TCP "
+        "peer only, never a header (default: 60).")(
+        "fingerprint-tracking-window-seconds",
+        po::value<uint32_t>(&fingerprint_rate_window_raw)
+            ->value_name("SECONDS"),
+        "Per-peer tracking throttle window length; must be > 0 (default: "
+        "60).")(
+        "fingerprint-tracking-max-body-bytes",
+        po::value<uint32_t>(&fingerprint_max_body_raw)->value_name("BYTES"),
+        "Tracking-route request body cap; must be > 0 and <= "
+        "--max-request-body-bytes (default: 16384).")(
+        "fingerprint-tracking-queue-capacity",
+        po::value<uint32_t>(&fingerprint_queue_capacity_raw)->value_name("N"),
+        "Tracking ingest queue capacity; excess is dropped-on-overflow; must "
+        "be > 0 (default: 512).")(
+        "fingerprint-tracking-batch-size",
+        po::value<uint32_t>(&fingerprint_batch_size_raw)->value_name("N"),
+        "Worker drain batch size per write transaction; must be > 0 and <= the "
+        "queue capacity (default: 32).")(
+        "fingerprint-tracking-flush-interval-ms",
+        po::value<uint32_t>(&fingerprint_flush_interval_raw)->value_name("MS"),
+        "Worker drain cadence in ms, bounding the tracking write rate; must be "
+        "> 0 (default: 500).")(
+        "fingerprint-tracking-busy-timeout-ms",
+        po::value<uint32_t>(&fingerprint_busy_timeout_raw)->value_name("MS"),
+        "PRAGMA busy_timeout in ms on the tracking worker's SQLite connection; "
+        "must be > 0 (default: 250).");
+
     // Positional: bare integer argument sets http-port.
     po::options_description positional_hidden;
     positional_hidden.add_options()(
@@ -1519,6 +1827,8 @@ ParseResult parse_cli_impl(int argc, char* argv[])
         .add(analytics_opts)
         .add(request_opts)
         .add(command_api_opts)
+        .add(admin_opts)
+        .add(fingerprint_opts)
         .add(positional_hidden);
 
     po::options_description visible;
@@ -1529,7 +1839,9 @@ ParseResult parse_cli_impl(int argc, char* argv[])
         .add(storage_opts)
         .add(analytics_opts)
         .add(request_opts)
-        .add(command_api_opts);
+        .add(command_api_opts)
+        .add(admin_opts)
+        .add(fingerprint_opts);
 
     // ---- Parse ----
     po::variables_map vm;
@@ -1563,6 +1875,14 @@ ParseResult parse_cli_impl(int argc, char* argv[])
     // HTTP port (from named --http-port or positional)
     if (vm.count("http-port") || vm.count("positional-port")) {
         cfg.http_port = parsePort(http_port_raw);
+    }
+
+    // Public listener bind address. Default 0.0.0.0 (unchanged behaviour); any
+    // provided value must be an IPv4/IPv6 literal (never a hostname) so the
+    // public acceptors only ever bind a concrete interface (security T-156).
+    if (!isValidIpLiteral(cfg.http_bind_address)) {
+        throw std::invalid_argument(
+            "--http-bind-address must be an IPv4 or IPv6 address literal.");
     }
 
     if (!http_enabled_str.empty()) {
@@ -1641,6 +1961,263 @@ ParseResult parse_cli_impl(int argc, char* argv[])
                 "--command-api-role must be user or admin");
         }
         cfg.command_api_role = command_api_role_str;
+    }
+
+    // Admin console (ADR 0004 §1). Like --command-api-enabled, --admin-enabled
+    // is a security-load-bearing switch and is not read from the environment;
+    // only the CSRF key comes from the environment (a secret).
+    if (!admin_enabled_str.empty()) {
+        cfg.admin.enabled = parseBool(admin_enabled_str);
+    }
+    if (vm.count("admin-port")) {
+        cfg.admin.port = parsePort(admin_port_raw);
+    }
+    // --admin-tls-enabled is reserved but NOT implemented: there is no admin
+    // TLS session yet, so accepting it would silently serve plaintext while
+    // implying TLS (threat model 0002-01.0 IMPL-1/R7). Requesting it fails
+    // closed.
+    if (!admin_tls_enabled_str.empty() && parseBool(admin_tls_enabled_str)) {
+        throw std::invalid_argument(
+            "--admin-tls-enabled is not implemented; the admin listener serves "
+            "plain HTTP on loopback only.");
+    }
+    if (vm.count("admin-session-idle-seconds")) {
+        cfg.admin.session_idle_seconds = admin_session_idle_raw;
+    }
+    if (vm.count("admin-session-absolute-seconds")) {
+        cfg.admin.session_absolute_seconds = admin_session_absolute_raw;
+    }
+    if (vm.count("admin-login-rate-limit")) {
+        cfg.admin.login_rate_limit = admin_login_rate_limit_raw;
+    }
+    if (vm.count("admin-login-rate-window-seconds")) {
+        if (admin_login_rate_window_raw == 0) {
+            throw std::invalid_argument(
+                "--admin-login-rate-window-seconds must be greater than 0.");
+        }
+        cfg.admin.login_rate_window_seconds = admin_login_rate_window_raw;
+    }
+    if (vm.count("admin-list-rate-limit")) {
+        cfg.admin.admin_list_rate_limit = admin_list_rate_limit_raw;
+    }
+    if (vm.count("admin-list-rate-window-seconds")) {
+        if (admin_list_rate_window_raw == 0) {
+            throw std::invalid_argument(
+                "--admin-list-rate-window-seconds must be greater than 0.");
+        }
+        cfg.admin.admin_list_rate_window_seconds = admin_list_rate_window_raw;
+    }
+    if (vm.count("admin-mutation-rate-limit")) {
+        cfg.admin.admin_mutation_rate_limit = admin_mutation_rate_limit_raw;
+    }
+    if (vm.count("admin-mutation-rate-window-seconds")) {
+        if (admin_mutation_rate_window_raw == 0) {
+            throw std::invalid_argument(
+                "--admin-mutation-rate-window-seconds must be greater than 0.");
+        }
+        cfg.admin.admin_mutation_rate_window_seconds =
+            admin_mutation_rate_window_raw;
+    }
+    if (vm.count("admin-audit-retention-days")) {
+        // Anti-wipe floor (T-194): the audit trail is the only erasure surface,
+        // so a below-floor/zero/negative window is a security-load-bearing
+        // misconfiguration and fails closed at startup (like other such flags).
+        // There is no "delete everything" and no future-cutoff path.
+        if (admin_audit_retention_days_raw < 30) {
+            throw std::invalid_argument(
+                "--admin-audit-retention-days must be at least 30 (the audit "
+                "retention floor); a smaller, zero, or negative value is "
+                "refused.");
+        }
+        cfg.admin.admin_audit_retention_days = admin_audit_retention_days_raw;
+    }
+    if (vm.count("admin-identity-rate-limit")) {
+        cfg.admin.admin_identity_rate_limit = admin_identity_rate_limit_raw;
+    }
+    if (vm.count("admin-identity-rate-window-seconds")) {
+        if (admin_identity_rate_window_raw == 0) {
+            throw std::invalid_argument(
+                "--admin-identity-rate-window-seconds must be greater than 0.");
+        }
+        cfg.admin.admin_identity_rate_window_seconds =
+            admin_identity_rate_window_raw;
+    }
+    if (vm.count("admin-identity-retention-days")) {
+        // Anti-wipe floor (T-179): a below-floor/zero/negative window risks a
+        // "delete everything" and is refused at startup.
+        if (admin_identity_retention_days_raw < 7) {
+            throw std::invalid_argument(
+                "--admin-identity-retention-days must be at least 7 (the "
+                "identity retention floor); a smaller, zero, or negative value "
+                "is refused.");
+        }
+        cfg.admin.admin_identity_retention_days =
+            admin_identity_retention_days_raw;
+    }
+    // CSRF key: the only admin secret, read from the environment (never a
+    // flag/argv). When absent, a random per-start key is minted so the server
+    // never runs keyless; a provided-but-short key fails closed (threat model
+    // 0002-01.0 T-133/R4). Never logged.
+    if (const char* env = std::getenv("URL_SHORTENER_ADMIN_CSRF_KEY");
+        env != nullptr)
+    {
+        cfg.admin.csrf_key = env;
+    }
+    if (cfg.admin.enabled) {
+        if (!cfg.admin.csrf_key.empty()
+            && cfg.admin.csrf_key.size()
+                < url_shortener::admin::k_min_csrf_key_bytes)
+        {
+            throw std::invalid_argument(
+                "URL_SHORTENER_ADMIN_CSRF_KEY must be at least 32 bytes.");
+        }
+        if (cfg.admin.csrf_key.empty()) {
+            // 32 random bytes hex-encoded (64 chars >= the 32-byte minimum).
+            TokenGenerator token_generator;
+            cfg.admin.csrf_key = token_generator.generateToken(32);
+        }
+        // Refuse EVERY non-loopback admin bind. Until a real admin TLS session
+        // exists the listener serves plain HTTP with the cookie's Secure flag
+        // omitted, so a non-loopback bind would leak the session token on the
+        // wire (threat model T-135/IMPL-1/R7). The guard keys off actual
+        // loopback capability, never a (dead) TLS flag.
+        if (!isLoopbackAddressLiteral(cfg.admin.bind_address)) {
+            throw std::invalid_argument(
+                "--admin-bind-address must be a loopback address; a "
+                "non-loopback admin bind is not supported (no admin TLS yet).");
+        }
+        // The admin auth + audit store needs an explicit, non-CWD-relative home
+        // (threat model R16/R17). Fail fast with a clear message when it is not
+        // configured rather than silently opening admin_auth.db in the process
+        // working directory.
+        if (cfg.admin.data_dir.empty()) {
+            throw std::invalid_argument(
+                "--admin-data-dir is required with --admin-enabled (the admin "
+                "auth store has no CWD-relative default).");
+        }
+        // The admin audit `source_ip_hash` HMACs the peer with the process
+        // identifier-hash salt; refuse the public built-in dev default so the
+        // peer hash is not brute-forceable over the small IPv4 space (threat
+        // model subtask-05 review #9, CLAUDE.md "salt is a secret"). Never
+        // print the salt value.
+        if (cfg.analytics_client_hash_salt == "dev-analytics-salt") {
+            throw std::invalid_argument(
+                "--admin-enabled requires a non-default identifier-hash salt: "
+                "set URL_SHORTENER_ANALYTICS_HASH_SALT (or "
+                "--analytics-client-hash-salt) to a private value.");
+        }
+    }
+
+    // Fingerprint tracking (ADR 0004 §10, Task 06.0 subtask 01). Not read from
+    // the environment except the Pro API key (a secret). The
+    // tracking-requires-admin force-off gate is applied at wiring time (subtask
+    // 06), not here.
+    if (!fingerprint_tracking_enabled_str.empty()) {
+        cfg.fingerprint.tracking_enabled =
+            parseBool(fingerprint_tracking_enabled_str);
+    }
+    if (vm.count("fingerprint-provider")) {
+        if (fingerprint_provider_str != "noop"
+            && fingerprint_provider_str != "thumbmark"
+            && fingerprint_provider_str != "fingerprint_pro")
+        {
+            throw std::invalid_argument(
+                "--fingerprint-provider must be noop, thumbmark, or "
+                "fingerprint_pro.");
+        }
+        cfg.fingerprint.provider = fingerprint_provider_str;
+    }
+    if (vm.count("fingerprint-risk-medium")) {
+        cfg.fingerprint.risk_medium = fingerprint_risk_medium_raw;
+    }
+    if (vm.count("fingerprint-risk-high")) {
+        cfg.fingerprint.risk_high = fingerprint_risk_high_raw;
+    }
+    if (vm.count("fingerprint-risk-critical")) {
+        cfg.fingerprint.risk_critical = fingerprint_risk_critical_raw;
+    }
+    // Thresholds must be ordered and within the 0..100 score range so the level
+    // mapping is monotonic.
+    if (cfg.fingerprint.risk_critical > 100
+        || cfg.fingerprint.risk_medium > cfg.fingerprint.risk_high
+        || cfg.fingerprint.risk_high > cfg.fingerprint.risk_critical)
+    {
+        throw std::invalid_argument(
+            "--fingerprint-risk-medium/-high/-critical must satisfy "
+            "medium <= high <= critical <= 100.");
+    }
+    if (vm.count("fingerprint-tracking-rate-limit")) {
+        cfg.fingerprint.tracking_rate_limit = fingerprint_rate_limit_raw;
+    }
+    if (vm.count("fingerprint-tracking-window-seconds")) {
+        if (fingerprint_rate_window_raw == 0) {
+            throw std::invalid_argument(
+                "--fingerprint-tracking-window-seconds must be greater than "
+                "0.");
+        }
+        cfg.fingerprint.tracking_rate_window_seconds =
+            fingerprint_rate_window_raw;
+    }
+    if (vm.count("fingerprint-tracking-max-body-bytes")) {
+        cfg.fingerprint.tracking_max_body_bytes = fingerprint_max_body_raw;
+        // Only cross-check against the configured body limit when explicitly
+        // set, so lowering --max-request-body-bytes without touching tracking
+        // never spuriously fails an unrelated config.
+        if (cfg.fingerprint.tracking_max_body_bytes == 0
+            || cfg.fingerprint.tracking_max_body_bytes
+                > cfg.max_request_body_bytes)
+        {
+            throw std::invalid_argument(
+                "--fingerprint-tracking-max-body-bytes must be > 0 and <= "
+                "--max-request-body-bytes.");
+        }
+    }
+    if (vm.count("fingerprint-tracking-queue-capacity")) {
+        if (fingerprint_queue_capacity_raw == 0) {
+            throw std::invalid_argument(
+                "--fingerprint-tracking-queue-capacity must be greater than "
+                "0.");
+        }
+        cfg.fingerprint.tracking_queue_capacity =
+            fingerprint_queue_capacity_raw;
+    }
+    if (vm.count("fingerprint-tracking-batch-size")) {
+        cfg.fingerprint.tracking_batch_size = fingerprint_batch_size_raw;
+    }
+    // batch-size must be positive and never exceed the (possibly overridden)
+    // queue capacity; defaults (32 <= 512) satisfy this with no flag provided.
+    if (cfg.fingerprint.tracking_batch_size == 0
+        || cfg.fingerprint.tracking_batch_size
+            > cfg.fingerprint.tracking_queue_capacity)
+    {
+        throw std::invalid_argument(
+            "--fingerprint-tracking-batch-size must be > 0 and <= "
+            "--fingerprint-tracking-queue-capacity.");
+    }
+    if (vm.count("fingerprint-tracking-flush-interval-ms")) {
+        if (fingerprint_flush_interval_raw == 0) {
+            throw std::invalid_argument(
+                "--fingerprint-tracking-flush-interval-ms must be greater than "
+                "0.");
+        }
+        cfg.fingerprint.tracking_flush_interval_ms =
+            fingerprint_flush_interval_raw;
+    }
+    if (vm.count("fingerprint-tracking-busy-timeout-ms")) {
+        if (fingerprint_busy_timeout_raw == 0) {
+            throw std::invalid_argument(
+                "--fingerprint-tracking-busy-timeout-ms must be greater than "
+                "0.");
+        }
+        cfg.fingerprint.tracking_busy_timeout_ms = fingerprint_busy_timeout_raw;
+    }
+    // Fingerprint Pro API key: the only fingerprint secret, read from the
+    // environment (never a flag/argv). Held in memory only; never logged, never
+    // in system.info, never reflected in an error.
+    if (const char* env = std::getenv("URL_SHORTENER_FINGERPRINT_PRO_API_KEY");
+        env != nullptr)
+    {
+        cfg.fingerprint.pro_api_key = env;
     }
 
     // The flag overrides any URL_SHORTENER_STORAGE_CONFIG env value above.

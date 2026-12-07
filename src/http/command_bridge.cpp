@@ -10,6 +10,7 @@
 #include <url_shortener/core/config.hpp>
 #include <url_shortener/http/command_bridge.hpp>
 #include <url_shortener/http/request_handlers.hpp>
+#include <url_shortener/http/tracking_throttle.hpp>
 #include <url_shortener/storage/errors/rate_limit_error.hpp>
 #include <url_shortener/storage/i_rate_limiter.hpp>
 #include <url_shortener/storage/models/rate_limit_decision.hpp>
@@ -127,8 +128,7 @@ std::optional<BeastResponse> apply_create_throttle(const BeastRequest& req,
         // occurrence and warn only on the first so a sustained limiter outage
         // is visible without per-request flooding. Never log the peer, the key,
         // or the body (client PII, threat model T-70/T-84).
-        if (metricsRegistry().create_throttle_fail_open_total.fetch_add(1)
-            == 0)
+        if (metricsRegistry().create_throttle_fail_open_total.fetch_add(1) == 0)
         {
             logStructured("WARN",
                           "create throttle fail-open: rate limiter unavailable",
@@ -200,12 +200,13 @@ BeastResponse resource_response(const BeastRequest& req,
     // byte-identical to today's (contract C3/C6).
     const commands::error_info& info =
         commands::error_info_for(response.error.code);
-    return url_shortener::makeApiErrorResponse(req,
-                                               config,
-                                               is_tls,
-                                               info.legacy_rest_status,
-                                               legacy_error_code(response.error),
-                                               response.error.message);
+    return url_shortener::makeApiErrorResponse(
+        req,
+        config,
+        is_tls,
+        info.legacy_rest_status,
+        legacy_error_code(response.error),
+        response.error.message);
 }
 
 commands::CommandResponse execute_resource_command(
@@ -302,8 +303,8 @@ commands::CommandResponse execute_command_envelope(
         request_runtime();
     // Transport policy: refuse manage_users for every role/peer before execute
     // (threat model T-61); the descriptor's handler is never entered.
-    if (std::optional<commands::CommandResponse> refusal =
-            rest_policy_refusal(*runtime->registry, request.command, request.id))
+    if (std::optional<commands::CommandResponse> refusal = rest_policy_refusal(
+            *runtime->registry, request.command, request.id))
     {
         return std::move(*refusal);
     }
@@ -369,6 +370,50 @@ commands::CallerContext command_api_caller(
         ? ControlSet::Admin
         : ControlSet::User;
     return caller;
+}
+
+std::optional<BeastResponse> apply_tracking_throttle(
+    const BeastRequest& req,
+    const ::ServerConfig& config,
+    const bool is_tls,
+    const RouteContext& context)
+{
+    // Skip when no limiter is wired (the unit-test fallback runtime) or the
+    // throttle is disabled (limit 0). Keyed on the TCP peer address only, never
+    // a header (D4 / T-210).
+    const auto limiter = create_rate_limiter();
+    if (!limiter || config.fingerprint.tracking_rate_limit == 0) {
+        return std::nullopt;
+    }
+
+    // Peerless requests (remote_endpoint error, non-socket dispatch) share one
+    // fixed fallback bucket rather than bypassing the throttle - fail-closed to
+    // a shared bucket so an attacker cannot escape the throttle by suppressing
+    // the peer. The "tracking:" prefix namespaces the key so it cannot collide
+    // with other IRateLimiter users of a shared Redis backend.
+    const std::string throttle_key = "tracking:"
+        + (context.peer.has_value() ? context.peer->to_string()
+                                    : std::string("peer:unknown"));
+    RateLimitError rl_error = RateLimitError::none;
+    const RateLimitDecision decision = limiter->Allow(
+        throttle_key,
+        config.fingerprint.tracking_rate_limit,
+        std::chrono::seconds(config.fingerprint.tracking_rate_window_seconds),
+        &rl_error);
+    if (!decision.allowed && rl_error == RateLimitError::none) {
+        // Over limit: peer-free counter only (no log flooding, no PII). A
+        // generic 429 that reflects no request input.
+        metricsRegistry().create_throttle_rejected_total.fetch_add(1);
+        return url_shortener::makeApiErrorResponse(
+            req, config, is_tls, 429, "rate_limited", "Too many requests");
+    }
+    if (rl_error != RateLimitError::none) {
+        // Limiter failure -> fail open (Redis-down convention); count it, never
+        // log the peer, the key, or the body (client PII, threat model
+        // T-70/T-84).
+        metricsRegistry().create_throttle_fail_open_total.fetch_add(1);
+    }
+    return std::nullopt;
 }
 
 }  // namespace http

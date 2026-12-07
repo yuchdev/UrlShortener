@@ -1,4 +1,5 @@
 #include <chrono>
+#include <cstdint>
 #include <optional>
 #include <string_view>
 
@@ -6,12 +7,14 @@
 #include <boost/asio/strand.hpp>
 #include <boost/beast/core.hpp>
 #include <boost/beast/http.hpp>
+#include <boost/optional/optional.hpp>
 #include <openssl/ssl.h>
 #include <url_shortener/core/config.hpp>
 #include <url_shortener/core/utils.hpp>
 #include <url_shortener/http/http_server.hpp>
 #include <url_shortener/http/http_session.hpp>
 #include <url_shortener/http/request_handlers.hpp>
+#include <url_shortener/tracking/tracking_ingest_service.hpp>
 
 namespace url_shortener
 {
@@ -26,6 +29,73 @@ namespace
 {
 constexpr auto request_timeout = std::chrono::seconds(30);
 constexpr const char* internal_request_id_header = "X-Internal-Request-Id";
+
+///< Prefix of the public tracking ingest resource family (Task 06.0 subtask
+///< 03). A request target under this prefix is body-capped at the tracking
+///< limit, but only while the tracking routes are actually live.
+constexpr std::string_view tracking_target_prefix = "/api/v1/tracking/";
+
+/**
+ * @brief Chooses the Beast parser `body_limit` for a request target, used by
+ * both the plain and TLS sessions so the streaming body cap lives in one place.
+ *
+ * The cheap-prefix rule: a target under `/api/v1/tracking/` is capped at the
+ * tracking limit **only when the tracking routes are live** (the process-wide
+ * ingest service is installed); otherwise, and for every other target, the
+ * generic `max_request_body_bytes` applies. This mirrors the router's own
+ * conditional registration (a tracking POST with tracking off is an unmatched
+ * route and keeps the normal cap). The session does no other per-route logic.
+ *
+ * @param config The server configuration supplying both caps.
+ * @param target The raw request target (path plus optional query string).
+ * @param is_tracking_out Set to `true` when the tracking cap was chosen, so the
+ *        caller can select the matching `413` error envelope.
+ * @return The `body_limit` in bytes to install on the parser before the body is
+ *         read: `config.fingerprint.tracking_max_body_bytes` for a live
+ * tracking target, otherwise `config.max_request_body_bytes`.
+ */
+std::uint64_t chooseBodyLimit(const ServerConfig& config,
+                              std::string_view target,
+                              bool& is_tracking_out)
+{
+    const bool is_tracking_path = target.size() >= tracking_target_prefix.size()
+        && target.compare(
+               0, tracking_target_prefix.size(), tracking_target_prefix)
+            == 0;
+    is_tracking_out = is_tracking_path
+        && tracking::global_tracking_ingest_service() != nullptr;
+    return is_tracking_out
+        ? static_cast<std::uint64_t>(config.fingerprint.tracking_max_body_bytes)
+        : static_cast<std::uint64_t>(config.max_request_body_bytes);
+}
+
+/**
+ * @brief Builds the `413 Payload Too Large` response for an over-limit body,
+ * reusing the exact envelopes the pre-streaming checks produced today.
+ *
+ * @param req The request (header already parsed) for version/keep-alive
+ *        mirroring; no request body is reflected (threat model T-211).
+ * @param config Server configuration (standard headers/envelope).
+ * @param is_tls `true` on the HTTPS listener.
+ * @param is_tracking `true` when the tracking cap was the limit, which selects
+ *        the tracking handler's fixed `invalid tracking request` message;
+ *        otherwise the generic `request body too large` message.
+ * @return The `413` response, code `payload_too_large`.
+ */
+http::response<http::string_body> makeBodyTooLargeResponse(
+    const http::request<http::string_body>& req,
+    const ServerConfig& config,
+    bool is_tls,
+    bool is_tracking)
+{
+    return makeApiErrorResponse(
+        req,
+        config,
+        is_tls,
+        413,
+        "payload_too_large",
+        is_tracking ? "invalid tracking request" : "request body too large");
+}
 }  // namespace
 
 // PlainSession implementation
@@ -39,19 +109,90 @@ PlainSession::PlainSession(tcp::socket socket, const ServerConfig& config)
 void PlainSession::run()
 {
     socket_.expires_after(request_timeout);
-    http::async_read(
+    // Read the header first so onReadHeader can install a route-specific
+    // body_limit before the body is streamed (the whole 30s deadline covers
+    // header + body, exactly as the single async_read did before). Disable the
+    // parser's default body_limit until the route is known: Beast checks a
+    // declared Content-Length against the limit at header completion, so a
+    // limit installed after async_read_header would miss Content-Length bodies
+    // (it is applied manually in onReadHeader instead).
+    parser_.body_limit(boost::none);
+    http::async_read_header(
         socket_,
         buffer_,
-        req_,
-        beast::bind_front_handler(&PlainSession::onRead, shared_from_this()));
+        parser_,
+        beast::bind_front_handler(&PlainSession::onReadHeader,
+                                  shared_from_this()));
 }
 
-void PlainSession::onRead(const beast::error_code& ec, std::size_t)
+void PlainSession::onReadHeader(const beast::error_code& ec, std::size_t)
 {
     if (ec) {
         metricsRegistry().parse_errors_total.fetch_add(1);
         return;
     }
+
+    const auto target = parser_.get().target();
+    const std::uint64_t limit =
+        chooseBodyLimit(config_,
+                        std::string_view(target.data(), target.size()),
+                        is_tracking_body_);
+
+    // A declared Content-Length over the route's limit is refused now, before
+    // any body octet is read or buffered (G6 / threat model T-209). The
+    // envelope matches the pre-streaming check (tracking vs. generic 413).
+    const boost::optional<std::uint64_t> content_length =
+        parser_.content_length();
+    if (content_length.has_value() && *content_length > limit) {
+        req_ = parser_.release();
+        metricsRegistry().malformed_requests_total.fetch_add(1);
+        res_ =
+            makeBodyTooLargeResponse(req_, config_, false, is_tracking_body_);
+        http::async_write(socket_,
+                          res_,
+                          beast::bind_front_handler(&PlainSession::onWrite,
+                                                    shared_from_this()));
+        return;
+    }
+
+    // No interim `100 Continue` is sent for an `Expect: 100-continue` request:
+    // this is intentional and unchanged from the prior single `async_read`
+    // (Beast never auto-sends the interim), so a client that waits for it
+    // stalls only until its own fallback timeout, bounded by the 30s connection
+    // deadline — no behaviour regression from the header-first split (L1).
+    //
+    // For a chunked body (no Content-Length) the limit is enforced
+    // incrementally as chunks arrive, so installing it here caps the stream.
+    parser_.body_limit(limit);
+    http::async_read(
+        socket_,
+        buffer_,
+        parser_,
+        beast::bind_front_handler(&PlainSession::onRead, shared_from_this()));
+}
+
+void PlainSession::onRead(const beast::error_code& ec, std::size_t)
+{
+    if (ec == http::error::body_limit) {
+        // A chunked body exceeded the installed limit and was refused while
+        // streaming (never fully buffered). Answer 413 with the same envelope
+        // the pre-streaming check produces, then close.
+        req_ = parser_.release();
+        metricsRegistry().malformed_requests_total.fetch_add(1);
+        res_ =
+            makeBodyTooLargeResponse(req_, config_, false, is_tracking_body_);
+        http::async_write(socket_,
+                          res_,
+                          beast::bind_front_handler(&PlainSession::onWrite,
+                                                    shared_from_this()));
+        return;
+    }
+    if (ec) {
+        metricsRegistry().parse_errors_total.fetch_add(1);
+        return;
+    }
+
+    req_ = parser_.release();
 
     const RequestContext ctx {resolveRequestId(req_, config_),
                               routeLabelFor(std::string(req_.target())),
@@ -67,15 +208,6 @@ void PlainSession::onRead(const beast::error_code& ec, std::size_t)
                                     414,
                                     "target_too_large",
                                     "request target too large");
-    }
-    else if (req_.body().size() > config_.max_request_body_bytes) {
-        metricsRegistry().malformed_requests_total.fetch_add(1);
-        res_ = makeApiErrorResponse(req_,
-                                    config_,
-                                    false,
-                                    413,
-                                    "payload_too_large",
-                                    "request body too large");
     }
     else if (config_.http_redirect_to_https && config_.tls.enabled) {
         res_ = makeRedirectResponse(req_, config_);
@@ -172,19 +304,73 @@ void TlsSession::onHandshake(const beast::error_code& ec)
                    {"cipher", SSL_get_cipher_name(ssl_handle)}});
 
     beast::get_lowest_layer(stream_).expires_after(request_timeout);
-    http::async_read(
-        stream_,
-        buffer_,
-        req_,
-        beast::bind_front_handler(&TlsSession::onRead, shared_from_this()));
+    // Disable the default body_limit until the route is known (see
+    // PlainSession::run); it is applied manually in onReadHeader.
+    parser_.body_limit(boost::none);
+    http::async_read_header(stream_,
+                            buffer_,
+                            parser_,
+                            beast::bind_front_handler(&TlsSession::onReadHeader,
+                                                      shared_from_this()));
 }
 
-void TlsSession::onRead(const beast::error_code& ec, std::size_t)
+void TlsSession::onReadHeader(const beast::error_code& ec, std::size_t)
 {
     if (ec) {
         metricsRegistry().parse_errors_total.fetch_add(1);
         return;
     }
+
+    const auto target = parser_.get().target();
+    const std::uint64_t limit =
+        chooseBodyLimit(config_,
+                        std::string_view(target.data(), target.size()),
+                        is_tracking_body_);
+
+    const boost::optional<std::uint64_t> content_length =
+        parser_.content_length();
+    if (content_length.has_value() && *content_length > limit) {
+        req_ = parser_.release();
+        metricsRegistry().malformed_requests_total.fetch_add(1);
+        res_ = makeBodyTooLargeResponse(req_, config_, true, is_tracking_body_);
+        http::async_write(stream_,
+                          res_,
+                          beast::bind_front_handler(&TlsSession::onWrite,
+                                                    shared_from_this()));
+        return;
+    }
+
+    // No interim `100 Continue` is sent for an `Expect: 100-continue` request
+    // (intentional, unchanged from the prior single `async_read`); see the
+    // matching note in PlainSession::onReadHeader (L1).
+    parser_.body_limit(limit);
+    http::async_read(
+        stream_,
+        buffer_,
+        parser_,
+        beast::bind_front_handler(&TlsSession::onRead, shared_from_this()));
+}
+
+void TlsSession::onRead(const beast::error_code& ec, std::size_t)
+{
+    if (ec == http::error::body_limit) {
+        // Chunked body over the limit refused while streaming; answer 413 with
+        // the same envelope the pre-streaming check produces and close.
+        req_ = parser_.release();
+        metricsRegistry().malformed_requests_total.fetch_add(1);
+        res_ = makeBodyTooLargeResponse(req_, config_, true, is_tracking_body_);
+        http::async_write(stream_,
+                          res_,
+                          beast::bind_front_handler(&TlsSession::onWrite,
+                                                    shared_from_this()));
+        return;
+    }
+    if (ec) {
+        metricsRegistry().parse_errors_total.fetch_add(1);
+        return;
+    }
+
+    req_ = parser_.release();
 
     const RequestContext ctx {resolveRequestId(req_, config_),
                               routeLabelFor(std::string(req_.target())),
@@ -200,15 +386,6 @@ void TlsSession::onRead(const beast::error_code& ec, std::size_t)
                                     414,
                                     "target_too_large",
                                     "request target too large");
-    }
-    else if (req_.body().size() > config_.max_request_body_bytes) {
-        metricsRegistry().malformed_requests_total.fetch_add(1);
-        res_ = makeApiErrorResponse(req_,
-                                    config_,
-                                    true,
-                                    413,
-                                    "payload_too_large",
-                                    "request body too large");
     }
     else {
         // Resolve the TCP peer off the lowest (TCP) layer only for

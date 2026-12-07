@@ -290,14 +290,13 @@ BOOST_AUTO_TEST_CASE(delete_restore_delete_is_idempotent_in_shape)
     BOOST_REQUIRE(h.store.findBySlug("cycle")->deleted_at.has_value());
 }
 
-// Type: unit (enable on deleted keeps status deleted; requirement 4).
-// Scenario: enabling a soft-deleted link succeeds, leaves deleted_at set, and
-//   the computed status in the result stays "deleted".
-// Boundaries: enable does not clear deletion; status derivation still reports
-//   deleted while deleted_at is present.
-// On failure first check: did SetLinkEnabled start clearing deleted_at, or did
-//   status derivation stop giving deletion precedence?
-BOOST_AUTO_TEST_CASE(enable_on_deleted_link_keeps_status_deleted)
+// Type: unit (enable on a soft-deleted link is refused; defect 6).
+// Scenario: enabling a soft-deleted link returns slug_conflict and performs NO
+//   mutation (deleted_at stays set, enabled stays false) - the link must be
+//   restored first (same guard ReplaceLinkTarget enforces).
+// Boundaries: the soft-deleted record; the guard fires before any store write.
+// On failure first check: did SetLinkEnabled lose its deleted_at guard?
+BOOST_AUTO_TEST_CASE(enable_on_deleted_link_is_refused)
 {
     Harness h;
     Link link = seed_link(h.store, "en-del");
@@ -309,11 +308,11 @@ BOOST_AUTO_TEST_CASE(enable_on_deleted_link_keeps_status_deleted)
         h.run(admin_caller(),
               lifecycle_request("link.enable", R"({"slug":"en-del"})"));
 
-    BOOST_TEST(response.ok);
-    BOOST_TEST(h.store.findBySlug("en-del")->enabled == true);
+    BOOST_TEST(!response.ok);
+    BOOST_TEST((response.error.code == CommandErrorCode::slug_conflict));
+    // No mutation: still disabled and still deleted.
+    BOOST_TEST(h.store.findBySlug("en-del")->enabled == false);
     BOOST_REQUIRE(h.store.findBySlug("en-del")->deleted_at.has_value());
-    BOOST_TEST(response.result_json.find("\"status\":\"deleted\"")
-               != std::string::npos);
 }
 
 // Type: unit (disable then enable round trip).
@@ -500,10 +499,11 @@ BOOST_AUTO_TEST_CASE(successful_call_is_audited_with_slug_target_for_each)
 {
     for (const std::string& command : all_commands()) {
         Harness h;
-        // Seed deleted so link.restore also has a sensible target to act on.
-        Link link = seed_link(h.store, "audited");
-        link.deleted_at = "2001-01-01T00:00:00Z";
-        h.store.seed(link);
+        // Seed a live (non-deleted) link: delete/enable/disable all succeed on
+        // it, and restore on a live link is an accepted no-op (200). Seeding it
+        // deleted would trip the enable/disable deleted-record guard (defect
+        // 6).
+        seed_link(h.store, "audited");
         auto sink = std::make_shared<CapturingAuditSink>();
         h.registry.set_audit_sink(sink);
 
@@ -550,10 +550,10 @@ BOOST_AUTO_TEST_CASE(denied_call_is_audited_with_empty_target_for_each)
 
 // Type: unit (dry_run rejection is audited with empty target; requirement 3).
 // Scenario: an authorized (Admin) call with options.dry_run = true to each
-//   mutating lifecycle command is rejected by the registry as unsupported (these
-//   commands set supports_dry_run = false) yet still emits exactly one audit
-//   record, with an empty target (resolve_dispatch fails closed before the
-//   handler sets a validated slug) and an "unsupported" outcome.
+//   mutating lifecycle command is rejected by the registry as unsupported
+//   (these commands set supports_dry_run = false) yet still emits exactly one
+//   audit record, with an empty target (resolve_dispatch fails closed before
+//   the handler sets a validated slug) and an "unsupported" outcome.
 // Boundaries: the dry-run rejection audit carries an empty target, never the
 //   addressed slug; the outcome is "unsupported" (step 8 derives it from the
 //   error code), not "not_authorized" or "ok".
@@ -585,8 +585,8 @@ BOOST_AUTO_TEST_CASE(dry_run_rejection_is_audited_for_each)
 
 // Type: unit (idempotent enable on an already-enabled link; requirement 5).
 // Scenario: link.enable on a link that is already enabled succeeds, leaves
-//   enabled == true, and returns text byte-equal to serializeLinkViewJson of the
-//   stored record.
+//   enabled == true, and returns text byte-equal to serializeLinkViewJson of
+//   the stored record.
 // Boundaries: re-enabling is not rejected; the already-true flag is written
 //   verbatim and the result still comes from the shared serializer.
 // On failure first check: did SetLinkEnabled start rejecting a no-op enable, or
@@ -602,6 +602,7 @@ BOOST_AUTO_TEST_CASE(enable_on_already_enabled_link_succeeds)
 
     BOOST_TEST(response.ok);
     BOOST_TEST((response.error.code == CommandErrorCode::none));
-    BOOST_TEST(response.result_json == stored_view_json(h.service, "en-already"));
+    BOOST_TEST(response.result_json
+               == stored_view_json(h.service, "en-already"));
     BOOST_TEST(h.store.findBySlug("en-already")->enabled == true);
 }

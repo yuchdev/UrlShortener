@@ -1,11 +1,11 @@
 {
   "corpus_version": 1,
   "suite": "system",
-  "description": "system.info and command.list introspection. system.info discloses a closed key set (version, backend{metadata,cache,analytics,rate_limit}, persistent, read_only, shortener{nine fields}) with no secret value; read_only reflects the caller's authority. command.list reports every command in the catalog with the fixed descriptor shape and the link.list status enum, and is readable by a user.",
+  "description": "system.info and command.list introspection. system.info discloses a closed key set (version, backend{metadata,cache,analytics,rate_limit}, persistent, read_only, shortener{nine fields}, privacy{six non-secret fields}) with no secret value; read_only reflects the caller's authority. command.list reports every command in the catalog with the fixed descriptor shape and the link.list status enum, and is readable by a user.",
   "cases": [
     {
       "name": "system_info_shape",
-      "doc": "system.info returns exactly the documented key set (top level and inside backend and shortener); backend values are shape-only except the harness-configured sqlite metadata, and an admin caller is not read_only over a persistent store",
+      "doc": "system.info returns exactly the documented key set (top level and inside backend, shortener and privacy); backend values are shape-only except the harness-configured sqlite metadata, and an admin caller is not read_only over a persistent store. The privacy sub-object (Task 08.0 subtask 02, ADR 0004 D5) carries only allowlisted non-secret facts and a fixed masking label; it never carries the analytics salt, Fingerprint Pro key, CSRF key, DSN, TLS path, data-dir or bind address.",
       "command": "system.info",
       "steps": [
         {
@@ -33,6 +33,14 @@
                 "max_request_body_bytes": "<uint>",
                 "max_request_target_length": "<uint>",
                 "request_id_max_length": "<uint>"
+              },
+              "privacy": {
+                "identity_retention_days": "<uint>",
+                "audit_retention_days": "<uint>",
+                "coarse_ip_granularity": "<any>",
+                "fingerprint_provider": "<any>",
+                "tracking_enabled": "<any>",
+                "masking": "coarse"
               }
             },
             "match": "exact"

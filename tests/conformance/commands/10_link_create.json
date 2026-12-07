@@ -31,6 +31,7 @@
               "short_url": "<regex:.*/[0-9A-Za-z]{7}>",
               "created_at": "<ts>",
               "updated_at": "<ts>",
+              "expires_at": null,
               "status": "active",
               "redirect_type": "temporary",
               "tags": [],
@@ -75,6 +76,7 @@
               "short_url": "<regex:.*/docs-page>",
               "created_at": "<ts>",
               "updated_at": "<ts>",
+              "expires_at": null,
               "status": "active",
               "redirect_type": "temporary",
               "tags": [],
@@ -94,7 +96,7 @@
     },
     {
       "name": "link_create_all_fields",
-      "doc": "tags, metadata, a campaign object, a future expiry and a permanent redirect are all accepted; the view has no expires_at key",
+      "doc": "tags, metadata, a campaign object, a future expiry and a permanent redirect are all accepted; the view echoes expires_at",
       "command": "link.create",
       "steps": [
         {
@@ -137,6 +139,7 @@
               "short_url": "<regex:.*/promo-page>",
               "created_at": "<ts>",
               "updated_at": "<ts>",
+              "expires_at": "2999-01-01T00:00:00Z",
               "status": "active",
               "redirect_type": "permanent",
               "tags": ["spring", "sale"],

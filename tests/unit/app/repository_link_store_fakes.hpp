@@ -133,6 +133,12 @@ public:
     ///< Error returned by `GetById` when not `none`.
     ::RepoError get_by_id_error = ::RepoError::none;
 
+    ///< When true, `GetById` reports a miss (`std::nullopt`, no error) even for
+    ///< a stored record, simulating a concurrent delete between a caller's read
+    ///< and a later write (F5 regression). Ignored when `get_by_id_error` is
+    ///< set, so a test can choose a clean miss or a backend error.
+    mutable bool get_by_id_force_miss = false;
+
     ///< Error returned by `UpdateLink` when not `none`.
     ::RepoError update_error = ::RepoError::none;
 
@@ -266,6 +272,10 @@ public:
             if (error != nullptr) {
                 *error = get_by_id_error;
             }
+            return std::nullopt;
+        }
+        if (get_by_id_force_miss) {
+            // Clean miss, no error: a concurrent delete race (F5).
             return std::nullopt;
         }
         for (const auto& record : records) {

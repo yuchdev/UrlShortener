@@ -299,6 +299,69 @@ sanitizer build and 1 otherwise.")
   endif()
 
   register_labeled_cpp_tests(SECURITY_UNIT_SOURCES           "unit")
+  register_labeled_cpp_tests(ADMIN_UNIT_SOURCES             "unit")
+  register_labeled_cpp_tests(ADMIN_INTEGRATION_SOURCES      "integration")
+  register_labeled_cpp_tests(TRACKING_INTEGRATION_SOURCES   "integration")
+  register_labeled_cpp_tests(ADMIN_CONTRACT_SOURCES        "contract")
+
+  # Fingerprint module unit tests (Task 06.0 subtasks 01-02). A dedicated loop
+  # (not register_labeled_cpp_tests) so each test links the test-only
+  # FixtureFingerprintProClient support TU and gets the fingerprint fixtures
+  # directory as a compile definition. Target names follow fingerprint__<stem>.
+  foreach(fp_test_src IN LISTS FINGERPRINT_UNIT_SOURCES)
+    get_filename_component(fp_test_name ${fp_test_src} NAME_WE)
+    set(fp_test_target "fingerprint__${fp_test_name}")
+    add_executable(${fp_test_target}
+        ${CMAKE_CURRENT_SOURCE_DIR}/${fp_test_src}
+        ${CMAKE_CURRENT_SOURCE_DIR}/tests/unit/fingerprint/support/fixture_fingerprint_pro_client.cpp
+    )
+    target_compile_features(${fp_test_target} PRIVATE cxx_std_17)
+    target_include_directories(${fp_test_target} PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include
+        ${CMAKE_CURRENT_SOURCE_DIR}/tests/unit/fingerprint
+    )
+    target_compile_definitions(${fp_test_target} PRIVATE
+        FINGERPRINT_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/fingerprints")
+    target_link_libraries(${fp_test_target}
+      PRIVATE
+        url_shortener_common
+        Boost::unit_test_framework
+    )
+    add_test(NAME ${fp_test_target} COMMAND ${fp_test_target})
+    set_tests_properties(${fp_test_target} PROPERTIES LABELS "unit")
+  endforeach()
+  # The Fingerprint-Pro no-egress guard scans src/fingerprint and
+  # include/url_shortener/fingerprint from the project tree, so it needs the
+  # source root at compile time (T-216).
+  if(TARGET fingerprint__06_fingerprint_pro_no_egress_test)
+    target_compile_definitions(fingerprint__06_fingerprint_pro_no_egress_test
+        PRIVATE SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+  endif()
+  # The static-assets traversal/symlink corpus test writes a temporary asset
+  # tree under the build directory, so it needs a writable scratch path.
+  if(TARGET admin__03_admin_static_assets_test)
+    target_compile_definitions(admin__03_admin_static_assets_test
+        PRIVATE ADMIN_TEST_SCRATCH_DIR="${CMAKE_CURRENT_BINARY_DIR}")
+  endif()
+  # The no-admin-listener structural guard scans entry-point sources from the
+  # project tree, so it needs the source root at compile time.
+  if(TARGET admin__09_admin_no_listener_in_local_modes_test)
+    target_compile_definitions(admin__09_admin_no_listener_in_local_modes_test
+        PRIVATE SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+  endif()
+  # The tracking force-off gate test scans src/main.cpp from the project tree, so
+  # it needs the source root at compile time.
+  if(TARGET admin__42_tracking_gating_startup_test)
+    target_compile_definitions(admin__42_tracking_gating_startup_test
+        PRIVATE SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+  endif()
+  # The redirect/tracking isolation guard scans the redirect and tracking
+  # handler sources from the project tree, so it needs the source root at
+  # compile time (T-218).
+  if(TARGET tracking__03_redirect_tracking_isolation_test)
+    target_compile_definitions(tracking__03_redirect_tracking_isolation_test
+        PRIVATE SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+  endif()
   register_labeled_cpp_tests(COMMANDS_UNIT_SOURCES       "unit")
   target_compile_definitions(commands__12_catalog_drift
       PRIVATE SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")

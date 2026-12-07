@@ -1,7 +1,9 @@
 #include <algorithm>
 #include <cctype>
+#include <cerrno>
 #include <chrono>
 #include <cstdint>
+#include <cstdlib>
 #include <cstring>
 #include <iomanip>
 #include <optional>
@@ -132,7 +134,8 @@ std::optional<std::chrono::system_clock::time_point> parseRfc3339Zulu(
     std::size_t pos = 0;
 
     // Consumes a single expected literal byte, advancing the cursor.
-    const auto expect = [&](char c) -> bool {
+    const auto expect = [&](char c) -> bool
+    {
         if (pos >= s.size() || s[pos] != c) {
             return false;
         }
@@ -1156,6 +1159,62 @@ std::optional<bool> extractJsonBoolField(const std::string& body,
         return false;
     }
     return std::nullopt;
+}
+
+std::optional<long long> extractJsonIntegerField(const std::string& body,
+                                                 const std::string& field)
+{
+    const auto key = '"' + field + '"';
+    const auto key_pos = body.find(key);
+    if (key_pos == std::string::npos) {
+        return std::nullopt;
+    }
+    auto colon_pos = body.find(':', key_pos + key.size());
+    if (colon_pos == std::string::npos) {
+        return std::nullopt;
+    }
+    ++colon_pos;
+    while (colon_pos < body.size()
+           && std::isspace(static_cast<unsigned char>(body[colon_pos])))
+    {
+        ++colon_pos;
+    }
+    if (colon_pos >= body.size()) {
+        return std::nullopt;
+    }
+
+    // Only a bare JSON number (optional leading '-' then a digit) qualifies; a
+    // quoted string, boolean, null, array or object is not a number.
+    std::size_t num_start = colon_pos;
+    if (body[num_start] == '-') {
+        ++num_start;
+    }
+    if (num_start >= body.size()
+        || std::isdigit(static_cast<unsigned char>(body[num_start])) == 0)
+    {
+        return std::nullopt;
+    }
+
+    errno = 0;
+    char* end = nullptr;
+    const long long value = std::strtoll(body.c_str() + colon_pos, &end, 10);
+    if (end == body.c_str() + colon_pos || errno == ERANGE) {
+        return std::nullopt;
+    }
+    // The integer must END at a JSON value terminator: end of input,
+    // whitespace, a value separator (','), or a container close ('}'/']').
+    // Reject a number carrying a fraction or exponent ('1735000000.9', '1e3')
+    // or any trailing garbage so a non-integer number is not silently truncated
+    // to its integer part (code-review nit). `body.c_str()` is NUL-terminated,
+    // so `*end` is always safe to read.
+    const char terminator = *end;
+    if (terminator != '\0'
+        && std::isspace(static_cast<unsigned char>(terminator)) == 0
+        && terminator != ',' && terminator != '}' && terminator != ']')
+    {
+        return std::nullopt;
+    }
+    return value;
 }
 
 bool hasJsonField(const std::string& body, const std::string& field)

@@ -51,9 +51,9 @@ LinkStatus to_link_status(list_status status)
         case list_status::all:
         case list_status::not_deleted:
         default:
-            // `all`/`not_deleted` are set-valued and filtered out before this is
-            // reached; return `active` as a safe, defined default so the switch
-            // is total.
+            // `all`/`not_deleted` are set-valued and filtered out before this
+            // is reached; return `active` as a safe, defined default so the
+            // switch is total.
             return LinkStatus::active;
     }
 }
@@ -188,6 +188,13 @@ Result<LinkListPage> RepositoryLinkLister::list(
         }
         result.items.push_back(m_views.ViewOf(link));
     }
+
+    // Apply the store's write-behind redirect-stat overlay to the whole page in
+    // one batched pass, so each row reports the same live stats `link.get`
+    // (findBySlug, which merges the overlay) would for the same slug at the
+    // same instant. A no-op for a store without an overlay (write-through /
+    // legacy).
+    m_views.ApplyLiveStats(result.items);
 
     return {std::move(result), AppError {}};
 }

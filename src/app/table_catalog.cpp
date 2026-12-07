@@ -5,8 +5,6 @@
  * `<regex>`); no SQL or physical table name appears here (milestone contract
  * C6, threat model T-51).
  */
-#include <url_shortener/app/table_source.hpp>
-
 #include <array>
 #include <cstddef>
 #include <sstream>
@@ -14,6 +12,7 @@
 #include <string_view>
 #include <utility>
 
+#include <url_shortener/app/table_source.hpp>
 #include <url_shortener/core/utils.hpp>
 
 namespace url_shortener
@@ -35,12 +34,27 @@ constexpr std::size_t k_table_name_max_length = 64;
 ///< turn `db.rows` into a credential/audit exfiltration vector (threat model
 ///< T-51). `user_credentials` is the fifth name alongside the four SQL tables
 ///< in `005_auth_tables.sql`.
-constexpr std::array<std::string_view, 5> k_forbidden_names = {
+constexpr std::array<std::string_view, 12> k_forbidden_names = {
     "app_users",
     "auth_sessions",
     "service_clients",
     "auth_audit_log",
     "user_credentials",
+    // The admin audit trail (ADR 0004 §8/§12) is auth-adjacent and stays OUT of
+    // the db.* allowlist; it is reachable only through the typed audit.list
+    // command (Task 07.0), never the generic db.rows browser.
+    "admin_audit_log",
+    // The six identity/tracking tables (ADR 0004 §12, Task 05.0): they hold
+    // HMAC join keys and are re-identifiable PII on a salt leak, so they are
+    // EXPLICITLY OUT of the db.* allowlist (defense-in-depth backstop; no
+    // identity ITableSource is ever registered). Reachable only through the
+    // typed, masked visitor.*/fingerprint.*/ip.* commands.
+    "visitor_profile",
+    "fingerprint",
+    "fingerprint_signal",
+    "fingerprint_regeneration_event",
+    "ip_address",
+    "tracking_event",
 };
 
 /**

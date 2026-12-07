@@ -308,7 +308,16 @@ public:
      * Write path, in order: (1) map the link to a `::LinkRecord`
      * through `link_to_record` — a codec failure yields
      * `AppErrorCode::internal` ("invalid link record") and the
-     * repository is not called; (2) `::IMetadataRepository::UpdateLink`;
+     * repository is not called; (1a) **preserve the stored redirect
+     * statistics** — read the record fresh with `GetById` and overwrite the
+     * outgoing record's `lnk_stats` attribute with the currently persisted
+     * counters, discarding the incoming `link.stats`. A metadata update must
+     * never change the counters (they are owned by `recordRedirect`/the
+     * flusher); the incoming view may carry the write-behind overlay
+     * (merge-on-load), and writing it back while the pending delta still
+     * exists would double-count on the next read and flush. The flusher
+     * persists stats through the repository directly, not this method, so it
+     * is unaffected; (2) `::IMetadataRepository::UpdateLink`;
      * (3) *always* erase the L1 entry (`m_l1_->erase`) and `Delete` the
      * configured `::ICacheStore` entry best-effort, whether the
      * repository call succeeded or failed — a failed write may still have
@@ -363,6 +372,23 @@ public:
      * @return `true` always; stat recording never fails the caller.
      */
     bool recordRedirect(const Link& served, AppError* error = nullptr) override;
+
+    /**
+     * @brief Merges the pending write-behind redirect deltas into @p views.
+     *
+     * Under `m_stats_mutex_` (one short lock for the whole page, never held
+     * across I/O), looks up each view's slug in `m_pending_` and, when present,
+     * adds its `redirects` to all three counters and advances
+     * `last_accessed_at` — the same overlay `merge_pending_stats` applies to a
+     * single `findBySlug` load, so a `link.list` page reports the identical
+     * live stats `link.get` would for the same slug at the same instant
+     * (closing the list-vs-detail divergence). A no-op when `m_pending_` is
+     * empty (write-through, or nothing pending). Matched by `LinkView::slug`;
+     * only `stats` is touched. Never reads the repository and never touches the
+     * redirect fast path.
+     * @param[in,out] views Page of views whose `stats` receive the overlay.
+     */
+    void mergeLiveStats(std::vector<LinkView>& views) const override;
 
     /**
      * @brief Persists every pending redirect-stat delta now.

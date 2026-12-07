@@ -12,6 +12,7 @@
 #include <vector>
 
 #include <url_shortener/app/link_command_service.hpp>
+#include <url_shortener/cli/admin_create_first_admin.hpp>
 #include <url_shortener/core/config.hpp>
 #include <url_shortener/observability/logging_config.hpp>
 
@@ -290,6 +291,14 @@ struct ParseResult
     /// the same time as @ref command, @ref cmd or @ref serve_stdio (the
     /// top-level modes are mutually exclusive).
     std::optional<TuiCliOptions> tui;
+
+    /// Set only for `admin-create-first-admin` invocations; std::nullopt
+    /// otherwise. A local one-shot that reads the password from stdin and
+    /// short-circuits in `main.cpp` before any listener is constructed
+    /// (contract C5). Never engaged at the same time as any other one-shot
+    /// mode.
+    std::optional<url_shortener::cli::AdminCreateFirstAdminOptions>
+        admin_create_first_admin;
 };
 
 /**

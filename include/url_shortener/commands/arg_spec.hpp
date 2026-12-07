@@ -125,6 +125,19 @@ struct ArgSpec
     ///< group fails with reason `one_of_violation` (e.g. `link.get`
     ///< `slug` vs `id`). Empty means the argument is not part of any group.
     std::string one_of_group;
+
+    ///< When `true`, the argument's VALUE is a secret (e.g. a password): the
+    ///< command layer must never log, trace, echo in an error, audit, persist
+    ///< in a job/record, or return it, and zeroises its decoded/raw storage
+    ///< after use. @ref validate_args carries this flag onto the resulting
+    ///< @ref ArgsView, which `OPENSSL_cleanse`s the matching member's raw token
+    ///< in its destructor; `raw()`/`get_string` still hand a copy to the
+    ///< handler, which must itself scrub that copy (see `SecretScrubber`)
+    ///< immediately after use. A secret argument may NOT appear on a `job` or
+    ///< `async_capable` descriptor (a secret value would otherwise reach
+    ///< `args_digest`/`JobRunner` state); @ref CommandRegistry::add rejects
+    ///< such a descriptor at registration.
+    bool secret = false;
 };
 
 /**
@@ -143,6 +156,30 @@ struct ArgSpec
 class ArgsView
 {
 public:
+    /**
+     * @brief Constructs an empty view (no members, no secrets).
+     */
+    ArgsView() = default;
+
+    /**
+     * @brief Zeroises the raw token of every secret-marked member before the
+     * view is destroyed (threat model T-188, CWE-316).
+     *
+     * For each member whose name @ref validate_args recorded as secret, the
+     * decoded-source `raw` buffer this view owns is `OPENSSL_cleanse`d, so a
+     * password token cannot linger in freed heap. Defined out of line (it needs
+     * `OPENSSL_cleanse`). A moved-from view owns no members, so moving a view
+     * never leaves a secret un-scrubbed and never double-scrubs.
+     */
+    ~ArgsView();
+
+    ///< Copyable/movable; each instance owns its member storage and scrubs its
+    ///< own secret members on destruction.
+    ArgsView(const ArgsView&) = default;
+    ArgsView& operator=(const ArgsView&) = default;
+    ArgsView(ArgsView&&) = default;
+    ArgsView& operator=(ArgsView&&) = default;
+
     /**
      * @brief Tests whether an argument is present (including explicit null).
      *
@@ -236,6 +273,13 @@ private:
     ///< The scanned top-level members of the `args` object (or a nested
     ///< object), in source order. Keys are decoded; values are raw tokens.
     std::vector<json_member> m_members;
+
+    ///< Names of the arguments whose VALUE is a secret (from
+    ///< @ref ArgSpec::secret). The destructor `OPENSSL_cleanse`s the matching
+    ///< member's raw token so a password never lingers in freed memory
+    ///< (threat model T-188). Empty for a view with no secret arguments and for
+    ///< every nested-object view (nested members are never top-level secrets).
+    std::vector<std::string> m_secret_names;
 
     /**
      * @brief Grants @ref validate_args write access to populate @ref m_members.

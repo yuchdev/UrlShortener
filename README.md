@@ -534,6 +534,89 @@ See [`docs/tui/README.md`](docs/tui/README.md) for the user guide, and ADR 0003
 ([`docs/adr/0003-tui-framework-and-architecture.md`](docs/adr/0003-tui-framework-and-architecture.md))
 for the design rationale.
 
+## Admin console
+
+The admin console is a session-authenticated browser UI for managing short links,
+viewing click analytics, exploring visitor/fingerprint/IP identity data, managing
+console users, and reviewing audit logs. It is served by a **dedicated loopback-only
+HTTP listener** (`AdminHttpServer`) that is **off by default** and completely
+separate from the public `0.0.0.0` shortener listener. Never expose the admin port
+to the network — it is designed for access over an SSH tunnel or on the same host
+only.
+
+### Starting the server with the admin listener
+
+```bash
+export URL_SHORTENER_ANALYTICS_HASH_SALT=<your-random-salt>
+
+./cmake-build/url_shortener \
+  --admin-enabled true \
+  --admin-port 9000 \
+  --admin-bind-address 127.0.0.1 \
+  --admin-data-dir /var/lib/url-shortener/admin \
+  --admin-assets-dir web/admin/dist
+```
+
+`URL_SHORTENER_ANALYTICS_HASH_SALT` must be set to a private, non-default value
+and `--admin-data-dir` is required, or the server refuses to start in admin
+mode. `--admin-assets-dir` (default `web/admin/dist`, relative to the working
+directory) must point at a built SPA (`cd web/admin && npm install && npm run
+build`). The console is then at `http://127.0.0.1:9000/admin`.
+
+### Creating the first admin user
+
+The first admin account is created with a one-shot CLI subcommand. No HTTP
+listener is started; the command writes directly to `admin_auth.db` inside
+`--admin-data-dir`.
+
+```bash
+./cmake-build/url_shortener admin-create-first-admin \
+  --username alice \
+  --password-stdin \
+  --admin-data-dir /var/lib/url-shortener/admin
+```
+
+The password is read from stdin. The command fails if an active admin already
+exists. Subsequent accounts are created through the console's **Console Users**
+page.
+
+### Fingerprint tracking
+
+Visitor fingerprinting (`--fingerprint-tracking-enabled`) is an optional feature
+that is **off by default** and requires `--admin-enabled`. When off, no client
+signals are collected or stored and the tracking endpoints are disabled.
+
+### Web console in development
+
+```bash
+cd web/admin && npm install && npm run build   # outputs web/admin/dist, served by the admin listener
+```
+
+The console is always served by the backend's admin listener; `npm run dev`
+starts a plain Vite dev server with no API proxy, so it is useful for layout
+work only. See
+[`docs/admin-console/local-development.md`](docs/admin-console/local-development.md)
+for the full local setup (seeding data, tracking, Playwright e2e).
+
+### Admin console reference
+
+- [`docs/admin-console/README.md`](docs/admin-console/README.md) — setup, flags,
+  first-admin creation, security notes.
+- [`docs/admin-console/admin-api.md`](docs/admin-console/admin-api.md) — every
+  `/admin/api/v1/*` route.
+- [`docs/admin-console/security-and-privacy.md`](docs/admin-console/security-and-privacy.md)
+  — session, CSRF, roles, audit log, masking.
+- [`docs/admin-console/fingerprinting.md`](docs/admin-console/fingerprinting.md)
+  — provider config, tracking endpoints, risk scoring.
+- [`docs/admin-console/local-development.md`](docs/admin-console/local-development.md)
+  — running dev servers locally.
+- [`docs/admin-console/testing.md`](docs/admin-console/testing.md) — test strategy
+  and how to run each suite.
+- [`docs/admin-console/screens.md`](docs/admin-console/screens.md) — annotated
+  tour of each console page.
+- [`docs/admin-console/react-architecture.md`](docs/admin-console/react-architecture.md)
+  — frontend stack and layout.
+
 ## Core API
 
 ### Configuration
@@ -735,6 +818,8 @@ and `tools/sqlite_state_assert.py` for asserting SQLite state directly.
   step-by-step guide for adding a new storage backend.
 - [`docs/analytics.md`](docs/analytics.md) — analytics pipeline, privacy model,
   and output interpretation.
+- [`docs/admin-console/README.md`](docs/admin-console/README.md) — admin console
+  setup, loopback listener, flags, first-admin creation, and security notes.
 - [`docs/benchmarking.md`](docs/benchmarking.md) — redirect benchmarking guide.
 - [`docs/deployment.md`](docs/deployment.md) — deployment and operational guide.
 - [`scripts/setup_ubuntu_dependencies.sh`](scripts/setup_ubuntu_dependencies.sh) —

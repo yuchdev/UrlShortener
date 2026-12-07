@@ -4,19 +4,21 @@
  * model T-53) and for generic error-text hygiene (T-10 / T-62):
  *
  *  1. `system_info_emits_only_allowlisted_names` - a config whose backend
- *     fields are set to secret-key-shaped values and whose DSN/path/address/TLS/
- *     salt fields carry a marker produces a `system.info` response that contains
- *     none of those values. The control is the **positive allowlist**
+ *     fields are set to secret-key-shaped values and whose
+ * DSN/path/address/TLS/ salt fields carry a marker produces a `system.info`
+ * response that contains none of those values. The control is the **positive
+ * allowlist**
  *     (`make_system_info` normalizes every backend string against a fixed set
  *     and copies only the named non-secret `ServerConfig` fields), not
- *     `::observability::redactSecretValue`: the serializer emits a closed set of
- *     keys, so the redactor is never even reached. (The redactor would not have
+ *     `::observability::redactSecretValue`: the serializer emits a closed set
+ * of keys, so the redactor is never even reached. (The redactor would not have
  *     caught an `api_key`-shaped key anyway - it matches `password`/`secret`/
  *     `token`, not a `key` substring; see the "key" caveat in the 07.0 threat
  *     brief, subtask 18.)
  *  2. `system_info_has_no_extra_keys` - the serialized key set is exactly the
- *     documented catalog, top level and inside `shortener`; a new field on
- *     either level is a conscious allowlist change that must break this test.
+ *     documented catalog, top level and inside `shortener` and `privacy`; a new
+ *     field on any level is a conscious allowlist change that must break this
+ *     test.
  *  3. `error_messages_never_echo_secrets` - a reader (an `ITableSource`) that
  *     throws with a marker in its message maps to a generic `internal` error
  *     whose `message` does not echo the exception text.
@@ -75,8 +77,8 @@ std::string fake_secret_marker()
 // proves absent. Assembled from fragments so the source carries no `api_key =
 // "..."`-style literal. These are values here, not keys: `StorageConfig` has no
 // free-form options map, so there is no mechanism to introduce an arbitrary key
-// in the first place - case 2 proves the key set is closed, and this list proves
-// the values are normalized away.
+// in the first place - case 2 proves the key set is closed, and this list
+// proves the values are normalized away.
 std::vector<std::string> secret_shaped_names()
 {
     return {std::string("api") + "_key",
@@ -105,8 +107,8 @@ CommandRequest request(std::string command, std::string args_json)
     return req;
 }
 
-// Extracts the ordered top-level object keys from a JSON object (keys at nesting
-// depth 1 followed by ':').
+// Extracts the ordered top-level object keys from a JSON object (keys at
+// nesting depth 1 followed by ':').
 std::vector<std::string> top_level_keys(const std::string& json)
 {
     std::vector<std::string> keys;
@@ -262,8 +264,8 @@ BOOST_AUTO_TEST_CASE(system_info_emits_only_allowlisted_names)
     CommandRegistry registry;
     registry.add(make_system_info_descriptor(configWithSecrets()));
 
-    const CommandResponse response =
-        registry.execute(caller(ControlSet::User), request("system.info", "{}"));
+    const CommandResponse response = registry.execute(
+        caller(ControlSet::User), request("system.info", "{}"));
     BOOST_REQUIRE(response.ok);
 
     std::vector<std::string> forbidden = secret_shaped_names();
@@ -276,8 +278,8 @@ BOOST_AUTO_TEST_CASE(system_info_emits_only_allowlisted_names)
 
 // Type: unit (system.info has a closed key set, top level and shortener, C6).
 // Scenario: a default snapshot serialized for an Admin yields a top-level key
-//   set of exactly {version, backend, persistent, read_only, shortener}, and the
-//   nested shortener object's key set equals exactly the nine documented
+//   set of exactly {version, backend, persistent, read_only, shortener}, and
+//   the nested shortener object's key set equals exactly the nine documented
 //   ShortenerSettings fields.
 // Boundaries: the serializer emits a fixed catalog; there is no path by which a
 //   config value becomes a new key, so adding a field anywhere is a deliberate
@@ -294,8 +296,12 @@ BOOST_AUTO_TEST_CASE(system_info_has_no_extra_keys)
         caller(ControlSet::Admin), request("system.info", "{}"));
     BOOST_REQUIRE(response.ok);
 
-    const std::vector<std::string> expected_top = {
-        "version", "backend", "persistent", "read_only", "shortener"};
+    const std::vector<std::string> expected_top = {"version",
+                                                   "backend",
+                                                   "persistent",
+                                                   "read_only",
+                                                   "shortener",
+                                                   "privacy"};
     BOOST_TEST((top_level_keys(response.result_json) == expected_top));
 
     const std::string shortener =
@@ -312,6 +318,20 @@ BOOST_AUTO_TEST_CASE(system_info_has_no_extra_keys)
         "max_request_target_length",
         "request_id_max_length"};
     BOOST_TEST((top_level_keys(shortener) == expected_shortener));
+
+    // The privacy sub-object (Task 08.0 subtask 02, ADR 0004 D5) is also a
+    // closed, allowlisted key set of non-secret facts plus the fixed masking
+    // label; a new field here likewise needs a conscious update.
+    const std::string privacy = object_slice(response.result_json, "privacy");
+    BOOST_REQUIRE(!privacy.empty());
+    const std::vector<std::string> expected_privacy = {
+        "identity_retention_days",
+        "audit_retention_days",
+        "coarse_ip_granularity",
+        "fingerprint_provider",
+        "tracking_enabled",
+        "masking"};
+    BOOST_TEST((top_level_keys(privacy) == expected_privacy));
 }
 
 // Type: unit (exception text never reaches the error envelope, T-10/T-62).

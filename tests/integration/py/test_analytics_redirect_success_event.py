@@ -18,11 +18,22 @@ class AnalyticsRedirectSuccessEvent(LinkManagementIntegrationBase):
         now = int(time.time())
         # Bounded +-1h window: keeps the span under the T-76 10,000-bucket
         # cap (04.0/03) while still bracketing the just-recorded event.
-        status,payload,_=request(
-            self.port,"GET",
+        stats_target = (
             f"/api/v1/links/anx01/stats?from={now - 3600}&to={now + 3600}&bucket=hour"
         )
-        self.assertEqual(200,status)
+        # The click event is drained to the stats store by the background
+        # AnalyticsWorker, so the count is eventually (not immediately) 1. Under
+        # heavy parallel CTest load the worker can lag the redirect response;
+        # poll to convergence instead of reading once (the prior single read
+        # raced the worker and flaked under contention). No blind sleep: we stop
+        # as soon as the event is visible.
+        payload = ""
+        for _ in range(50):
+            status,payload,_=request(self.port,"GET",stats_target)
+            self.assertEqual(200,status)
+            if '"total_attempts":1' in payload:
+                break
+            time.sleep(0.1)
         self.assertIn('"slug":"anx01"',payload)
         self.assertIn('"total_attempts":1',payload)
 if __name__=='__main__': unittest.main()

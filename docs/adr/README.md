@@ -11,6 +11,7 @@ are in `assets/`.
 | [0001](0001-cli-rest-shared-command-layer.md) | CLI/REST Shared Command Layer | Accepted (amended by 0002) | 2026-09-23 |
 | [0002](0002-unified-command-model.md) | Unified Command Model (JSON commands and jobs, pluggable transports) | Implemented | 2026-10-19 |
 | [0003](0003-tui-framework-and-architecture.md) | TUI Framework (FTXUI) and Architecture | Implemented | 2026-10-19 |
+| [0004](0004-admin-console-reconciliation.md) | Admin Console Reconciliation | Accepted | 2026-12-02 |
 
 ## Template
 

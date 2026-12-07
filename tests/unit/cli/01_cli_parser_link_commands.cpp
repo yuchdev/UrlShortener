@@ -4,13 +4,12 @@
  * and short-circuits server-flag parsing, leaving server mode unchanged.
  */
 #define BOOST_TEST_MODULE CliParserLinkCommands
-#include <boost/test/unit_test.hpp>
-
 #include <stdexcept>
 #include <string>
 #include <variant>
 #include <vector>
 
+#include <boost/test/unit_test.hpp>
 #include <url_shortener/cli/cli_parser.hpp>
 
 namespace
@@ -31,15 +30,9 @@ public:
         }
     }
 
-    int argc() const
-    {
-        return static_cast<int>(m_pointers_.size());
-    }
+    int argc() const { return static_cast<int>(m_pointers_.size()); }
 
-    char** argv()
-    {
-        return m_pointers_.data();
-    }
+    char** argv() { return m_pointers_.data(); }
 
 private:
     std::vector<std::string> m_storage_;
@@ -57,8 +50,11 @@ private:
  */
 BOOST_AUTO_TEST_CASE(link_create_sets_command_verb_and_leaves_config_default)
 {
-    ArgvBuilder args({"url_shortener", "link", "create",
-        "--url", "https://example.com/path"});
+    ArgvBuilder args({"url_shortener",
+                      "link",
+                      "create",
+                      "--url",
+                      "https://example.com/path"});
     CliParser parser;
 
     const ParseResult result = parser.parse(args.argc(), args.argv());
@@ -72,8 +68,8 @@ BOOST_AUTO_TEST_CASE(link_create_sets_command_verb_and_leaves_config_default)
     // Server config is left at its defaults (server-flag parsing skipped).
     const ServerConfig defaults;
     BOOST_CHECK_EQUAL(result.config.http_port, defaults.http_port);
-    BOOST_CHECK_EQUAL(
-        result.config.shortener_base_domain, defaults.shortener_base_domain);
+    BOOST_CHECK_EQUAL(result.config.shortener_base_domain,
+                      defaults.shortener_base_domain);
 }
 
 /**
@@ -84,7 +80,7 @@ BOOST_AUTO_TEST_CASE(link_verbs_map_to_expected_enumerators)
 {
     {
         ArgvBuilder args({"url_shortener", "link", "get", "--slug", "g"});
-        const auto r = CliParser{}.parse(args.argc(), args.argv());
+        const auto r = CliParser {}.parse(args.argc(), args.argv());
         BOOST_REQUIRE(r.command.has_value());
         BOOST_CHECK(r.command->verb == LinkCliVerb::get);
         BOOST_CHECK(std::holds_alternative<url_shortener::app::GetLinkQuery>(
@@ -92,7 +88,7 @@ BOOST_AUTO_TEST_CASE(link_verbs_map_to_expected_enumerators)
     }
     {
         ArgvBuilder args({"url_shortener", "link", "delete", "--slug", "d"});
-        const auto r = CliParser{}.parse(args.argc(), args.argv());
+        const auto r = CliParser {}.parse(args.argc(), args.argv());
         BOOST_REQUIRE(r.command.has_value());
         BOOST_CHECK(r.command->verb == LinkCliVerb::del);
         BOOST_CHECK(
@@ -101,7 +97,7 @@ BOOST_AUTO_TEST_CASE(link_verbs_map_to_expected_enumerators)
     }
     {
         ArgvBuilder args({"url_shortener", "link", "enable", "--slug", "e"});
-        const auto r = CliParser{}.parse(args.argc(), args.argv());
+        const auto r = CliParser {}.parse(args.argc(), args.argv());
         BOOST_REQUIRE(r.command.has_value());
         BOOST_CHECK(r.command->verb == LinkCliVerb::enable);
         const auto* payload =
@@ -112,7 +108,7 @@ BOOST_AUTO_TEST_CASE(link_verbs_map_to_expected_enumerators)
     }
     {
         ArgvBuilder args({"url_shortener", "link", "disable", "--slug", "e"});
-        const auto r = CliParser{}.parse(args.argc(), args.argv());
+        const auto r = CliParser {}.parse(args.argc(), args.argv());
         BOOST_REQUIRE(r.command.has_value());
         BOOST_CHECK(r.command->verb == LinkCliVerb::disable);
         const auto* payload =
@@ -123,7 +119,7 @@ BOOST_AUTO_TEST_CASE(link_verbs_map_to_expected_enumerators)
     }
     {
         ArgvBuilder args({"url_shortener", "link", "preview", "--slug", "p"});
-        const auto r = CliParser{}.parse(args.argc(), args.argv());
+        const auto r = CliParser {}.parse(args.argc(), args.argv());
         BOOST_REQUIRE(r.command.has_value());
         BOOST_CHECK(r.command->verb == LinkCliVerb::preview);
         BOOST_CHECK(std::holds_alternative<url_shortener::app::GetLinkQuery>(
@@ -175,8 +171,8 @@ BOOST_AUTO_TEST_CASE(unknown_link_verb_throws_invalid_argument)
     ArgvBuilder args({"url_shortener", "link", "frobnicate"});
     CliParser parser;
 
-    BOOST_CHECK_THROW(
-        parser.parse(args.argc(), args.argv()), std::invalid_argument);
+    BOOST_CHECK_THROW(parser.parse(args.argc(), args.argv()),
+                      std::invalid_argument);
 }
 
 /**
@@ -187,8 +183,8 @@ BOOST_AUTO_TEST_CASE(link_without_verb_throws_invalid_argument)
     ArgvBuilder args({"url_shortener", "link"});
     CliParser parser;
 
-    BOOST_CHECK_THROW(
-        parser.parse(args.argc(), args.argv()), std::invalid_argument);
+    BOOST_CHECK_THROW(parser.parse(args.argc(), args.argv()),
+                      std::invalid_argument);
 }
 
 // ---------------------------------------------------------------------------
@@ -202,9 +198,8 @@ const url_shortener::app::CreateLinkCommand& requireCreate(
     const ParseResult& result)
 {
     BOOST_REQUIRE(result.command.has_value());
-    const auto* payload =
-        std::get_if<url_shortener::app::CreateLinkCommand>(
-            &result.command->payload);
+    const auto* payload = std::get_if<url_shortener::app::CreateLinkCommand>(
+        &result.command->payload);
     BOOST_REQUIRE(payload != nullptr);
     return *payload;
 }
@@ -216,9 +211,14 @@ const url_shortener::app::CreateLinkCommand& requireCreate(
  */
 BOOST_AUTO_TEST_CASE(link_create_maps_url_and_slug)
 {
-    ArgvBuilder args({"url_shortener", "link", "create",
-        "--url", "https://example.com/x", "--slug", "custom"});
-    const ParseResult result = CliParser{}.parse(args.argc(), args.argv());
+    ArgvBuilder args({"url_shortener",
+                      "link",
+                      "create",
+                      "--url",
+                      "https://example.com/x",
+                      "--slug",
+                      "custom"});
+    const ParseResult result = CliParser {}.parse(args.argc(), args.argv());
 
     const auto& cmd = requireCreate(result);
     BOOST_CHECK_EQUAL(cmd.target_url, "https://example.com/x");
@@ -231,9 +231,9 @@ BOOST_AUTO_TEST_CASE(link_create_maps_url_and_slug)
  */
 BOOST_AUTO_TEST_CASE(link_create_url_only_leaves_slug_unset)
 {
-    ArgvBuilder args({"url_shortener", "link", "create",
-        "--url", "https://example.com/x"});
-    const ParseResult result = CliParser{}.parse(args.argc(), args.argv());
+    ArgvBuilder args(
+        {"url_shortener", "link", "create", "--url", "https://example.com/x"});
+    const ParseResult result = CliParser {}.parse(args.argc(), args.argv());
 
     const auto& cmd = requireCreate(result);
     BOOST_CHECK_EQUAL(cmd.target_url, "https://example.com/x");
@@ -247,11 +247,15 @@ BOOST_AUTO_TEST_CASE(link_create_url_only_leaves_slug_unset)
  */
 BOOST_AUTO_TEST_CASE(link_create_routes_config_overrides)
 {
-    ArgvBuilder args({"url_shortener", "link", "create",
-        "--url", "https://example.com/x",
-        "--base-domain", "http://sho.rt",
-        "--allow-private-targets"});
-    const ParseResult result = CliParser{}.parse(args.argc(), args.argv());
+    ArgvBuilder args({"url_shortener",
+                      "link",
+                      "create",
+                      "--url",
+                      "https://example.com/x",
+                      "--base-domain",
+                      "http://sho.rt",
+                      "--allow-private-targets"});
+    const ParseResult result = CliParser {}.parse(args.argc(), args.argv());
 
     requireCreate(result);
     BOOST_CHECK_EQUAL(result.config.shortener_base_domain, "http://sho.rt");
@@ -264,15 +268,26 @@ BOOST_AUTO_TEST_CASE(link_create_routes_config_overrides)
  */
 BOOST_AUTO_TEST_CASE(link_create_maps_optional_fields)
 {
-    ArgvBuilder args({"url_shortener", "link", "create",
-        "--url", "https://example.com/x",
-        "--redirect-type", "permanent",
-        "--expires-at", "2030-01-01T00:00:00Z",
-        "--enabled", "false",
-        "--tag", "a", "--tag", "b",
-        "--metadata", "team=growth",
-        "--campaign-name", "summer"});
-    const ParseResult result = CliParser{}.parse(args.argc(), args.argv());
+    ArgvBuilder args({"url_shortener",
+                      "link",
+                      "create",
+                      "--url",
+                      "https://example.com/x",
+                      "--redirect-type",
+                      "permanent",
+                      "--expires-at",
+                      "2030-01-01T00:00:00Z",
+                      "--enabled",
+                      "false",
+                      "--tag",
+                      "a",
+                      "--tag",
+                      "b",
+                      "--metadata",
+                      "team=growth",
+                      "--campaign-name",
+                      "summer"});
+    const ParseResult result = CliParser {}.parse(args.argc(), args.argv());
 
     const auto& cmd = requireCreate(result);
     BOOST_REQUIRE(cmd.redirect_type.has_value());
@@ -297,8 +312,8 @@ BOOST_AUTO_TEST_CASE(link_create_maps_optional_fields)
 BOOST_AUTO_TEST_CASE(link_create_missing_url_throws)
 {
     ArgvBuilder args({"url_shortener", "link", "create", "--slug", "s"});
-    BOOST_CHECK_THROW(
-        CliParser{}.parse(args.argc(), args.argv()), std::invalid_argument);
+    BOOST_CHECK_THROW(CliParser {}.parse(args.argc(), args.argv()),
+                      std::invalid_argument);
 }
 
 /**
@@ -307,8 +322,8 @@ BOOST_AUTO_TEST_CASE(link_create_missing_url_throws)
 BOOST_AUTO_TEST_CASE(link_create_empty_url_throws)
 {
     ArgvBuilder args({"url_shortener", "link", "create", "--url", ""});
-    BOOST_CHECK_THROW(
-        CliParser{}.parse(args.argc(), args.argv()), std::invalid_argument);
+    BOOST_CHECK_THROW(CliParser {}.parse(args.argc(), args.argv()),
+                      std::invalid_argument);
 }
 
 /**
@@ -316,10 +331,15 @@ BOOST_AUTO_TEST_CASE(link_create_empty_url_throws)
  */
 BOOST_AUTO_TEST_CASE(link_create_unknown_flag_throws)
 {
-    ArgvBuilder args({"url_shortener", "link", "create",
-        "--url", "https://example.com/x", "--bogus", "1"});
-    BOOST_CHECK_THROW(
-        CliParser{}.parse(args.argc(), args.argv()), std::invalid_argument);
+    ArgvBuilder args({"url_shortener",
+                      "link",
+                      "create",
+                      "--url",
+                      "https://example.com/x",
+                      "--bogus",
+                      "1"});
+    BOOST_CHECK_THROW(CliParser {}.parse(args.argc(), args.argv()),
+                      std::invalid_argument);
 }
 
 /**
@@ -327,10 +347,15 @@ BOOST_AUTO_TEST_CASE(link_create_unknown_flag_throws)
  */
 BOOST_AUTO_TEST_CASE(link_create_invalid_redirect_type_throws)
 {
-    ArgvBuilder args({"url_shortener", "link", "create",
-        "--url", "https://example.com/x", "--redirect-type", "sideways"});
-    BOOST_CHECK_THROW(
-        CliParser{}.parse(args.argc(), args.argv()), std::invalid_argument);
+    ArgvBuilder args({"url_shortener",
+                      "link",
+                      "create",
+                      "--url",
+                      "https://example.com/x",
+                      "--redirect-type",
+                      "sideways"});
+    BOOST_CHECK_THROW(CliParser {}.parse(args.argc(), args.argv()),
+                      std::invalid_argument);
 }
 
 /**
@@ -338,31 +363,46 @@ BOOST_AUTO_TEST_CASE(link_create_invalid_redirect_type_throws)
  */
 BOOST_AUTO_TEST_CASE(link_create_malformed_metadata_throws)
 {
-    ArgvBuilder args({"url_shortener", "link", "create",
-        "--url", "https://example.com/x", "--metadata", "novalue"});
-    BOOST_CHECK_THROW(
-        CliParser{}.parse(args.argc(), args.argv()), std::invalid_argument);
+    ArgvBuilder args({"url_shortener",
+                      "link",
+                      "create",
+                      "--url",
+                      "https://example.com/x",
+                      "--metadata",
+                      "novalue"});
+    BOOST_CHECK_THROW(CliParser {}.parse(args.argc(), args.argv()),
+                      std::invalid_argument);
 }
 
 /**
- * [Unit][CLI] A non-boolean `--enabled` token is rejected at parse time for both
- * `link create` and `link update` (the shared parseBoolFlag error branch). A
- * silent fallthrough here would store a link with a lifecycle state the caller
- * never asked for.
+ * [Unit][CLI] A non-boolean `--enabled` token is rejected at parse time for
+ * both `link create` and `link update` (the shared parseBoolFlag error branch).
+ * A silent fallthrough here would store a link with a lifecycle state the
+ * caller never asked for.
  */
 BOOST_AUTO_TEST_CASE(link_invalid_enabled_bool_throws)
 {
     {
-        ArgvBuilder args({"url_shortener", "link", "create",
-            "--url", "https://example.com/x", "--enabled", "maybe"});
-        BOOST_CHECK_THROW(CliParser{}.parse(args.argc(), args.argv()),
-            std::invalid_argument);
+        ArgvBuilder args({"url_shortener",
+                          "link",
+                          "create",
+                          "--url",
+                          "https://example.com/x",
+                          "--enabled",
+                          "maybe"});
+        BOOST_CHECK_THROW(CliParser {}.parse(args.argc(), args.argv()),
+                          std::invalid_argument);
     }
     {
-        ArgvBuilder args({"url_shortener", "link", "update",
-            "--slug", "foo", "--enabled", "maybe"});
-        BOOST_CHECK_THROW(CliParser{}.parse(args.argc(), args.argv()),
-            std::invalid_argument);
+        ArgvBuilder args({"url_shortener",
+                          "link",
+                          "update",
+                          "--slug",
+                          "foo",
+                          "--enabled",
+                          "maybe"});
+        BOOST_CHECK_THROW(CliParser {}.parse(args.argc(), args.argv()),
+                          std::invalid_argument);
     }
 }
 
@@ -378,7 +418,7 @@ BOOST_AUTO_TEST_CASE(link_get_selects_slug_or_id)
 {
     {
         ArgvBuilder args({"url_shortener", "link", "get", "--slug", "foo"});
-        const auto r = CliParser{}.parse(args.argc(), args.argv());
+        const auto r = CliParser {}.parse(args.argc(), args.argv());
         const auto* q =
             std::get_if<url_shortener::app::GetLinkQuery>(&r.command->payload);
         BOOST_REQUIRE(q != nullptr);
@@ -387,7 +427,7 @@ BOOST_AUTO_TEST_CASE(link_get_selects_slug_or_id)
     }
     {
         ArgvBuilder args({"url_shortener", "link", "get", "--id", "bar"});
-        const auto r = CliParser{}.parse(args.argc(), args.argv());
+        const auto r = CliParser {}.parse(args.argc(), args.argv());
         const auto* q =
             std::get_if<url_shortener::app::GetLinkQuery>(&r.command->payload);
         BOOST_REQUIRE(q != nullptr);
@@ -403,15 +443,15 @@ BOOST_AUTO_TEST_CASE(link_get_selects_slug_or_id)
 BOOST_AUTO_TEST_CASE(link_get_requires_exactly_one_selector)
 {
     {
-        ArgvBuilder args({"url_shortener", "link", "get",
-            "--slug", "a", "--id", "b"});
-        BOOST_CHECK_THROW(CliParser{}.parse(args.argc(), args.argv()),
-            std::invalid_argument);
+        ArgvBuilder args(
+            {"url_shortener", "link", "get", "--slug", "a", "--id", "b"});
+        BOOST_CHECK_THROW(CliParser {}.parse(args.argc(), args.argv()),
+                          std::invalid_argument);
     }
     {
         ArgvBuilder args({"url_shortener", "link", "get"});
-        BOOST_CHECK_THROW(CliParser{}.parse(args.argc(), args.argv()),
-            std::invalid_argument);
+        BOOST_CHECK_THROW(CliParser {}.parse(args.argc(), args.argv()),
+                          std::invalid_argument);
     }
 }
 
@@ -431,9 +471,8 @@ const url_shortener::app::UpdateLinkCommand& requireUpdate(
     const ParseResult& result)
 {
     BOOST_REQUIRE(result.command.has_value());
-    const auto* payload =
-        std::get_if<url_shortener::app::UpdateLinkCommand>(
-            &result.command->payload);
+    const auto* payload = std::get_if<url_shortener::app::UpdateLinkCommand>(
+        &result.command->payload);
     BOOST_REQUIRE(payload != nullptr);
     return *payload;
 }
@@ -445,9 +484,14 @@ const url_shortener::app::UpdateLinkCommand& requireUpdate(
  */
 BOOST_AUTO_TEST_CASE(link_update_sets_only_enabled)
 {
-    ArgvBuilder args({"url_shortener", "link", "update",
-        "--slug", "foo", "--enabled", "false"});
-    const auto result = CliParser{}.parse(args.argc(), args.argv());
+    ArgvBuilder args({"url_shortener",
+                      "link",
+                      "update",
+                      "--slug",
+                      "foo",
+                      "--enabled",
+                      "false"});
+    const auto result = CliParser {}.parse(args.argc(), args.argv());
     const auto& cmd = requireUpdate(result);
 
     BOOST_CHECK_EQUAL(cmd.slug, "foo");
@@ -465,9 +509,14 @@ BOOST_AUTO_TEST_CASE(link_update_sets_only_enabled)
  */
 BOOST_AUTO_TEST_CASE(link_update_expires_at_value_case)
 {
-    ArgvBuilder args({"url_shortener", "link", "update",
-        "--slug", "foo", "--expires-at", "2030-01-01T00:00:00Z"});
-    const auto result = CliParser{}.parse(args.argc(), args.argv());
+    ArgvBuilder args({"url_shortener",
+                      "link",
+                      "update",
+                      "--slug",
+                      "foo",
+                      "--expires-at",
+                      "2030-01-01T00:00:00Z"});
+    const auto result = CliParser {}.parse(args.argc(), args.argv());
     const auto& cmd = requireUpdate(result);
 
     BOOST_REQUIRE(cmd.expires_at.has_value());
@@ -482,9 +531,14 @@ BOOST_AUTO_TEST_CASE(link_update_expires_at_value_case)
  */
 BOOST_AUTO_TEST_CASE(link_update_expires_at_clear_case)
 {
-    ArgvBuilder args({"url_shortener", "link", "update",
-        "--slug", "foo", "--expires-at", "clear"});
-    const auto result = CliParser{}.parse(args.argc(), args.argv());
+    ArgvBuilder args({"url_shortener",
+                      "link",
+                      "update",
+                      "--slug",
+                      "foo",
+                      "--expires-at",
+                      "clear"});
+    const auto result = CliParser {}.parse(args.argc(), args.argv());
     const auto& cmd = requireUpdate(result);
 
     BOOST_REQUIRE(cmd.expires_at.has_value());
@@ -499,9 +553,14 @@ BOOST_AUTO_TEST_CASE(link_update_expires_at_clear_case)
 BOOST_AUTO_TEST_CASE(link_update_tags_replace_and_clear)
 {
     {
-        ArgvBuilder args({"url_shortener", "link", "update",
-            "--slug", "foo", "--tags", "a,b"});
-        const auto result = CliParser{}.parse(args.argc(), args.argv());
+        ArgvBuilder args({"url_shortener",
+                          "link",
+                          "update",
+                          "--slug",
+                          "foo",
+                          "--tags",
+                          "a,b"});
+        const auto result = CliParser {}.parse(args.argc(), args.argv());
         const auto& cmd = requireUpdate(result);
         BOOST_REQUIRE(cmd.tags.has_value());
         BOOST_REQUIRE_EQUAL(cmd.tags->size(), 2u);
@@ -509,9 +568,9 @@ BOOST_AUTO_TEST_CASE(link_update_tags_replace_and_clear)
         BOOST_CHECK_EQUAL((*cmd.tags)[1], "b");
     }
     {
-        ArgvBuilder args({"url_shortener", "link", "update",
-            "--slug", "foo", "--tags", ""});
-        const auto result = CliParser{}.parse(args.argc(), args.argv());
+        ArgvBuilder args(
+            {"url_shortener", "link", "update", "--slug", "foo", "--tags", ""});
+        const auto result = CliParser {}.parse(args.argc(), args.argv());
         const auto& cmd = requireUpdate(result);
         BOOST_REQUIRE(cmd.tags.has_value());
         BOOST_CHECK(cmd.tags->empty());
@@ -526,9 +585,14 @@ BOOST_AUTO_TEST_CASE(link_update_tags_replace_and_clear)
 BOOST_AUTO_TEST_CASE(link_update_metadata_replace_clear_and_malformed)
 {
     {
-        ArgvBuilder args({"url_shortener", "link", "update",
-            "--slug", "foo", "--metadata", "team=growth,tier=gold"});
-        const auto result = CliParser{}.parse(args.argc(), args.argv());
+        ArgvBuilder args({"url_shortener",
+                          "link",
+                          "update",
+                          "--slug",
+                          "foo",
+                          "--metadata",
+                          "team=growth,tier=gold"});
+        const auto result = CliParser {}.parse(args.argc(), args.argv());
         const auto& cmd = requireUpdate(result);
         BOOST_REQUIRE(cmd.metadata.has_value());
         BOOST_REQUIRE_EQUAL(cmd.metadata->size(), 2u);
@@ -538,24 +602,39 @@ BOOST_AUTO_TEST_CASE(link_update_metadata_replace_clear_and_malformed)
         BOOST_CHECK_EQUAL(cmd.metadata->at("tier"), "gold");
     }
     {
-        ArgvBuilder args({"url_shortener", "link", "update",
-            "--slug", "foo", "--metadata", ""});
-        const auto result = CliParser{}.parse(args.argc(), args.argv());
+        ArgvBuilder args({"url_shortener",
+                          "link",
+                          "update",
+                          "--slug",
+                          "foo",
+                          "--metadata",
+                          ""});
+        const auto result = CliParser {}.parse(args.argc(), args.argv());
         const auto& cmd = requireUpdate(result);
         BOOST_REQUIRE(cmd.metadata.has_value());
         BOOST_CHECK(cmd.metadata->empty());
     }
     {
-        ArgvBuilder args({"url_shortener", "link", "update",
-            "--slug", "foo", "--metadata", "novalue"});
-        BOOST_CHECK_THROW(CliParser{}.parse(args.argc(), args.argv()),
-            std::invalid_argument);
+        ArgvBuilder args({"url_shortener",
+                          "link",
+                          "update",
+                          "--slug",
+                          "foo",
+                          "--metadata",
+                          "novalue"});
+        BOOST_CHECK_THROW(CliParser {}.parse(args.argc(), args.argv()),
+                          std::invalid_argument);
     }
     {
-        ArgvBuilder args({"url_shortener", "link", "update",
-            "--slug", "foo", "--metadata", "team=growth,novalue"});
-        BOOST_CHECK_THROW(CliParser{}.parse(args.argc(), args.argv()),
-            std::invalid_argument);
+        ArgvBuilder args({"url_shortener",
+                          "link",
+                          "update",
+                          "--slug",
+                          "foo",
+                          "--metadata",
+                          "team=growth,novalue"});
+        BOOST_CHECK_THROW(CliParser {}.parse(args.argc(), args.argv()),
+                          std::invalid_argument);
     }
 }
 
@@ -566,9 +645,14 @@ BOOST_AUTO_TEST_CASE(link_update_metadata_replace_clear_and_malformed)
 BOOST_AUTO_TEST_CASE(link_update_campaign_value_and_clear)
 {
     {
-        ArgvBuilder args({"url_shortener", "link", "update",
-            "--slug", "foo", "--campaign-name", "summer"});
-        const auto result = CliParser{}.parse(args.argc(), args.argv());
+        ArgvBuilder args({"url_shortener",
+                          "link",
+                          "update",
+                          "--slug",
+                          "foo",
+                          "--campaign-name",
+                          "summer"});
+        const auto result = CliParser {}.parse(args.argc(), args.argv());
         const auto& cmd = requireUpdate(result);
         BOOST_REQUIRE(cmd.campaign.has_value());
         BOOST_REQUIRE(cmd.campaign->has_value());
@@ -576,18 +660,28 @@ BOOST_AUTO_TEST_CASE(link_update_campaign_value_and_clear)
         BOOST_CHECK_EQUAL(*(*cmd.campaign)->name, "summer");
     }
     {
-        ArgvBuilder args({"url_shortener", "link", "update",
-            "--slug", "foo", "--clear-campaign"});
-        const auto result = CliParser{}.parse(args.argc(), args.argv());
+        ArgvBuilder args({"url_shortener",
+                          "link",
+                          "update",
+                          "--slug",
+                          "foo",
+                          "--clear-campaign"});
+        const auto result = CliParser {}.parse(args.argc(), args.argv());
         const auto& cmd = requireUpdate(result);
         BOOST_REQUIRE(cmd.campaign.has_value());
         BOOST_CHECK(!cmd.campaign->has_value());
     }
     {
-        ArgvBuilder args({"url_shortener", "link", "update",
-            "--slug", "foo", "--campaign-name", "summer", "--clear-campaign"});
-        BOOST_CHECK_THROW(CliParser{}.parse(args.argc(), args.argv()),
-            std::invalid_argument);
+        ArgvBuilder args({"url_shortener",
+                          "link",
+                          "update",
+                          "--slug",
+                          "foo",
+                          "--campaign-name",
+                          "summer",
+                          "--clear-campaign"});
+        BOOST_CHECK_THROW(CliParser {}.parse(args.argc(), args.argv()),
+                          std::invalid_argument);
     }
 }
 
@@ -598,16 +692,21 @@ BOOST_AUTO_TEST_CASE(link_update_campaign_value_and_clear)
 BOOST_AUTO_TEST_CASE(link_update_missing_slug_and_unknown_flag_throw)
 {
     {
-        ArgvBuilder args({"url_shortener", "link", "update",
-            "--enabled", "true"});
-        BOOST_CHECK_THROW(CliParser{}.parse(args.argc(), args.argv()),
-            std::invalid_argument);
+        ArgvBuilder args(
+            {"url_shortener", "link", "update", "--enabled", "true"});
+        BOOST_CHECK_THROW(CliParser {}.parse(args.argc(), args.argv()),
+                          std::invalid_argument);
     }
     {
-        ArgvBuilder args({"url_shortener", "link", "update",
-            "--slug", "foo", "--bogus", "1"});
-        BOOST_CHECK_THROW(CliParser{}.parse(args.argc(), args.argv()),
-            std::invalid_argument);
+        ArgvBuilder args({"url_shortener",
+                          "link",
+                          "update",
+                          "--slug",
+                          "foo",
+                          "--bogus",
+                          "1"});
+        BOOST_CHECK_THROW(CliParser {}.parse(args.argc(), args.argv()),
+                          std::invalid_argument);
     }
 }
 
@@ -621,7 +720,7 @@ BOOST_AUTO_TEST_CASE(link_update_missing_slug_and_unknown_flag_throw)
 BOOST_AUTO_TEST_CASE(link_delete_maps_slug)
 {
     ArgvBuilder args({"url_shortener", "link", "delete", "--slug", "foo"});
-    const auto r = CliParser{}.parse(args.argc(), args.argv());
+    const auto r = CliParser {}.parse(args.argc(), args.argv());
     const auto* cmd =
         std::get_if<url_shortener::app::DeleteLinkCommand>(&r.command->payload);
     BOOST_REQUIRE(cmd != nullptr);
@@ -636,18 +735,20 @@ BOOST_AUTO_TEST_CASE(link_enable_disable_map_slug_and_state)
 {
     {
         ArgvBuilder args({"url_shortener", "link", "enable", "--slug", "foo"});
-        const auto r = CliParser{}.parse(args.argc(), args.argv());
-        const auto* cmd = std::get_if<
-            url_shortener::app::SetLinkEnabledCommand>(&r.command->payload);
+        const auto r = CliParser {}.parse(args.argc(), args.argv());
+        const auto* cmd =
+            std::get_if<url_shortener::app::SetLinkEnabledCommand>(
+                &r.command->payload);
         BOOST_REQUIRE(cmd != nullptr);
         BOOST_CHECK_EQUAL(cmd->slug, "foo");
         BOOST_CHECK(cmd->enabled);
     }
     {
         ArgvBuilder args({"url_shortener", "link", "disable", "--slug", "foo"});
-        const auto r = CliParser{}.parse(args.argc(), args.argv());
-        const auto* cmd = std::get_if<
-            url_shortener::app::SetLinkEnabledCommand>(&r.command->payload);
+        const auto r = CliParser {}.parse(args.argc(), args.argv());
+        const auto* cmd =
+            std::get_if<url_shortener::app::SetLinkEnabledCommand>(
+                &r.command->payload);
         BOOST_REQUIRE(cmd != nullptr);
         BOOST_CHECK_EQUAL(cmd->slug, "foo");
         BOOST_CHECK(!cmd->enabled);
@@ -660,50 +761,61 @@ BOOST_AUTO_TEST_CASE(link_enable_disable_map_slug_and_state)
 BOOST_AUTO_TEST_CASE(link_restore_maps_slug)
 {
     ArgvBuilder args({"url_shortener", "link", "restore", "--slug", "foo"});
-    const auto r = CliParser{}.parse(args.argc(), args.argv());
-    const auto* cmd =
-        std::get_if<url_shortener::app::RestoreLinkCommand>(&r.command->payload);
+    const auto r = CliParser {}.parse(args.argc(), args.argv());
+    const auto* cmd = std::get_if<url_shortener::app::RestoreLinkCommand>(
+        &r.command->payload);
     BOOST_REQUIRE(cmd != nullptr);
     BOOST_CHECK_EQUAL(cmd->slug, "foo");
 }
 
 /**
- * [Unit][CLI] delete/enable/disable/restore all require `--slug`; omitting it is
- * a parse error for each.
+ * [Unit][CLI] delete/enable/disable/restore all require `--slug`; omitting it
+ * is a parse error for each.
  */
 BOOST_AUTO_TEST_CASE(link_lifecycle_verbs_require_slug)
 {
     for (const char* verb : {"delete", "enable", "disable", "restore"}) {
         ArgvBuilder args({"url_shortener", "link", verb});
-        BOOST_CHECK_THROW(CliParser{}.parse(args.argc(), args.argv()),
-            std::invalid_argument);
+        BOOST_CHECK_THROW(CliParser {}.parse(args.argc(), args.argv()),
+                          std::invalid_argument);
     }
 }
 
 /**
  * [Unit][CLI] A present-but-empty selector is rejected rather than silently
- * mapped onto an empty DTO field: `--slug ""` on the lifecycle/get/preview verbs
- * and every required `link stats` flag exercise the shared requireNonEmpty
- * guard. An empty slug slipping through would target the wrong (or no) link.
+ * mapped onto an empty DTO field: `--slug ""` on the lifecycle/get/preview
+ * verbs and every required `link stats` flag exercise the shared
+ * requireNonEmpty guard. An empty slug slipping through would target the wrong
+ * (or no) link.
  */
 BOOST_AUTO_TEST_CASE(link_verbs_reject_empty_selector_values)
 {
-    for (const char* verb : {"delete", "enable", "disable", "restore",
-             "get", "preview"}) {
+    for (const char* verb :
+         {"delete", "enable", "disable", "restore", "get", "preview"})
+    {
         ArgvBuilder args({"url_shortener", "link", verb, "--slug", ""});
-        BOOST_CHECK_THROW(CliParser{}.parse(args.argc(), args.argv()),
-            std::invalid_argument);
+        BOOST_CHECK_THROW(CliParser {}.parse(args.argc(), args.argv()),
+                          std::invalid_argument);
     }
     {
         ArgvBuilder args({"url_shortener", "link", "get", "--id", ""});
-        BOOST_CHECK_THROW(CliParser{}.parse(args.argc(), args.argv()),
-            std::invalid_argument);
+        BOOST_CHECK_THROW(CliParser {}.parse(args.argc(), args.argv()),
+                          std::invalid_argument);
     }
     {
-        ArgvBuilder args({"url_shortener", "link", "stats",
-            "--slug", "foo", "--from", "", "--to", "200", "--bucket", "day"});
-        BOOST_CHECK_THROW(CliParser{}.parse(args.argc(), args.argv()),
-            std::invalid_argument);
+        ArgvBuilder args({"url_shortener",
+                          "link",
+                          "stats",
+                          "--slug",
+                          "foo",
+                          "--from",
+                          "",
+                          "--to",
+                          "200",
+                          "--bucket",
+                          "day"});
+        BOOST_CHECK_THROW(CliParser {}.parse(args.argc(), args.argv()),
+                          std::invalid_argument);
     }
 }
 
@@ -719,7 +831,7 @@ BOOST_AUTO_TEST_CASE(link_preview_selects_slug_or_id)
 {
     {
         ArgvBuilder args({"url_shortener", "link", "preview", "--slug", "foo"});
-        const auto r = CliParser{}.parse(args.argc(), args.argv());
+        const auto r = CliParser {}.parse(args.argc(), args.argv());
         const auto* q =
             std::get_if<url_shortener::app::GetLinkQuery>(&r.command->payload);
         BOOST_REQUIRE(q != nullptr);
@@ -728,7 +840,7 @@ BOOST_AUTO_TEST_CASE(link_preview_selects_slug_or_id)
     }
     {
         ArgvBuilder args({"url_shortener", "link", "preview", "--id", "bar"});
-        const auto r = CliParser{}.parse(args.argc(), args.argv());
+        const auto r = CliParser {}.parse(args.argc(), args.argv());
         const auto* q =
             std::get_if<url_shortener::app::GetLinkQuery>(&r.command->payload);
         BOOST_REQUIRE(q != nullptr);
@@ -737,8 +849,8 @@ BOOST_AUTO_TEST_CASE(link_preview_selects_slug_or_id)
     }
     {
         ArgvBuilder args({"url_shortener", "link", "preview"});
-        BOOST_CHECK_THROW(CliParser{}.parse(args.argc(), args.argv()),
-            std::invalid_argument);
+        BOOST_CHECK_THROW(CliParser {}.parse(args.argc(), args.argv()),
+                          std::invalid_argument);
     }
 }
 
@@ -752,9 +864,18 @@ BOOST_AUTO_TEST_CASE(link_preview_selects_slug_or_id)
  */
 BOOST_AUTO_TEST_CASE(link_stats_maps_fields_verbatim)
 {
-    ArgvBuilder args({"url_shortener", "link", "stats",
-        "--slug", "foo", "--from", "100", "--to", "200", "--bucket", "day"});
-    const auto r = CliParser{}.parse(args.argc(), args.argv());
+    ArgvBuilder args({"url_shortener",
+                      "link",
+                      "stats",
+                      "--slug",
+                      "foo",
+                      "--from",
+                      "100",
+                      "--to",
+                      "200",
+                      "--bucket",
+                      "day"});
+    const auto r = CliParser {}.parse(args.argc(), args.argv());
     const auto* q =
         std::get_if<url_shortener::app::GetLinkStatsQuery>(&r.command->payload);
     BOOST_REQUIRE(q != nullptr);
@@ -769,10 +890,17 @@ BOOST_AUTO_TEST_CASE(link_stats_maps_fields_verbatim)
  */
 BOOST_AUTO_TEST_CASE(link_stats_missing_required_flag_throws)
 {
-    ArgvBuilder args({"url_shortener", "link", "stats",
-        "--slug", "foo", "--from", "100", "--to", "200"});
-    BOOST_CHECK_THROW(
-        CliParser{}.parse(args.argc(), args.argv()), std::invalid_argument);
+    ArgvBuilder args({"url_shortener",
+                      "link",
+                      "stats",
+                      "--slug",
+                      "foo",
+                      "--from",
+                      "100",
+                      "--to",
+                      "200"});
+    BOOST_CHECK_THROW(CliParser {}.parse(args.argc(), args.argv()),
+                      std::invalid_argument);
 }
 
 /**
@@ -784,27 +912,39 @@ BOOST_AUTO_TEST_CASE(link_stats_missing_required_flag_throws)
 BOOST_AUTO_TEST_CASE(link_commands_accept_documented_argv_shapes)
 {
     {
-        ArgvBuilder args({"url_shortener", "link", "create",
-            "--url", "https://e2e-create.example.com",
-            "--slug", "e2e-create-slug",
-            "--base-domain", "http://sho.rt"});
-        BOOST_CHECK_NO_THROW(CliParser{}.parse(args.argc(), args.argv()));
+        ArgvBuilder args({"url_shortener",
+                          "link",
+                          "create",
+                          "--url",
+                          "https://e2e-create.example.com",
+                          "--slug",
+                          "e2e-create-slug",
+                          "--base-domain",
+                          "http://sho.rt"});
+        BOOST_CHECK_NO_THROW(CliParser {}.parse(args.argc(), args.argv()));
     }
     {
-        ArgvBuilder args({"url_shortener", "link", "get",
-            "--slug", "e2e-get-slug"});
-        BOOST_CHECK_NO_THROW(CliParser{}.parse(args.argc(), args.argv()));
+        ArgvBuilder args(
+            {"url_shortener", "link", "get", "--slug", "e2e-get-slug"});
+        BOOST_CHECK_NO_THROW(CliParser {}.parse(args.argc(), args.argv()));
     }
     {
-        ArgvBuilder args({"url_shortener", "link", "get",
-            "--id", "some-id"});
-        BOOST_CHECK_NO_THROW(CliParser{}.parse(args.argc(), args.argv()));
+        ArgvBuilder args({"url_shortener", "link", "get", "--id", "some-id"});
+        BOOST_CHECK_NO_THROW(CliParser {}.parse(args.argc(), args.argv()));
     }
     {
-        ArgvBuilder args({"url_shortener", "link", "stats",
-            "--slug", "stats-fresh",
-            "--from", "1700000000", "--to", "1800000000", "--bucket", "day"});
-        BOOST_CHECK_NO_THROW(CliParser{}.parse(args.argc(), args.argv()));
+        ArgvBuilder args({"url_shortener",
+                          "link",
+                          "stats",
+                          "--slug",
+                          "stats-fresh",
+                          "--from",
+                          "1700000000",
+                          "--to",
+                          "1800000000",
+                          "--bucket",
+                          "day"});
+        BOOST_CHECK_NO_THROW(CliParser {}.parse(args.argc(), args.argv()));
     }
 }
 
@@ -816,21 +956,27 @@ BOOST_AUTO_TEST_CASE(link_commands_accept_documented_argv_shapes)
 BOOST_AUTO_TEST_CASE(server_flags_unchanged_by_link_additions)
 {
     ArgvBuilder args({"url_shortener",
-        "--http-port", "9091",
-        "--tls-enabled", "true",
-        "--https-port", "8443",
-        "--shortener-base-domain", "http://cfg.example",
-        "--analytics-enabled", "false",
-        "--max-request-body-bytes", "4096"});
-    const ParseResult result = CliParser{}.parse(args.argc(), args.argv());
+                      "--http-port",
+                      "9091",
+                      "--tls-enabled",
+                      "true",
+                      "--https-port",
+                      "8443",
+                      "--shortener-base-domain",
+                      "http://cfg.example",
+                      "--analytics-enabled",
+                      "false",
+                      "--max-request-body-bytes",
+                      "4096"});
+    const ParseResult result = CliParser {}.parse(args.argc(), args.argv());
 
     BOOST_CHECK(!result.command.has_value());
     BOOST_CHECK(!result.help_requested);
     BOOST_CHECK_EQUAL(result.config.http_port, 9091);
     BOOST_CHECK(result.config.tls.enabled);
     BOOST_CHECK_EQUAL(result.config.tls.port, 8443);
-    BOOST_CHECK_EQUAL(
-        result.config.shortener_base_domain, "http://cfg.example");
+    BOOST_CHECK_EQUAL(result.config.shortener_base_domain,
+                      "http://cfg.example");
     BOOST_CHECK(!result.config.analytics_enabled);
     BOOST_CHECK_EQUAL(result.config.max_request_body_bytes, 4096u);
 }
@@ -846,49 +992,80 @@ BOOST_AUTO_TEST_CASE(server_flags_unchanged_by_link_additions)
  * dropped or misrouted flag fails a concrete assertion.
  *
  * If this breaks, first check:
- *   - The additive `link` branch still short-circuits only when argv[1]=="link".
+ *   - The additive `link` branch still short-circuits only when
+ * argv[1]=="link".
  *   - No server flag was renamed or its value-conversion (parseBool/parsePort/
  *     parseClientAuthMode/optional engagement) altered.
  */
 BOOST_AUTO_TEST_CASE(all_server_flags_parse_unchanged_by_link_additions)
 {
     ArgvBuilder args({"url_shortener",
-        // HTTP options.
-        "--http-port", "8123",
-        "--http-enabled", "false",
-        "--http-redirect-to-https", "true",
-        "--hsts-max-age", "3600",
-        // TLS/HTTPS options.
-        "--tls-enabled", "true",
-        "--https-port", "9443",
-        "--tls-cert", "/tmp/cert.pem",
-        "--tls-key", "/tmp/key.pem",
-        "--tls-key-passphrase", "s3cret",
-        "--tls-ca-file", "/tmp/ca.pem",
-        "--tls-ca-path", "/tmp/ca.d",
-        "--tls-min-version", "TLS1.3",
-        "--tls-cipher-suites", "TLS_AES_128_GCM_SHA256",
-        "--tls-ciphers", "ECDHE-RSA-AES128-GCM-SHA256",
-        "--tls-curves", "P-384",
-        "--tls-alpn", "h2",
-        "--tls-session-tickets", "true",
-        "--tls-session-cache", "false",
-        "--tls-client-auth", "required",
-        // URL shortener options.
-        "--shortener-base-domain", "http://cfg.example",
-        "--shortener-default-redirect-type", "permanent",
-        "--shortener-default-expiry-seconds", "7200",
-        "--shortener-generated-slug-length", "10",
-        "--shortener-allow-private-targets", "true",
-        // Analytics options.
-        "--analytics-enabled", "false",
-        "--analytics-queue-capacity", "2048",
-        "--analytics-client-hash-salt", "custom-salt",
-        // Request limits.
-        "--request-id-max-length", "128",
-        "--max-request-body-bytes", "4096",
-        "--max-request-target-length", "1024"});
-    const ParseResult result = CliParser{}.parse(args.argc(), args.argv());
+                      // HTTP options.
+                      "--http-port",
+                      "8123",
+                      "--http-enabled",
+                      "false",
+                      "--http-redirect-to-https",
+                      "true",
+                      "--hsts-max-age",
+                      "3600",
+                      // TLS/HTTPS options.
+                      "--tls-enabled",
+                      "true",
+                      "--https-port",
+                      "9443",
+                      "--tls-cert",
+                      "/tmp/cert.pem",
+                      "--tls-key",
+                      "/tmp/key.pem",
+                      "--tls-key-passphrase",
+                      "s3cret",
+                      "--tls-ca-file",
+                      "/tmp/ca.pem",
+                      "--tls-ca-path",
+                      "/tmp/ca.d",
+                      "--tls-min-version",
+                      "TLS1.3",
+                      "--tls-cipher-suites",
+                      "TLS_AES_128_GCM_SHA256",
+                      "--tls-ciphers",
+                      "ECDHE-RSA-AES128-GCM-SHA256",
+                      "--tls-curves",
+                      "P-384",
+                      "--tls-alpn",
+                      "h2",
+                      "--tls-session-tickets",
+                      "true",
+                      "--tls-session-cache",
+                      "false",
+                      "--tls-client-auth",
+                      "required",
+                      // URL shortener options.
+                      "--shortener-base-domain",
+                      "http://cfg.example",
+                      "--shortener-default-redirect-type",
+                      "permanent",
+                      "--shortener-default-expiry-seconds",
+                      "7200",
+                      "--shortener-generated-slug-length",
+                      "10",
+                      "--shortener-allow-private-targets",
+                      "true",
+                      // Analytics options.
+                      "--analytics-enabled",
+                      "false",
+                      "--analytics-queue-capacity",
+                      "2048",
+                      "--analytics-client-hash-salt",
+                      "custom-salt",
+                      // Request limits.
+                      "--request-id-max-length",
+                      "128",
+                      "--max-request-body-bytes",
+                      "4096",
+                      "--max-request-target-length",
+                      "1024"});
+    const ParseResult result = CliParser {}.parse(args.argc(), args.argv());
 
     BOOST_CHECK(!result.command.has_value());
     BOOST_CHECK(!result.help_requested);
@@ -919,8 +1096,8 @@ BOOST_AUTO_TEST_CASE(all_server_flags_parse_unchanged_by_link_additions)
     BOOST_CHECK_EQUAL(cfg.tls.alpn, "h2");
     BOOST_CHECK(cfg.tls.session_tickets);
     BOOST_CHECK(!cfg.tls.session_cache);
-    BOOST_CHECK(
-        cfg.tls.client_auth_mode == TlsConfig::ClientAuthMode::required);
+    BOOST_CHECK(cfg.tls.client_auth_mode
+                == TlsConfig::ClientAuthMode::required);
 
     // URL shortener.
     BOOST_CHECK_EQUAL(cfg.shortener_base_domain, "http://cfg.example");
@@ -963,6 +1140,12 @@ General options:
 
 HTTP options:
   --http-port PORT                      HTTP listening port (default: 8000).
+  --http-bind-address ADDR              Bind address for the public HTTP/HTTPS 
+                                        listeners (default: 0.0.0.0). An 
+                                        IPv4/IPv6 literal; use 127.0.0.1 or ::1
+                                        to restrict exposure. An IPv6 bind is 
+                                        v6-only (binds exactly that address, 
+                                        not mapped IPv4).
   --http-enabled BOOL                   Enable HTTP listener (true/false, 
                                         default: true).
   --http-redirect-to-https BOOL         Redirect all HTTP requests to HTTPS 
@@ -1056,6 +1239,113 @@ Command API options:
                                         proxy every request is loopback, so 
                                         keep user. X-Forwarded-For is not 
                                         honoured (default: user).
+
+Admin console options (ADR 0004):
+  --admin-enabled BOOL                  Enable the dedicated loopback 
+                                        admin-console listener; off by default 
+                                        (true/false, default: false).
+  --admin-bind-address ADDR             Admin listener bind address (default: 
+                                        127.0.0.1). A non-loopback value is 
+                                        refused at startup (the admin plane is 
+                                        loopback-only).
+  --admin-port PORT                     Admin listener TCP port (default: 
+                                        9000).
+  --admin-assets-dir DIR                Filesystem root of the built admin SPA 
+                                        (default: web/admin/dist).
+  --admin-data-dir DIR                  Directory for the admin auth/audit 
+                                        SQLite store (admin_auth.db, created 
+                                        0600). Required when --admin-enabled; 
+                                        no CWD-relative default. The 
+                                        admin-create-first-admin CLI uses the 
+                                        same store.
+  --admin-tls-enabled BOOL              Reserved; not implemented. The admin 
+                                        listener serves plain HTTP on loopback 
+                                        only, so setting this to true fails 
+                                        validation.
+  --admin-session-idle-seconds SECONDS  Admin session idle-timeout window 
+                                        (default: 1800).
+  --admin-session-absolute-seconds SECONDS
+                                        Admin session absolute lifetime 
+                                        (default: 28800).
+  --admin-login-rate-limit N            Max admin login attempts per window per
+                                        (peer,username) and per peer (default: 
+                                        10; 0 disables).
+  --admin-login-rate-window-seconds SECONDS
+                                        Admin login throttle window length 
+                                        (default: 60).
+  --admin-list-rate-limit N             Max admin read-route requests per 
+                                        window per session; covers all admin 
+                                        read routes (default: 120; 0 disables).
+  --admin-list-rate-window-seconds SECONDS
+                                        Admin read-route throttle window length
+                                        (default: 60).
+  --admin-mutation-rate-limit N         Max admin mutation requests 
+                                        (PATCH/POST) per window per session; a 
+                                        separate smaller budget than the read 
+                                        routes (default: 30; 0 disables).
+  --admin-mutation-rate-window-seconds SECONDS
+                                        Admin mutation-route throttle window 
+                                        length (default: 60).
+  --admin-audit-retention-days DAYS     Retention age in days for both audit 
+                                        trails; a background job deletes older 
+                                        rows (default: 365; hard floor 30; a 
+                                        value below 30, zero or negative is 
+                                        refused at startup).
+  --admin-identity-rate-limit N         Max admin identity read requests 
+                                        (visitor/fingerprint/ip 
+                                        list/get/related) per window per 
+                                        session; a separate smaller budget than
+                                        the generic read routes (default: 30; 0
+                                        disables).
+  --admin-identity-rate-window-seconds SECONDS
+                                        Admin identity-route throttle and 
+                                        read-audit dedup window length 
+                                        (default: 60).
+  --admin-identity-retention-days DAYS  Retention age in days for the 
+                                        identity/tracking event tables; a 
+                                        background job deletes older tracking 
+                                        rows (default: 90; hard floor 7; a 
+                                        value below 7, zero or negative is 
+                                        refused at startup).
+
+Fingerprint tracking options (ADR 0004):
+  --fingerprint-tracking-enabled BOOL   Enable the public tracking endpoints; 
+                                        off by default. Has effect only with 
+                                        --admin-enabled (true/false, default: 
+                                        false).
+  --fingerprint-provider NAME           Fingerprint provider: noop, thumbmark, 
+                                        or fingerprint_pro (default: noop).
+  --fingerprint-risk-medium SCORE       Risk score at/above which the level is 
+                                        medium (default: 25).
+  --fingerprint-risk-high SCORE         Risk score at/above which the level is 
+                                        high (default: 50).
+  --fingerprint-risk-critical SCORE     Risk score at/above which the level is 
+                                        critical (default: 75).
+  --fingerprint-tracking-rate-limit N   Max accepted tracking POSTs per peer 
+                                        per window; keyed on the TCP peer only,
+                                        never a header (default: 60).
+  --fingerprint-tracking-window-seconds SECONDS
+                                        Per-peer tracking throttle window 
+                                        length; must be > 0 (default: 60).
+  --fingerprint-tracking-max-body-bytes BYTES
+                                        Tracking-route request body cap; must 
+                                        be > 0 and <= --max-request-body-bytes 
+                                        (default: 16384).
+  --fingerprint-tracking-queue-capacity N
+                                        Tracking ingest queue capacity; excess 
+                                        is dropped-on-overflow; must be > 0 
+                                        (default: 512).
+  --fingerprint-tracking-batch-size N   Worker drain batch size per write 
+                                        transaction; must be > 0 and <= the 
+                                        queue capacity (default: 32).
+  --fingerprint-tracking-flush-interval-ms MS
+                                        Worker drain cadence in ms, bounding 
+                                        the tracking write rate; must be > 0 
+                                        (default: 500).
+  --fingerprint-tracking-busy-timeout-ms MS
+                                        PRAGMA busy_timeout in ms on the 
+                                        tracking worker's SQLite connection; 
+                                        must be > 0 (default: 250).
 )HELPGOLD";
 }  // namespace
 
@@ -1073,7 +1363,7 @@ Command API options:
 BOOST_AUTO_TEST_CASE(top_level_help_is_byte_identical_to_baseline)
 {
     ArgvBuilder args({"url_shortener", "--help"});
-    const ParseResult result = CliParser{}.parse(args.argc(), args.argv());
+    const ParseResult result = CliParser {}.parse(args.argc(), args.argv());
 
     BOOST_CHECK(result.help_requested);
     BOOST_CHECK(!result.command.has_value());
@@ -1087,16 +1377,24 @@ BOOST_AUTO_TEST_CASE(top_level_help_is_byte_identical_to_baseline)
 BOOST_AUTO_TEST_CASE(link_help_lists_all_verbs)
 {
     ArgvBuilder args({"url_shortener", "link", "--help"});
-    const ParseResult result = CliParser{}.parse(args.argc(), args.argv());
+    const ParseResult result = CliParser {}.parse(args.argc(), args.argv());
 
     BOOST_CHECK(result.help_requested);
     BOOST_CHECK(!result.command.has_value());
 
     const std::string& help = result.help_text;
-    for (const char* verb : {"create", "get", "update", "delete", "enable",
-             "disable", "restore", "preview", "stats"}) {
+    for (const char* verb : {"create",
+                             "get",
+                             "update",
+                             "delete",
+                             "enable",
+                             "disable",
+                             "restore",
+                             "preview",
+                             "stats"})
+    {
         BOOST_CHECK_MESSAGE(help.find(verb) != std::string::npos,
-            "link --help must mention verb: " << verb);
+                            "link --help must mention verb: " << verb);
     }
     // The tenth "verb" is the `link` group itself, surfaced via the drill-down
     // hint that points at per-verb help.
@@ -1111,18 +1409,121 @@ BOOST_AUTO_TEST_CASE(link_help_lists_all_verbs)
 BOOST_AUTO_TEST_CASE(link_create_help_describes_create_flags)
 {
     ArgvBuilder args({"url_shortener", "link", "create", "--help"});
-    const ParseResult result = CliParser{}.parse(args.argc(), args.argv());
+    const ParseResult result = CliParser {}.parse(args.argc(), args.argv());
 
     BOOST_CHECK(result.help_requested);
     BOOST_CHECK(!result.command.has_value());
 
     const std::string& help = result.help_text;
-    for (const char* flag : {"--url", "--slug", "--redirect-type",
-             "--expires-at", "--enabled", "--tag", "--metadata",
-             "--campaign-name", "--base-domain", "--allow-private-targets"}) {
+    for (const char* flag : {"--url",
+                             "--slug",
+                             "--redirect-type",
+                             "--expires-at",
+                             "--enabled",
+                             "--tag",
+                             "--metadata",
+                             "--campaign-name",
+                             "--base-domain",
+                             "--allow-private-targets"})
+    {
         BOOST_CHECK_MESSAGE(help.find(flag) != std::string::npos,
-            "link create --help must describe flag: " << flag);
+                            "link create --help must describe flag: " << flag);
     }
     // Verb-scoped: it must not bleed in an unrelated verb's unique flag.
     BOOST_CHECK(help.find("--bucket") == std::string::npos);
+}
+
+/**
+ * [Unit][CLI] A non-loopback --admin-bind-address is refused when the admin
+ * listener is enabled, regardless of --admin-tls-enabled, because there is no
+ * admin TLS session yet (threat model 0002-01.0 IMPL-1/R7).
+ */
+BOOST_AUTO_TEST_CASE(admin_non_loopback_bind_refused_without_tls_flag)
+{
+    ArgvBuilder args({"url_shortener",
+                      "--admin-enabled",
+                      "true",
+                      "--admin-bind-address",
+                      "0.0.0.0"});
+    BOOST_CHECK_THROW(CliParser {}.parse(args.argc(), args.argv()),
+                      std::invalid_argument);
+}
+
+BOOST_AUTO_TEST_CASE(admin_non_loopback_bind_refused_even_with_tls_flag)
+{
+    // The dead --admin-tls-enabled flag must not unlock a cleartext network
+    // bind: it fails first, and the non-loopback guard would refuse anyway.
+    ArgvBuilder args({"url_shortener",
+                      "--admin-enabled",
+                      "true",
+                      "--admin-bind-address",
+                      "0.0.0.0",
+                      "--admin-tls-enabled",
+                      "true"});
+    BOOST_CHECK_THROW(CliParser {}.parse(args.argc(), args.argv()),
+                      std::invalid_argument);
+}
+
+/**
+ * [Unit][CLI] --admin-tls-enabled true is itself rejected as not implemented,
+ * even on the default loopback bind.
+ */
+BOOST_AUTO_TEST_CASE(admin_tls_enabled_flag_is_rejected_as_not_implemented)
+{
+    ArgvBuilder args({"url_shortener",
+                      "--admin-enabled",
+                      "true",
+                      "--admin-tls-enabled",
+                      "true"});
+    BOOST_CHECK_THROW(CliParser {}.parse(args.argc(), args.argv()),
+                      std::invalid_argument);
+}
+
+/**
+ * [Unit][CLI] The default loopback admin bind is accepted (sanity): enabling
+ * the admin listener on 127.0.0.1 parses cleanly and mints a CSRF key.
+ */
+BOOST_AUTO_TEST_CASE(admin_loopback_bind_is_accepted)
+{
+    ArgvBuilder args({"url_shortener",
+                      "--admin-enabled",
+                      "true",
+                      "--admin-data-dir",
+                      "/tmp/us-admin",
+                      "--analytics-client-hash-salt",
+                      "a-private-salt"});
+    const ParseResult result = CliParser {}.parse(args.argc(), args.argv());
+    BOOST_CHECK(result.config.admin.enabled);
+    BOOST_CHECK_EQUAL(result.config.admin.bind_address,
+                      std::string("127.0.0.1"));
+    BOOST_CHECK(result.config.admin.csrf_key.size() >= 32U);
+    BOOST_CHECK_EQUAL(result.config.admin.data_dir,
+                      std::string("/tmp/us-admin"));
+}
+
+/**
+ * [Unit][CLI] --admin-enabled without --admin-data-dir is refused: the admin
+ * auth/audit store has no CWD-relative default (threat model R16/R17).
+ */
+BOOST_AUTO_TEST_CASE(admin_enabled_requires_data_dir)
+{
+    ArgvBuilder args({"url_shortener", "--admin-enabled", "true"});
+    BOOST_CHECK_THROW(CliParser {}.parse(args.argc(), args.argv()),
+                      std::invalid_argument);
+}
+
+/**
+ * [Unit][CLI] --admin-enabled with the built-in default identifier-hash salt is
+ * refused: the admin audit source_ip_hash must not use the public dev salt
+ * (threat model subtask-05 review #9).
+ */
+BOOST_AUTO_TEST_CASE(admin_enabled_requires_non_default_salt)
+{
+    ArgvBuilder args({"url_shortener",
+                      "--admin-enabled",
+                      "true",
+                      "--admin-data-dir",
+                      "/tmp/us-admin"});
+    BOOST_CHECK_THROW(CliParser {}.parse(args.argc(), args.argv()),
+                      std::invalid_argument);
 }

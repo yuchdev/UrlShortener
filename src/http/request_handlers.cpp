@@ -22,6 +22,7 @@
 #include <url_shortener/http/route_registry.hpp>
 #include <url_shortener/http/router_builder.hpp>
 #include <url_shortener/observability/logger_factory.hpp>
+#include <url_shortener/tracking/tracking_ingest_service.hpp>
 #include <url_shortener/uri_map_singleton.hpp>
 
 #include "url_shortener/http/analytics_stats_handler.hpp"
@@ -39,7 +40,13 @@ static constexpr const char* internal_request_id_header =
 
 static const http::Router& applicationRouter()
 {
-    static const auto router = http::RouterBuilder::buildApplicationRouter();
+    // Built once, lazily, reading the process-wide tracking ingest front end
+    // the composition root installed (null when tracking is off, so the
+    // tracking routes are simply not registered and answer like an unmatched
+    // route). The service is installed by HttpServer before the first request
+    // is served.
+    static const auto router = http::RouterBuilder::buildApplicationRouter(
+        tracking::global_tracking_ingest_service());
     return router;
 }
 

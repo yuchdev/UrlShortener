@@ -16,6 +16,7 @@
 #include <url_shortener/analytics/analytics_error.hpp>
 #include <url_shortener/analytics/click_event.hpp>
 #include <url_shortener/analytics/click_event_query.hpp>
+#include <url_shortener/analytics/click_event_sanitizer.hpp>
 #include <url_shortener/app/click_events_table_source.hpp>
 #include <url_shortener/core/utils.hpp>
 
@@ -78,60 +79,35 @@ analytics::ClickEventSort to_click_sort(const std::string& sort)
 }
 
 /**
- * @brief Removes credential-bearing segments from an untrusted referrer value.
+ * @brief Reduces an untrusted referrer to its origin (`scheme://host[:port]`).
  *
- * The referrer can carry sensitive credentials in three places; all are dropped
- * before the value is escaped and emitted (threat model T-52):
- * - its query string (`?token=`) and fragment (`#session=`): everything from the
- *   first `?` or `#` (whichever comes first) is removed;
- * - its authority userinfo (`user:pass@host`): when the value contains `://`,
- *   the authority runs from just after `://` to the first `/`, `?` or `#` (or
- *   end of string). If that authority contains an `@`, everything from just
- *   after `://` through the LAST `@` in the authority is dropped, so
- *   `https://a:b@c@host/p` becomes `https://host/p`. An `@` outside the
- *   authority (e.g. in the path) is left untouched.
+ * Thin forwarder to the single shared reduction rule
+ * @ref analytics::ClickEventSanitizer::ReduceReferrer, so the `db.rows`
+ * `click_events` browse output can never drift from the ingest-time and admin
+ * analytics referrer handling: the userinfo, path, query string and fragment
+ * are dropped (keeping only an absolute http(s) URL's origin) and any control
+ * bytes re-stripped before the value is escaped and emitted (threat model
+ * T-52/T-160). Rows persisted before ingest sanitisation existed are therefore
+ * still never returned with credentials, a path-borne secret, a query string,
+ * or a fragment.
  *
- * A value without `://` has no parsable authority, so only its query/fragment is
- * stripped. The scan is linear in the input length and uses no regex.
- *
- * @param referrer Sanitized referrer value (already control-stripped and
- * length-bounded upstream).
- * @return @p referrer with query, fragment and authority userinfo removed; equal
- * to @p referrer when it contains none of those segments.
+ * @param referrer Stored referrer value (may be a pre-sanitiser row).
+ * @return @p referrer reduced per @ref ReduceReferrer.
  */
 std::string sanitize_referrer(const std::string& referrer)
 {
-    // Drop the query string and fragment first.
-    std::string value = referrer;
-    const std::size_t cut = value.find_first_of("?#");
-    if (cut != std::string::npos) {
-        value.resize(cut);
-    }
-
-    // Strip authority userinfo only when there is a parsable scheme separator.
-    const std::size_t scheme_sep = value.find("://");
-    if (scheme_sep == std::string::npos) {
-        return value;
-    }
-    const std::size_t authority_begin = scheme_sep + 3;
-    std::size_t authority_end = value.find_first_of("/?#", authority_begin);
-    if (authority_end == std::string::npos) {
-        authority_end = value.size();
-    }
-    const std::size_t last_at =
-        value.rfind('@', authority_end == 0 ? 0 : authority_end - 1);
-    if (last_at == std::string::npos || last_at < authority_begin) {
-        return value;
-    }
-    return value.substr(0, authority_begin) + value.substr(last_at + 1);
+    return analytics::ClickEventSanitizer::ReduceReferrer(referrer);
 }
 
 /**
  * @brief Serializes one click event as the flat `click_events` row object.
  *
- * Keys equal the fixed column names; every string cell is `jsonString`-escaped
- * and `referrer` has its query/fragment and authority userinfo stripped first.
- * The only client
+ * Keys equal the fixed column names; every string cell is `jsonString`-escaped.
+ * `referrer` is reduced to its origin (userinfo/path/query/fragment dropped)
+ * and `user_agent` is control-byte-stripped first, so an attacker-controlled
+ * header stored before ingest sanitisation existed can neither forge a row nor
+ * carry a CR/LF/NUL/DEL into the `db.rows` projection (threat model T-52/T-160,
+ * symmetric with the referrer and the admin events route). The only client
  * identifier emitted is `client_id_hash` (contract C6). `status_code` is a bare
  * integer.
  *
@@ -146,10 +122,14 @@ std::string serialize_click_row(const analytics::ClickEvent& event)
     os << ",\"occurred_at\":" << jsonString(formatTimestamp(event.occurred_at));
     os << ",\"slug\":" << jsonString(event.slug);
     os << ",\"link_id\":" << jsonString(event.link_id);
-    os << ",\"domain\":" << jsonString(event.domain);
+    os << ",\"domain\":"
+       << jsonString(
+              analytics::ClickEventSanitizer::StripControl(event.domain));
     os << ",\"status_code\":" << event.status_code;
     os << ",\"referrer\":" << jsonString(sanitize_referrer(event.referrer));
-    os << ",\"user_agent\":" << jsonString(event.user_agent);
+    os << ",\"user_agent\":"
+       << jsonString(
+              analytics::ClickEventSanitizer::StripControl(event.user_agent));
     os << ",\"client_id_hash\":" << jsonString(event.client_id_hash);
     os << '}';
     return os.str();
