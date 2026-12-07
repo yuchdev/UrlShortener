@@ -16,6 +16,13 @@ class PasswordHasher
 {
 public:
     /**
+     * @brief Virtual destructor so a test double may subclass this hasher
+     * (e.g. to count invocations or inject a deterministic delay) and be
+     * held through a `PasswordHasher&`.
+     */
+    virtual ~PasswordHasher() = default;
+
+    /**
      * @brief Hashes a plaintext password with a fresh random salt.
      * @param password The plaintext password to hash; never stored or
      * logged by this method.
@@ -25,7 +32,7 @@ public:
      * @throws std::runtime_error if the OpenSSL CSPRNG or PBKDF2
      * function fails.
      */
-    std::string hashPassword(const std::string& password) const;
+    virtual std::string hashPassword(const std::string& password) const;
 
     /**
      * @brief Verifies a plaintext password against a stored hash.
@@ -38,6 +45,6 @@ public:
      * hash is malformed, uses an unsupported algorithm tag, or the
      * password does not match.
      */
-    bool verifyPassword(const std::string& password,
-                        const std::string& passwordHash) const;
+    virtual bool verifyPassword(const std::string& password,
+                                const std::string& passwordHash) const;
 };

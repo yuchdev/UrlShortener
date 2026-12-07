@@ -11,6 +11,11 @@
 namespace url_shortener
 {
 
+namespace tracking
+{
+class TrackingIngestService;
+}
+
 /**
  * @brief HTTP/HTTPS server lifecycle facade that owns the TCP acceptors
  * and TLS context for the application.
@@ -33,8 +38,17 @@ public:
      * @param io_context Asio event loop that drives all async operations;
      *        must outlive this object.
      * @param config     Runtime configuration snapshot; moved in and owned.
+     * @param tracking_service Optional public tracking ingest front end (Task
+     *        06.0 subtask 06). Published process-wide so the public router
+     *        registers the two `POST /api/v1/tracking/...` routes; `nullptr`
+     *        (the default, tracking off) leaves them unregistered so a tracking
+     *        POST answers like an unmatched route. Borrowed; must outlive this
+     *        object (and every request it serves). Defaulted so every existing
+     *        call site compiles and behaves unchanged.
      */
-    HttpServer(boost::asio::io_context& io_context, ServerConfig config);
+    HttpServer(boost::asio::io_context& io_context,
+               ServerConfig config,
+               tracking::TrackingIngestService* tracking_service = nullptr);
 
     /**
      * @brief Starts the HTTP and/or HTTPS acceptor loops according to
@@ -55,6 +69,26 @@ public:
      * lifetime TLS handshake success/failure counts before returning.
      */
     void stop();
+
+    /**
+     * @brief The local endpoint the plain-HTTP acceptor is bound to.
+     *
+     * Valid only after @ref run() has created the acceptor (i.e. when
+     * `config_.http_enabled` is `true`). Lets a test read the OS-assigned port
+     * when `config_.http_port == 0` and assert the bound address honours
+     * `config_.http_bind_address` (e.g. is loopback) without probing other
+     * interfaces.
+     *
+     * @note **Thread-safety.** Must be called only after @ref run() returns and
+     * before @ref stop() tears the acceptor down, from a thread that is not
+     * concurrently mutating the acceptor (typically the owning/test thread). It
+     * reads the acceptor's bound endpoint via a `const` Asio query and does not
+     * synchronise against a concurrent @ref stop(); it is not safe to call
+     * while another thread is closing the acceptor.
+     * @return The acceptor's local endpoint, or a default-constructed endpoint
+     * when the plain-HTTP acceptor has not been created.
+     */
+    boost::asio::ip::tcp::endpoint httpLocalEndpoint() const;
 
     /**
      * @brief Rebuilds the TLS context from the current certificate and

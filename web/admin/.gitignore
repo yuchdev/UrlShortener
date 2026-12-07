@@ -1,0 +1,12 @@
+# Dependencies and build output
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+
+# Playwright (npm run e2e)
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
+playwright/.auth/

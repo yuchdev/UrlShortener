@@ -78,15 +78,15 @@ BOOST_AUTO_TEST_CASE(set_enabled_true_enables)
 }
 
 /**
- * [Unit][App] SetLinkEnabled operates on a soft-deleted link: the CURRENT
- * implementation does not treat deleted_at as a guard, so toggling enabled on a
- * soft-deleted record succeeds and leaves deleted_at untouched.
+ * [Unit][App] SetLinkEnabled refuses a soft-deleted link: the deleted-record
+ * guard (defect 6) returns `slug_conflict` and performs NO mutation, matching
+ * ReplaceLinkTarget. The link must be restored before it can be enabled.
  *
  * If this breaks, first check:
- *   - SetLinkEnabled only mutates enabled/updated_at and never inspects
- *     deleted_at before store.update.
+ *   - SetLinkEnabled checks deleted_at before mutating and returns
+ *     slug_conflict (same code/message as ReplaceLinkTarget).
  */
-BOOST_AUTO_TEST_CASE(set_enabled_on_soft_deleted_link_succeeds)
+BOOST_AUTO_TEST_CASE(set_enabled_on_soft_deleted_link_is_refused)
 {
     FakeLinkStore store;
     FakeLinkStatsReader stats;
@@ -109,11 +109,13 @@ BOOST_AUTO_TEST_CASE(set_enabled_on_soft_deleted_link_succeeds)
     cmd.enabled = false;
     const auto result = svc.SetLinkEnabled(cmd);
 
-    BOOST_REQUIRE(result.ok());
-    BOOST_CHECK_EQUAL(result.value->enabled, false);
-    // deleted_at is preserved: the toggle does not resurrect the record.
-    BOOST_CHECK(result.value->deleted_at.has_value());
-    BOOST_CHECK(store.findBySlug("deleted-toggle")->deleted_at.has_value());
+    BOOST_REQUIRE(!result.ok());
+    BOOST_CHECK_EQUAL(result.error.code, AppErrorCode::slug_conflict);
+    // No mutation: the record stays deleted and enabled == true.
+    const auto stored = store.findBySlug("deleted-toggle");
+    BOOST_REQUIRE(stored.has_value());
+    BOOST_CHECK(stored->deleted_at.has_value());
+    BOOST_CHECK_EQUAL(stored->enabled, true);
 }
 
 /**

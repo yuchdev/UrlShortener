@@ -1,15 +1,17 @@
 # 02 - Frontend Dashboard UI
 
+> Amended 2026-12-02 per ADR 0004 (amend).
+
 **Parent task:** 03.0 Analytics Dashboard
-**State:** ⬜ Not started
+**State:** ✅ Complete
 **Depends on:** 01
 **Blocks:** 03
 
 ## Objective
 
-Replace the task 01.0 `DashboardPage` placeholder with the real
-analytics-first dashboard, plus the analytics-overview page, backed by
-`GET /admin/api/v1/analytics/overview`.
+Replace the task 01.0 `DashboardPage` placeholder with the real analytics-first
+dashboard, plus the analytics-overview page, backed by `GET
+/admin/api/v1/analytics/overview` (the `analytics.overview` command).
 
 ## Files to add
 
@@ -27,62 +29,78 @@ web/admin/src/pages/AnalyticsOverviewPage.tsx
 
 ## Requirements
 
-1. `analyticsApi.ts` calls the overview endpoint through the shared
-   `apiClient` (task 01.0) using `PageRequest`/`TimeRange` query shapes
-   (task 02.0); query key `['analytics', 'overview', filters]` with a 30s
-   stale time (
-   [02-react-frontend-architecture.md §5](/docs/roadmap/0002-admin_console/02-react-frontend-architecture.md)).
-2. Dashboard widgets (
-   [01-product-and-ux-spec.md §6.1](/docs/roadmap/0002-admin_console/01-product-and-ux-spec.md)):
+1. `analyticsApi.ts` calls the overview endpoint through the shared `apiClient`
+   (task 01.0) using the `TimeRange` query shape (task 02.0: `from`, `to`,
+   `bucket` ∈ `'hour'|'day'|'week'`, `timezone`); query key `['analytics',
+   'overview', filters]` with a 30s stale time.
+2. The response is the `analytics.overview` result shape (field names exactly):
 
-   ```text
-   Total redirects, Successful redirects, Failed redirects,
-   Unique visitor profiles, Unique fingerprints, Unique IPs,
-   Active URL pairs, Suspicious events, Bot-like events,
-   Fingerprint regeneration attempts
+   ```ts
+   interface AnalyticsOverview {
+     range: { from: number; to: number; bucket: 'hour' | 'day' | 'week' };
+     totals: {
+       redirects: number; successful_redirects: number; failed_redirects: number;
+       active_url_pairs: number;
+       unique_visitor_profiles: number; unique_fingerprints: number; unique_ips: number;
+       suspicious_events: number; bot_events: number;
+       tampering_events: number; fingerprint_regeneration_attempts: number;
+     };
+     series: {
+       redirects: { bucket_start: number; count: number }[];
+       suspicious: { bucket_start: number; count: number }[];
+     };
+   }
    ```
 
-3. Dashboard charts (
-   [01-product-and-ux-spec.md §6.2](/docs/roadmap/0002-admin_console/01-product-and-ux-spec.md)):
-
-   ```text
-   Redirects over time, Successful vs failed redirects,
-   Suspicious events over time, New vs returning visitors,
-   Top URL pairs, Top referrers, Top suspicious IPs/fingerprints
-   ```
-
-4. `TimeSeriesChart` and `TopNBarChart`-equivalent (`TopListCard`) are the
-   only two ECharts wrappers required for this MVP page (
-   [02-react-frontend-architecture.md §7](/docs/roadmap/0002-admin_console/02-react-frontend-architecture.md)) -
-   do not call ECharts directly from `DashboardPage`.
-5. `AnalyticsOverviewPage` at `/admin/analytics/overview` covers the
-   required sections from
-   [01-product-and-ux-spec.md §7.1](/docs/roadmap/0002-admin_console/01-product-and-ux-spec.md):
-   traffic volume, unique identity counts, top links, top referrers, top
-   target domains, browser/device distribution, security summary, recent
-   suspicious events.
-6. Date range selector (from task 02.0's `DateRangePicker`) controls both
-   pages' queries; loading/empty/error states use the task 01.0/02.0 shared
-   primitives.
-7. Metrics show comparison with the previous equivalent period when the
-   backend response supports it (optional graceful degradation if not).
+   Render against these names - the superseded `range.granularity` /
+   `series.suspicious_events` names are gone.
+3. Dashboard metric widgets (from `totals`): Total redirects, Successful
+   redirects, Failed redirects, Unique visitor profiles, Unique fingerprints,
+   Unique IPs, Active URL pairs, Suspicious events, Bot-like events, Fingerprint
+   regeneration attempts.
+4. Dashboard charts: Redirects over time (`series.redirects`), Suspicious events
+   over time (`series.suspicious`); top-N lists (top URL pairs, top referrers)
+   degrade gracefully to empty until later tasks supply them.
+5. `TimeSeriesChart` and `TopListCard` are the only two ECharts wrappers this MVP
+   page needs - do not call ECharts directly from `DashboardPage`.
+6. `AnalyticsOverviewPage` at `/admin/analytics/overview` covers traffic volume,
+   unique-identity counts, top links, top referrers, and a security summary
+   (recent suspicious events). The identity/risk sections render their zero-state
+   until Tasks 05.0/06.0 populate the data (expected; see task README).
+7. The `DateRangePicker` (task 02.0) controls both pages' queries;
+   loading/empty/error states use the task 01.0/02.0 shared primitives.
 8. Charts must be responsive (no fixed pixel widths breaking on narrow
    viewports).
 
 ## Constraints
 
-- Confirm `/admin/dashboard` remains the default post-login redirect (set in
-  task 01.0 subtask 03) - do not change it to `/admin/url-pairs`.
-- Do not fetch `/admin/api/v1/analytics/overview` for a user lacking
-  `analytics:read` - `PermissionGate`/route guard first.
+- `/admin/dashboard` remains the default post-login redirect (set in task 01.0
+  subtask 03) - do not change it to `/admin/url-pairs`.
+- Do not fetch the overview for a user lacking `read` - route guard /
+  `PermissionGate` first (both `admin` and `read-only` roles hold `read`, so
+  both see the dashboard).
+- The bucket selector offers only `hour|day|week` (no `minute`).
+- Render only what the backend sends; never reconstruct masked IP/fingerprint
+  values.
+
+## Verification commands
+
+Run from `web/admin/`:
+
+```bash
+npm run lint
+npm run typecheck
+npm run test
+npm run build
+```
 
 ## Success criteria
 
-- [ ] Dashboard loads after login with the required widgets and charts.
-- [ ] Date range changes refetch dashboard data (query key includes
-      filters).
-- [ ] Empty database renders zero metrics without crashing or showing an
-      error state.
+- [ ] Dashboard loads after login with the required widgets and charts bound to
+      the `analytics.overview` field names.
+- [ ] Date/bucket changes refetch dashboard data (query key includes filters);
+      the bucket selector has no `minute` option.
+- [ ] Empty database renders zero metrics and empty series without an error
+      state.
 - [ ] Read-only user can view the dashboard.
-- [ ] Charts render responsively across at least a desktop and a narrow
-      viewport.
+- [ ] Charts render responsively across a desktop and a narrow viewport.
