@@ -338,8 +338,8 @@ commands::CommandResult handle_links(AdminAnalyticsService& service,
 
     std::string json;
     std::string error;
-    return result_from(service.linksList(query, &json, &error),
-                       std::move(json));
+    const auto status = service.linksList(query, &json, &error);
+    return result_from(status, std::move(json));
 }
 
 /**
@@ -356,8 +356,8 @@ commands::CommandResult handle_link(AdminAnalyticsService& service,
     read_range(args, &query.from, &query.to);
     std::string json;
     std::string error;
-    return result_from(service.linkDetail(query, &json, &error),
-                       std::move(json));
+    const auto status = service.linkDetail(query, &json, &error);
+    return result_from(status, std::move(json));
 }
 
 /**
@@ -378,8 +378,8 @@ commands::CommandResult handle_link_timeseries(AdminAnalyticsService& service,
     }
     std::string json;
     std::string error;
-    return result_from(service.linkTimeseries(query, bucket, &json, &error),
-                       std::move(json));
+    const auto status = service.linkTimeseries(query, bucket, &json, &error);
+    return result_from(status, std::move(json));
 }
 
 /**
@@ -399,9 +399,9 @@ commands::CommandResult handle_link_referrers(AdminAnalyticsService& service,
     read_paging(args, &offset, &limit);
     std::string json;
     std::string error;
-    return result_from(
-        service.linkReferrers(query, offset, limit, &json, &error),
-        std::move(json));
+    const auto status =
+        service.linkReferrers(query, offset, limit, &json, &error);
+    return result_from(status, std::move(json));
 }
 
 /**
@@ -420,8 +420,9 @@ commands::CommandResult handle_link_visitors(AdminAnalyticsService& service,
     read_paging(args, &offset, &limit);
     std::string json;
     std::string error;
-    return result_from(service.linkVisitors(slug, offset, limit, &json, &error),
-                       std::move(json));
+    const auto status =
+        service.linkVisitors(slug, offset, limit, &json, &error);
+    return result_from(status, std::move(json));
 }
 
 /**
@@ -461,8 +462,8 @@ commands::CommandResult handle_link_events(AdminAnalyticsService& service,
     }
     std::string json;
     std::string error;
-    return result_from(service.linkEvents(query, &json, &error),
-                       std::move(json));
+    const auto status = service.linkEvents(query, &json, &error);
+    return result_from(status, std::move(json));
 }
 
 }  // namespace
