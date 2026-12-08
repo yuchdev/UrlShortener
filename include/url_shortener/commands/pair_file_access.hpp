@@ -136,8 +136,8 @@ struct PathPolicy
  *
  * Constructed only through @ref from_path or @ref from_inline, which apply all
  * path and capability rules and return a @ref PathError on refusal. Move-only;
- * owns the underlying stream (and, on POSIX for a rooted path, the open file
- * descriptor behind it). Reading stops at @ref kMaxImportFileBytes even if the
+ * owns the underlying stream (and, on POSIX, the open file descriptor behind
+ * it). Reading stops at @ref kMaxImportFileBytes even if the
  * file grows after the initial size check.
  */
 class LineSource
@@ -150,17 +150,21 @@ public:
      * call returns `"unsupported"` with no filesystem access and no path
      * echoed. Otherwise the path string is validated (non-empty, <= 4096 bytes,
      * no NUL or control bytes, and on Windows no UNC/device/reserved name),
-     * resolved with `weakly_canonical`, confined to `policy.root` when set
-     * (component-wise prefix, re-asserted after open on POSIX via `O_NOFOLLOW`
-     * + `fstat`), and required to be an existing regular file no larger than
-     * @ref kMaxImportFileBytes.
+     * confined to `policy.root` when set and required to be an existing regular
+     * file no larger than @ref kMaxImportFileBytes. On POSIX, rooted paths are
+     * walked without following symlinks, and both rooted and rootless reads
+     * validate the opened descriptor; rootless paths may follow symlinks.
+     * On Linux, procfs files are refused even if they report regular-file mode;
+     * a failed filesystem-type check also causes refusal. On Windows,
+     * canonical-path confinement and file checks are best-effort.
      *
      * @param path The untrusted local path to read. Never logged.
      * @param policy The file-path capability and optional root jail.
      * @return A ready @ref LineSource, or a @ref PathError whose @c code is
      * `"unsupported"` (capability absent), `"not_found"` (the target does not
      * exist), or `"invalid_field"` (malformed path, path outside root, a
-     * directory/FIFO/device/socket, an over-cap size, or a post-open
+     * directory/FIFO/device/socket, Linux procfs or a filesystem-check failure,
+     * an over-cap size, or a post-open
      * special-file/root mismatch).
      */
     static std::variant<LineSource, PathError> from_path(

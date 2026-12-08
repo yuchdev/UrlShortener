@@ -210,7 +210,32 @@ std::optional<std::chrono::system_clock::time_point> parseRfc3339Zulu(
     tm.tm_hour = *hour;
     tm.tm_min = *minute;
     tm.tm_sec = *second;
-    return std::chrono::system_clock::from_time_t(timegm_utc(&tm));
+    const std::time_t seconds = timegm_utc(&tm);
+#if defined(_WIN32)
+    if (seconds == static_cast<std::time_t>(-1)) {
+        return std::nullopt;
+    }
+#endif
+    std::tm roundtrip {};
+    gmtime_utc(&seconds, &roundtrip);
+    if (roundtrip.tm_year != *year - 1900 || roundtrip.tm_mon != *month - 1
+        || roundtrip.tm_mday != *day || roundtrip.tm_hour != *hour
+        || roundtrip.tm_min != *minute || roundtrip.tm_sec != *second)
+    {
+        return std::nullopt;
+    }
+
+    // from_time_t may overflow the native clock duration for otherwise valid
+    // calendar dates (for example year 2999 with nanosecond clock ticks).
+    using clock = std::chrono::system_clock;
+    using wide_seconds = std::chrono::duration<long double>;
+    const auto value_seconds = static_cast<long double>(seconds);
+    if (value_seconds < wide_seconds(clock::duration::min()).count()
+        || value_seconds > wide_seconds(clock::duration::max()).count())
+    {
+        return std::nullopt;
+    }
+    return clock::from_time_t(seconds);
 }
 
 bool isExpired(const std::optional<std::string>& expires_at)

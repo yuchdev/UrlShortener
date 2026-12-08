@@ -27,7 +27,7 @@ Link seedLink(FakeLinkStore& store, const std::string& slug)
     link.created_at = currentTimestamp();
     link.updated_at = link.created_at;
     link.enabled = true;
-    link.expires_at = "2999-01-01T00:00:00Z";
+    link.expires_at = "2099-01-01T00:00:00Z";
     link.tags = {"old"};
     link.metadata = {{"old", "value"}};
     link.redirect_type = RedirectType::temporary;

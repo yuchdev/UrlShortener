@@ -217,8 +217,7 @@ public:
     {
         int count = 0;
         bool ok = RunWithRetry(
-            [&]()
-            {
+            [&]() {
                 session_ << sql, soci::use(short_code, "short_code"),
                     soci::into(count);
             },

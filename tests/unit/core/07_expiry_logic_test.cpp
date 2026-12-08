@@ -24,6 +24,63 @@ BOOST_AUTO_TEST_CASE(expiry_evaluation_logic)
 {
     BOOST_TEST(!isExpired(std::nullopt));
     BOOST_TEST(isExpired(std::optional<std::string> {"2000-01-01T00:00:00Z"}));
+    BOOST_TEST(!isExpired(std::optional<std::string> {"2099-01-01T00:00:00Z"}));
+}
+
+/**
+ * [Unit][Core] Valid calendar dates must not wrap the native clock.
+ *
+ * Scenario: parse dates before and after the nanosecond clock's upper bound.
+ * Boundaries: platforms may support different time_t and clock ranges.
+ * On failure: inspect conversion range checks and time_t round-tripping.
+ */
+BOOST_AUTO_TEST_CASE(timestamp_clock_range)
+{
+    const auto future = parseRfc3339Zulu("2099-01-01T00:00:00Z");
+    BOOST_REQUIRE(future.has_value());
+    BOOST_TEST(formatTimestamp(*future) == "2099-01-01T00:00:00Z");
+
+    const auto distant = parseRfc3339Zulu("2999-01-01T00:00:00Z");
+    if (std::chrono::duration<long double>(
+            std::chrono::system_clock::duration::max())
+            .count()
+        < 32472144000.0L)
+    {
+        BOOST_TEST(!distant.has_value());
+    }
+    if (distant.has_value()) {
+        BOOST_TEST(formatTimestamp(*distant) == "2999-01-01T00:00:00Z");
+    }
+
+    const auto old = parseRfc3339Zulu("1700-01-01T00:00:00Z");
+    if (std::chrono::duration<long double>(
+            std::chrono::system_clock::duration::min())
+            .count()
+        > -8520336000.0L)
+    {
+        BOOST_TEST(!old.has_value());
+    }
+    if (old.has_value()) {
+        BOOST_TEST(formatTimestamp(*old) == "1700-01-01T00:00:00Z");
+    }
+
+#    if defined(_WIN32)
+    BOOST_TEST(!parseRfc3339Zulu("1969-12-31T23:59:59Z").has_value());
+#    else
+    const auto before_epoch = parseRfc3339Zulu("1969-12-31T23:59:59Z");
+    BOOST_REQUIRE(before_epoch.has_value());
+    BOOST_TEST(formatTimestamp(*before_epoch) == "1969-12-31T23:59:59Z");
+#    endif
+
+    const auto clock_max = std::chrono::duration<long double>(
+                               std::chrono::system_clock::duration::max())
+                               .count();
+    if (sizeof(std::time_t) >= 8 && clock_max >= 9223372036.0L
+        && clock_max < 9223372037.0L)
+    {
+        BOOST_TEST(parseRfc3339Zulu("2262-04-11T23:47:16Z").has_value());
+        BOOST_TEST(!parseRfc3339Zulu("2262-04-11T23:47:17Z").has_value());
+    }
 }
 
 /**

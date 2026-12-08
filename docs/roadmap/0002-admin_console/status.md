@@ -27,9 +27,9 @@ global acceptance criteria: none unmet (three met with a recorded
 deviation). Security: close reviews for tasks 01.0-08.0 and the 09.0
 hardening review, all PASS. Thread sanitizer over the worker and retention
 tests: clean after one test-fixture fix. Documentation link check: clean.
-Not proven: `.github/workflows/admin-console.yml` has never run, and
-Postgres was not exercised for the admin schema. Nothing is committed; the
-work is uncommitted on branch `milestone/0006-unified-command-model-and-tui`.
+Not proven at milestone close: `.github/workflows/admin-console.yml` had not
+run, and Postgres was not exercised for the admin schema. The milestone work
+was committed in `595cf0d`.
 Stack as built: React + TypeScript + Vite + TanStack Router/Query/Table +
 Apache ECharts + Tailwind CSS; ThumbmarkJS as the local provider, Fingerprint
 Pro from fixtures only.

@@ -111,7 +111,7 @@ Link seed_link(FakeLinkStore& store, const std::string& slug)
     link.created_at = "2000-01-01T00:00:00Z";
     link.updated_at = "2000-01-01T00:00:00Z";
     link.enabled = true;
-    link.expires_at = "2999-01-01T00:00:00Z";
+    link.expires_at = "2099-01-01T00:00:00Z";
     link.tags = {"old-tag"};
     link.metadata = {{"old-key", "old-value"}};
     Link::Campaign campaign;

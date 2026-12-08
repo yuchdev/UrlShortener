@@ -19,8 +19,7 @@ bool hasRoute(const std::string& method, const std::string& path_pattern)
     const auto& routes = registeredRoutes();
     return std::any_of(routes.begin(),
                        routes.end(),
-                       [&](const RouteDescriptor& route)
-                       {
+                       [&](const RouteDescriptor& route) {
                            return route.method == method
                                && route.path_pattern == path_pattern;
                        });
@@ -32,8 +31,7 @@ const RouteDescriptor* findRoute(const std::string& method,
     const auto& routes = registeredRoutes();
     const auto it = std::find_if(routes.begin(),
                                  routes.end(),
-                                 [&](const RouteDescriptor& route)
-                                 {
+                                 [&](const RouteDescriptor& route) {
                                      return route.method == method
                                          && route.path_pattern == path_pattern;
                                  });

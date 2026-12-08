@@ -75,7 +75,8 @@ std::string formatTimestamp(
  * resolution.
  * @param value String to parse.
  * @return The parsed UTC time point; `std::nullopt` if `value` does not
- * conform to the format above or carries an out-of-range calendar field.
+ * conform to the format above, carries an out-of-range calendar field, or
+ * cannot be represented by the platform's `time_t` and `system_clock`.
  */
 std::optional<std::chrono::system_clock::time_point> parseRfc3339Zulu(
     const std::string& value);
@@ -377,9 +378,8 @@ std::optional<bool> extractJsonBoolField(const std::string& body,
  * scanning.
  *
  * Locates `"<field>"` in `body`, scans past `:` and whitespace, and parses a
- * JSON number value (an optional leading `-` followed by digits) as a
- * `long long`. Any fractional/exponent tail is ignored (the integer prefix is
- * returned), matching the epoch-seconds wire contract. A value written as a
+ * JSON integer value (an optional leading `-` followed by digits) as a
+ * `long long`. Fractional or exponent tails are rejected. A value written as a
  * JSON string (e.g. `"123"`), a boolean, `null`, or a container is **not** a
  * number and yields `std::nullopt` so the caller can tell a numeric value from
  * a mistyped string one.

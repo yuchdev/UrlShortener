@@ -21,6 +21,10 @@
 #    include <fcntl.h>
 #    include <sys/stat.h>
 #    include <unistd.h>
+#    ifdef __linux__
+#        include <linux/magic.h>
+#        include <sys/vfs.h>
+#    endif
 #endif
 
 namespace fs = std::filesystem;
@@ -126,6 +130,27 @@ bool is_within_root(const fs::path& target, const fs::path& root)
 }
 
 #ifndef _WIN32
+/**
+ * @brief Rejects Linux procfs files, even when they report regular-file mode.
+ * Checks the opened descriptor so aliases and mount points cannot bypass the
+ * policy.
+ * @param fd Open file descriptor to check.
+ * @return True for procfs or an fstatfs failure.
+ */
+bool is_procfs_file(int fd)
+{
+#    ifdef __linux__
+    struct statfs info = {};
+    if (::fstatfs(fd, &info) != 0) {
+        return true;
+    }
+    return static_cast<std::uint32_t>(info.f_type) == PROC_SUPER_MAGIC;
+#    else
+    (void)fd;
+    return false;
+#    endif
+}
+
 /**
  * @brief A verified in-root parent directory descriptor plus the final name.
  *
@@ -270,8 +295,8 @@ std::optional<PathError> check_capability(const PathPolicy& policy)
 /**
  * @brief A `std::streambuf` that reads from an owned POSIX file descriptor.
  *
- * Lets a @ref LineSource read through a descriptor that was opened with
- * `O_NOFOLLOW` and validated by `fstat`, so a rooted read is tied to the exact
+ * Lets a @ref LineSource read through a descriptor validated by `fstat`, so
+ * a read is tied to the exact
  * file that passed the post-open checks (threat model T-96) rather than being
  * re-opened by name. Owns the descriptor and closes it on destruction; reads in
  * fixed @ref k_read_chunk blocks so peak memory is bounded.
@@ -299,7 +324,8 @@ public:
     }
 
 protected:
-    /// Refills the buffer from the descriptor; EOF on end or hard read error.
+    /// Refills the buffer; throws on a hard read error so the stream sets
+    /// badbit.
     int_type underflow() override
     {
         if (gptr() < egptr()) {
@@ -309,7 +335,10 @@ protected:
         do {
             n = ::read(m_fd, m_buffer, sizeof(m_buffer));
         } while (n < 0 && errno == EINTR);
-        if (n <= 0) {
+        if (n < 0) {
+            throw std::ios_base::failure("file read failed");
+        }
+        if (n == 0) {
             return traits_type::eof();
         }
         setg(m_buffer, m_buffer, m_buffer + n);
@@ -421,10 +450,10 @@ std::variant<LineSource, PathError> LineSource::from_path(
         return *bad;
     }
 
-    std::error_code ec;
     LineSource source;
 
 #ifndef _WIN32
+    int fd = -1;
     if (policy.root) {
         // T-96, rooted POSIX: resolve the in-root parent by a symlink-free
         // component walk from the canonical root descriptor (see
@@ -438,9 +467,23 @@ std::variant<LineSource, PathError> LineSource::from_path(
             return *err;
         }
         const rooted_dir rd = std::get<rooted_dir>(opened);
-        const int fd = ::openat(rd.fd,
-                                rd.name.c_str(),
-                                O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC);
+        struct stat before_open = {};
+        if (::fstatat(rd.fd, rd.name.c_str(), &before_open, AT_SYMLINK_NOFOLLOW)
+            != 0)
+        {
+            const int stat_errno = errno;
+            ::close(rd.fd);
+            return stat_errno == ENOENT
+                ? PathError {"not_found", "file not found"}
+                : invalid_field("not a regular file");
+        }
+        if (!S_ISREG(before_open.st_mode)) {
+            ::close(rd.fd);
+            return invalid_field("not a regular file");
+        }
+        fd = ::openat(rd.fd,
+                      rd.name.c_str(),
+                      O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC);
         const int open_errno = errno;
         ::close(rd.fd);
         if (fd < 0) {
@@ -451,23 +494,41 @@ std::variant<LineSource, PathError> LineSource::from_path(
             // opened name is not a plain in-root file.
             return invalid_field("path outside root");
         }
-        struct stat st {};
-        if (::fstat(fd, &st) != 0 || !S_ISREG(st.st_mode)) {
-            ::close(fd);
+    }
+    else {
+        // Rootless access permits ordinary symlinks, but validates and reads
+        // the same descriptor rather than checking a path and reopening it.
+        struct stat before_open = {};
+        if (::stat(path.c_str(), &before_open) != 0) {
+            return PathError {"not_found", "file not found"};
+        }
+        if (!S_ISREG(before_open.st_mode)) {
             return invalid_field("not a regular file");
         }
-        if (static_cast<std::uintmax_t>(st.st_size) > kMaxImportFileBytes) {
-            ::close(fd);
-            return invalid_field("file too large");
+        fd = ::open(path.c_str(), O_RDONLY | O_NONBLOCK | O_CLOEXEC);
+        if (fd < 0) {
+            return PathError {"not_found", "file not found"};
         }
-        source.m_stream = std::make_unique<fd_istream>(fd);
-        return source;
     }
-#endif
+    struct stat st = {};
+    if (::fstat(fd, &st) != 0 || !S_ISREG(st.st_mode) || is_procfs_file(fd)) {
+        ::close(fd);
+        return invalid_field("not a regular file");
+    }
+    if (st.st_size < 0
+        || static_cast<std::uintmax_t>(st.st_size) > kMaxImportFileBytes)
+    {
+        ::close(fd);
+        return invalid_field("file too large");
+    }
+    source.m_stream = std::make_unique<fd_istream>(fd);
+    return source;
+#else
 
-    // Rootless POSIX, and all Windows paths (root is best-effort there):
+    // Windows paths (root is best-effort there):
     // resolve with weakly_canonical and require an existing regular file within
     // the optional root, then read through a buffered ifstream.
+    std::error_code ec;
     const fs::path canonical = fs::weakly_canonical(fs::path(path), ec);
     if (ec) {
         return invalid_field("invalid path");
@@ -500,6 +561,7 @@ std::variant<LineSource, PathError> LineSource::from_path(
     }
     source.m_stream = std::move(stream);
     return source;
+#endif
 }
 
 std::variant<LineSource, PathError> LineSource::from_inline(
@@ -558,7 +620,9 @@ std::variant<AtomicFileSink, PathError> AtomicFileSink::create_new(
 
         // Create-new: the target must not already exist (AT_SYMLINK_NOFOLLOW so
         // an existing symlink also counts as present).
-        struct stat tst {};
+        struct stat tst
+        {
+        };
         if (::fstatat(rd.fd, rd.name.c_str(), &tst, AT_SYMLINK_NOFOLLOW) == 0) {
             ::close(rd.fd);
             return invalid_field("file exists");
