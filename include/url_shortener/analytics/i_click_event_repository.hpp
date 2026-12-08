@@ -46,6 +46,13 @@ public:
 
     /**
      * @brief Computes aggregate statistics for the events matching `query`.
+     *
+     * When `query.bucket` is set, each `AggregateStats::time_buckets` entry
+     * carries both the bucket `count` and its `successful_redirects` (the 3xx
+     * subset), so a caller gets the per-bucket 3xx/other split from this single
+     * read rather than a re-scan per bucket. Implementations must populate
+     * `TimeBucketCount::successful_redirects` consistently with the top-level
+     * `successful_redirects` (3xx = status 300-399).
      * @param query Filter/time-range parameters; should already be
      * validated via `AggregateQueryValidator::Validate` - behavior for an
      * unvalidated query (e.g. `from > to`) is backend-defined.

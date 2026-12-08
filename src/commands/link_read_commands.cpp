@@ -1,5 +1,3 @@
-#include <url_shortener/commands/link_commands.hpp>
-
 #include <cstddef>
 #include <optional>
 #include <string>
@@ -11,6 +9,7 @@
 #include <url_shortener/commands/command_descriptor.hpp>
 #include <url_shortener/commands/error_codes.hpp>
 #include <url_shortener/commands/link_command_codec.hpp>
+#include <url_shortener/commands/link_commands.hpp>
 
 namespace url_shortener::commands
 {
@@ -71,8 +70,8 @@ ArgSpec make_selector_arg(std::string name, std::string doc)
 std::vector<ArgSpec> make_slug_or_id_args()
 {
     return {make_selector_arg("slug", "Look up by slug."),
-            make_selector_arg(
-                "id", "Look up by opaque id. Exactly one of slug/id.")};
+            make_selector_arg("id",
+                              "Look up by opaque id. Exactly one of slug/id.")};
 }
 
 /**
@@ -88,7 +87,7 @@ std::vector<ArgSpec> make_slug_or_id_args()
  * absent, JSON null, or an empty string.
  */
 std::optional<std::string> non_empty_string(const ArgsView& args,
-                                             std::string_view name)
+                                            std::string_view name)
 {
     std::optional<std::string> value = args.get_string(name);
     if (value && value->empty()) {
@@ -198,10 +197,10 @@ CommandResult lifetime_stats_result(const app::Result<app::LinkView>& result,
  * and projects the range report via @ref link_stats_result; the reader is the
  * sole validator of `from`/`to`/`bucket`, so a bad timestamp or bucket surfaces
  * as its `invalid_timestamp` / `invalid_bucket` detail (contract C3). Otherwise
- * (any of the three absent) it delegates to `GetLink` for the addressed slug and
- * emits the lifetime-counter body; the extra range args, if partially supplied,
- * are ignored exactly as REST ignores them today. The handler never parses the
- * timestamps or bucket itself.
+ * (any of the three absent) it delegates to `GetLink` for the addressed slug
+ * and emits the lifetime-counter body; the extra range args, if partially
+ * supplied, are ignored exactly as REST ignores them today. The handler never
+ * parses the timestamps or bucket itself.
  *
  * @param service The service the lookup is delegated to.
  * @param args The validated argument view (`slug` is required by the schema).
@@ -249,14 +248,11 @@ CommandDescriptor make_link_get_descriptor(app::LinkCommandService& service)
     descriptor.kind = ExecutionKind::sync;
     descriptor.mutating = false;
     descriptor.supports_dry_run = false;
-    descriptor.maps_to = {"GET /api/v1/links/{slug}",
-                          "GET /api/v1/links/id/{id}",
-                          "link get"};
+    descriptor.maps_to = {
+        "GET /api/v1/links/{slug}", "GET /api/v1/links/id/{id}", "link get"};
     descriptor.handler =
         [&service](CommandContext& /*context*/, const ArgsView& args)
-    {
-        return handle_link_get(service, args);
-    };
+    { return handle_link_get(service, args); };
     return descriptor;
 }
 
@@ -273,9 +269,7 @@ CommandDescriptor make_link_preview_descriptor(app::LinkCommandService& service)
     descriptor.maps_to = {"GET /api/v1/links/{slug}/preview", "link preview"};
     descriptor.handler =
         [&service](CommandContext& /*context*/, const ArgsView& args)
-    {
-        return handle_link_preview(service, args);
-    };
+    { return handle_link_preview(service, args); };
     return descriptor;
 }
 
@@ -305,9 +299,7 @@ CommandDescriptor make_link_stats_descriptor(app::LinkCommandService& service)
     descriptor.maps_to = {"GET /api/v1/links/{slug}/stats", "link stats"};
     descriptor.handler =
         [&service](CommandContext& /*context*/, const ArgsView& args)
-    {
-        return handle_link_stats(service, args);
-    };
+    { return handle_link_stats(service, args); };
     return descriptor;
 }
 

@@ -65,7 +65,8 @@ public:
      *
      * For a nested screen (e.g. Link detail) this is the owning tab (Links);
      * for the Confirm modal it is the recorded return target, so the tab bar
-     * never highlights `confirm`. The result is always one of the eight D1 tabs.
+     * never highlights `confirm`. The result is always one of the eight D1
+     * tabs.
      *
      * @return The owning tab @ref ScreenId of the active screen.
      */

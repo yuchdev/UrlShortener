@@ -90,6 +90,25 @@ BOOST_AUTO_TEST_CASE(serialize_link_view_json_stats_subobject)
 }
 
 /**
+ * [Unit][App] serializeLinkViewJson always emits expires_at: null when unset,
+ * the RFC3339 string when set (defect 4 - the full view must carry a readable
+ * expiry so a console can confirm a saved value).
+ */
+BOOST_AUTO_TEST_CASE(serialize_link_view_json_expires_at_present)
+{
+    LinkView unset = makeSampleView();
+    BOOST_CHECK(unset.expires_at == std::nullopt);
+    BOOST_CHECK(serializeLinkViewJson(unset).find("\"expires_at\":null")
+                != std::string::npos);
+
+    LinkView set = makeSampleView();
+    set.expires_at = std::string("2031-05-06T07:08:09Z");
+    BOOST_CHECK(serializeLinkViewJson(set).find(
+                    "\"expires_at\":\"2031-05-06T07:08:09Z\"")
+                != std::string::npos);
+}
+
+/**
  * [Unit][App] serializeLinkViewJson emits tags array when tags are present.
  */
 BOOST_AUTO_TEST_CASE(serialize_link_view_json_tags_array)

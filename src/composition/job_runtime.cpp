@@ -1,10 +1,9 @@
-#include <url_shortener/composition/job_runtime.hpp>
-
 #include <memory>
 #include <mutex>
 #include <utility>
 
 #include <url_shortener/commands/job_runner.hpp>
+#include <url_shortener/composition/job_runtime.hpp>
 #include <url_shortener/core/clock.hpp>
 
 namespace url_shortener::composition
@@ -24,7 +23,8 @@ namespace
  * the standard idiom for such a process-lifetime dependency and sidesteps the
  * static-destruction-order hazard entirely.
  *
- * @return A reference to the process-lifetime clock; the same object every call.
+ * @return A reference to the process-lifetime clock; the same object every
+ * call.
  */
 const IClock& process_clock()
 {
@@ -34,7 +34,8 @@ const IClock& process_clock()
 
 /**
  * @brief The mutable state behind the process-wide job runner: the pending
- * construction options, the lazily-created runner and a one-shot shutdown latch.
+ * construction options, the lazily-created runner and a one-shot shutdown
+ * latch.
  *
  * Guarded as a unit by @ref mutex. The runner is created on first use and kept
  * (not dropped) after shutdown, so a late @ref process_job_runner returns the
@@ -91,9 +92,8 @@ std::shared_ptr<commands::JobRunner> process_job_runner()
     JobRuntimeHolder& state = holder();
     const std::lock_guard<std::mutex> lock(state.mutex);
     if (!state.runner) {
-        state.runner =
-            std::make_shared<commands::JobRunner>(process_clock(),
-                                                  state.options);
+        state.runner = std::make_shared<commands::JobRunner>(process_clock(),
+                                                             state.options);
         state.shutdown_done = false;
     }
     return state.runner;
@@ -113,9 +113,10 @@ bool shutdown_process_job_runtime(std::chrono::milliseconds drain_timeout)
         state.shutdown_done = true;
     }
 
-    // Drain/cancel/join off the holder lock: a running job body may itself touch
-    // the composition layer, and the unconditional join in shutdown() blocks
-    // until every cooperative body has observed its cancel flag and returned.
+    // Drain/cancel/join off the holder lock: a running job body may itself
+    // touch the composition layer, and the unconditional join in shutdown()
+    // blocks until every cooperative body has observed its cancel flag and
+    // returned.
     const bool drained = runner->wait_idle(drain_timeout);
     runner->cancel_all();
     runner->shutdown();

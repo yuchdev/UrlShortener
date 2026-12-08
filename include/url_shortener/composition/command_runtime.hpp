@@ -4,6 +4,8 @@
 #include <optional>
 #include <string>
 
+#include "url_shortener/admin/commands/admin_command_registration.hpp"
+
 // Forward declarations only: this header is the public seam every transport
 // includes to obtain a registry, so it must stay free of storage/app/http
 // definitions. The owning `.cpp` (`src/composition/command_runtime.cpp`) is the
@@ -84,12 +86,21 @@ struct CommandRuntimeOptions
     std::shared_ptr<commands::IAuditSink> audit_sink;
 
     ///< The local-filesystem capability the runtime's pair commands honour.
-    ///< Default-deny (@ref PairFileOptions::allow_paths `== false`, threat model
-    ///< T-95): a mode that omits it — including the REST per-request runtime —
-    ///< gets a runtime whose `link.import`/`link.export` refuse `path` with
-    ///< `unsupported`. Only local-operator modes (`cmd`/`tui`/`serve-stdio`) set
-    ///< it `true`. @ref build_command_runtime forwards it unchanged.
+    ///< Default-deny (@ref PairFileOptions::allow_paths `== false`, threat
+    ///< model T-95): a mode that omits it — including the REST per-request
+    ///< runtime — gets a runtime whose `link.import`/`link.export` refuse
+    ///< `path` with `unsupported`. Only local-operator modes
+    ///< (`cmd`/`tui`/`serve-stdio`) set it `true`. @ref build_command_runtime
+    ///< forwards it unchanged.
     PairFileOptions file_paths;
+
+    ///< The admin dependency bundle (ADR 0004 §1). Present **only** for the
+    ///< admin listener's runtime; when set, @ref build_command_runtime also
+    ///< calls `admin::registerAdminCommands` into the same registry so the
+    ///< admin commands (`auth.me`, and later tasks' descriptors) exist. The
+    ///< public REST/CLI/TUI/stdio runtimes leave it empty, so their registries
+    ///< never contain admin commands at all.
+    std::optional<admin::AdminRuntimeServices> admin;
 };
 
 /**
@@ -137,6 +148,18 @@ struct CommandRuntime
     ///< repository.
     std::shared_ptr<app::TableCatalog> tables;
 
+    ///< The default (zero-state) admin-analytics repository the runtime owns
+    ///< when `CommandRuntimeOptions::admin->analytics` is null (ADR 0004 §12);
+    ///< null for a non-admin runtime. Declared before
+    ///< @ref admin_analytics_service (which may borrow it) and @ref registry.
+    std::shared_ptr<storage::IAdminAnalyticsRepository> admin_analytics_repo;
+
+    ///< The analytics service backing `analytics.overview` (ADR 0004 §6),
+    ///< present only for the admin runtime; null otherwise. Declared before
+    ///< @ref registry, whose `analytics.overview` handler borrows it by
+    ///< reference, so it is torn down after the registry.
+    std::shared_ptr<admin::AdminAnalyticsService> admin_analytics_service;
+
     ///< The populated registry (link commands, `link.list`, `db.tables`,
     ///< `db.rows`, `system.info`, `command.list`). Declared last so it is
     ///< destroyed first, before any object its handlers reference.
@@ -156,11 +179,12 @@ struct CommandRuntime
     ///< The one process-wide @ref commands::JobRunner (== @ref
     ///< composition::process_job_runner()), shared by every @ref CommandRuntime
     ///< of the process (milestone contract C11, decision log D13). Held as a
-    ///< `std::shared_ptr` so a job submitted through this (possibly per-request)
-    ///< runtime keeps running after the runtime and its registry are destroyed:
-    ///< the runner outlives every runtime and its bodies capture only shared
-    ///< ownership and values (threat model T-87). The `cmd` dispatcher waits on
-    ///< it (`wait_for_terminal`); the process shuts it down via
+    ///< `std::shared_ptr` so a job submitted through this (possibly
+    ///< per-request) runtime keeps running after the runtime and its registry
+    ///< are destroyed: the runner outlives every runtime and its bodies capture
+    ///< only shared ownership and values (threat model T-87). The `cmd`
+    ///< dispatcher waits on it (`wait_for_terminal`); the process shuts it down
+    ///< via
     ///< @ref composition::shutdown_process_job_runtime. Never null after a
     ///< successful build.
     std::shared_ptr<commands::JobRunner> job_runner;
@@ -186,16 +210,15 @@ struct CommandRuntime
  * the `command.list` built-in -> register the job commands
  * (`job.get`/`job.list`/`job.cancel`) and pair commands (`link.import`, and
  * `link.export` bound to the active lister) over the process-wide
- * @ref commands::JobRunner, set that runner as the registry's job submitter, add
- * the `jobs` table source, and record the runner on
+ * @ref commands::JobRunner, set that runner as the registry's job submitter,
+ * add the `jobs` table source, and record the runner on
  * @ref CommandRuntime::job_runner -> install the audit sink. The file-path
- * capability comes from @p options `.file_paths` unchanged (default-deny, T-95):
- * the builder never forces it on, so a runtime built with default options
- * refuses `path`. The `system.info`
- * snapshot is read from the already-filtered process-wide
- * `app::process_system_info()` (set by the Task 02.0 bootstrap); this function
- * never reads live config and so discloses only allowlisted, non-secret values
- * (milestone contract C6).
+ * capability comes from @p options `.file_paths` unchanged (default-deny,
+ * T-95): the builder never forces it on, so a runtime built with default
+ * options refuses `path`. The `system.info` snapshot is read from the
+ * already-filtered process-wide `app::process_system_info()` (set by the Task
+ * 02.0 bootstrap); this function never reads live config and so discloses only
+ * allowlisted, non-secret values (milestone contract C6).
  *
  * The @p backend is the only reason this takes a handle: its `repository()`
  * selects the lister. @p backend and @p server must both outlive the returned
@@ -241,13 +264,14 @@ CommandRuntime build_command_runtime(const ServerConfig& server,
  * - @ref install_process_command_runtime is **startup only** and asserts
  *   `!app::LinkBackend::serving()` in debug builds: install once, before the
  *   first request-serving thread (the same serving latch
- *   @ref app::LinkBackend uses). Installing twice replaces the previous runtime.
+ *   @ref app::LinkBackend uses). Installing twice replaces the previous
+ * runtime.
  * - @ref reset_process_command_runtime is **teardown only** and must run before
  *   the @ref app::LinkBackendHandle the runtime borrows from is destroyed: the
- *   runtime's link service references `app::LinkBackend::store()` and its lister
- *   holds the active metadata repository, so dropping the runtime first keeps
- *   that borrow well-ordered. It is memory-safe to call while readers run (they
- *   hold their own `shared_ptr`), but callers must still observe the
+ *   runtime's link service references `app::LinkBackend::store()` and its
+ * lister holds the active metadata repository, so dropping the runtime first
+ * keeps that borrow well-ordered. It is memory-safe to call while readers run
+ * (they hold their own `shared_ptr`), but callers must still observe the
  *   store-teardown ordering above.
  *
  * @param runtime The runtime to install; shared ownership is retained by the

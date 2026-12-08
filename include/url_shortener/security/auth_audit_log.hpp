@@ -30,6 +30,15 @@ constexpr const char* UserCreate = "user.create";
 ///< Deactivation of an existing user account.
 constexpr const char* UserDeactivate = "user.deactivate";
 
+///< Reactivation of a previously deactivated user account (Task 07.0).
+constexpr const char* UserEnable = "user.enable";
+
+///< Change of an existing user account's role (Task 07.0).
+constexpr const char* UserRoleChange = "user.role_change";
+
+///< Reset of an existing user account's password (Task 07.0).
+constexpr const char* UserPasswordReset = "user.password_reset";
+
 ///< Bootstrap creation of the first admin user.
 constexpr const char* FirstAdminCreate = "first_admin.create";
 }  // namespace AuditAction

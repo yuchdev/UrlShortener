@@ -33,12 +33,12 @@ struct Step;
  */
 enum class Transport
 {
-    Direct,        ///< In-process command registry (`direct`).
-    RestGeneric,   ///< `POST /api/v1/commands` (`rest_generic`).
+    Direct,  ///< In-process command registry (`direct`).
+    RestGeneric,  ///< `POST /api/v1/commands` (`rest_generic`).
     RestResource,  ///< REST resource routes (`rest_resource`).
-    CliCmd,        ///< `cmd` CLI one-shot (`cli_cmd`).
-    Stdio,         ///< `serve-stdio` session (`stdio`).
-    Tui            ///< TUI `InProcessClient` (`tui`).
+    CliCmd,  ///< `cmd` CLI one-shot (`cli_cmd`).
+    Stdio,  ///< `serve-stdio` session (`stdio`).
+    Tui  ///< TUI `InProcessClient` (`tui`).
 };
 
 /**
@@ -51,24 +51,25 @@ std::string_view transport_id(Transport transport);
 /**
  * @brief Capabilities that decide which steps an adapter can carry.
  *
- * A step whose `raw_request` is set needs @ref carries_raw; a case that pins the
- * response `id` to an echoed request `id` needs @ref carries_id (otherwise the
- * server mints an `srv-<n>` id). @ref carries_options reports whether the
+ * A step whose `raw_request` is set needs @ref carries_raw; a case that pins
+ * the response `id` to an echoed request `id` needs @ref carries_id (otherwise
+ * the server mints an `srv-<n>` id). @ref carries_options reports whether the
  * transport conveys the envelope `options` block.
  */
 struct TransportCaps
 {
-    bool carries_id = false;       ///< Echoes the request `id` back.
-    bool carries_raw = false;      ///< Can transmit verbatim `raw_request`.
+    bool carries_id = false;  ///< Echoes the request `id` back.
+    bool carries_raw = false;  ///< Can transmit verbatim `raw_request`.
     bool carries_options = false;  ///< Conveys the envelope `options` block.
 };
 
 /**
  * @brief One replayable transport under test.
  *
- * The case runner drives an adapter per case: @ref begin_case (which may decline
- * the case), one @ref send per step, then @ref end_case. Implementations own
- * their backing store/session for the duration of a case and release it in
+ * The case runner drives an adapter per case: @ref begin_case (which may
+ * decline the case), one @ref send per step, then @ref end_case.
+ * Implementations own their backing store/session for the duration of a case
+ * and release it in
  * @ref end_case.
  */
 class IConformanceAdapter

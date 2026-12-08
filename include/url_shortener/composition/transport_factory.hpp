@@ -11,7 +11,7 @@
 namespace url_shortener::commands
 {
 class JobRunner;
-} // namespace url_shortener::commands
+}  // namespace url_shortener::commands
 
 namespace url_shortener::composition
 {
@@ -51,7 +51,7 @@ struct TransportOptions
      * @brief How long the adapter waits, on end-of-input, for in-flight jobs to
      * drain before forcing shutdown. Default 30 seconds.
      */
-    std::chrono::milliseconds drain_timeout{30000};
+    std::chrono::milliseconds drain_timeout {30000};
 
     /**
      * @brief Process-wide job runner the adapter waits on at EOF to drain
@@ -75,7 +75,8 @@ struct TransportOptions
  *
  * @param name Lower-case transport identifier to construct; currently only
  * `"stdio"` is known.
- * @param options Construction-time bounds and wiring; see @ref TransportOptions.
+ * @param options Construction-time bounds and wiring; see @ref
+ * TransportOptions.
  * @param in Input stream the adapter frames requests from. Must outlive the
  * returned adapter; not owned.
  * @param out Output stream the adapter writes response frames to. Must outlive
@@ -83,8 +84,10 @@ struct TransportOptions
  * @return A newly constructed adapter owning `in`/`out` by reference, or
  * `nullptr` when @p name does not match a known transport.
  */
-std::unique_ptr<commands::ITransportAdapter>
-make_transport_adapter(std::string_view name, const TransportOptions& options,
-                       std::istream& in, std::ostream& out);
+std::unique_ptr<commands::ITransportAdapter> make_transport_adapter(
+    std::string_view name,
+    const TransportOptions& options,
+    std::istream& in,
+    std::ostream& out);
 
-} // namespace url_shortener::composition
+}  // namespace url_shortener::composition

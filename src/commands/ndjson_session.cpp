@@ -30,12 +30,12 @@ constexpr std::size_t k_max_id_len = 64;
 const char* reason_label(session_end reason)
 {
     switch (reason) {
-    case session_end::eof:
-        return "eof";
-    case session_end::input_failed:
-        return "input_failed";
-    case session_end::output_failed:
-        return "output_failed";
+        case session_end::eof:
+            return "eof";
+        case session_end::input_failed:
+            return "input_failed";
+        case session_end::output_failed:
+            return "output_failed";
     }
     return "eof";
 }
@@ -123,7 +123,8 @@ session_end NdjsonSession::serve(const CommandRegistry& registry,
         observability::LoggerFactory::Component("ndjson_session");
     logger.debug("ndjson_session_start");
 
-    const auto finish = [&](session_end reason) {
+    const auto finish = [&](session_end reason)
+    {
         logger.debug("ndjson_session_end",
                      {{"responses", std::to_string(m_responses)},
                       {"reason", reason_label(reason)}});
@@ -134,69 +135,67 @@ session_end NdjsonSession::serve(const CommandRegistry& registry,
     for (;;) {
         const read_result verdict = m_reader.next(line);
         switch (verdict) {
-        case read_result::line: {
-            const std::string echo_id = resolve_echo_id(line);
-            const parse_request_result parsed = parse_request(
-                line, envelope_limits {m_max_bytes, k_max_id_len, 64, 8});
-            CommandResponse response;
-            if (!parsed.ok()) {
-                // The message names only the offending field class; the line is
-                // never echoed (contract C6).
-                response = make_failure(echo_id, parsed.error);
-            }
-            else {
-                // Override the parser's id with the session-local id so the
-                // echoed id is deterministic and collision-free (point 4), then
-                // dispatch through the single entry point.
-                CommandRequest request = std::move(*parsed.request);
-                request.id = echo_id;
-                try {
-                    response = registry.execute(caller, request);
+            case read_result::line: {
+                const std::string echo_id = resolve_echo_id(line);
+                const parse_request_result parsed = parse_request(
+                    line, envelope_limits {m_max_bytes, k_max_id_len, 64, 8});
+                CommandResponse response;
+                if (!parsed.ok()) {
+                    // The message names only the offending field class; the
+                    // line is never echoed (contract C6).
+                    response = make_failure(echo_id, parsed.error);
                 }
-                catch (const std::exception&) {
-                    response = make_failure(
-                        echo_id,
-                        make_error(CommandErrorCode::internal,
-                                   "internal error"));
+                else {
+                    // Override the parser's id with the session-local id so the
+                    // echoed id is deterministic and collision-free (point 4),
+                    // then dispatch through the single entry point.
+                    CommandRequest request = std::move(*parsed.request);
+                    request.id = echo_id;
+                    try {
+                        response = registry.execute(caller, request);
+                    } catch (const std::exception&) {
+                        response =
+                            make_failure(echo_id,
+                                         make_error(CommandErrorCode::internal,
+                                                    "internal error"));
+                    } catch (...) {
+                        response =
+                            make_failure(echo_id,
+                                         make_error(CommandErrorCode::internal,
+                                                    "internal error"));
+                    }
                 }
-                catch (...) {
-                    response = make_failure(
-                        echo_id,
-                        make_error(CommandErrorCode::internal,
-                                   "internal error"));
+                if (!write_response(response)) {
+                    return finish(session_end::output_failed);
                 }
+                break;
             }
-            if (!write_response(response)) {
-                return finish(session_end::output_failed);
+            case read_result::too_long: {
+                // The over-long line was dropped whole, so there is nothing to
+                // scan for an id (point 4); use a server-generated id.
+                const CommandResponse response =
+                    make_failure(next_server_id(),
+                                 make_error(CommandErrorCode::invalid_envelope,
+                                            "line too long"));
+                if (!write_response(response)) {
+                    return finish(session_end::output_failed);
+                }
+                break;
             }
-            break;
-        }
-        case read_result::too_long: {
-            // The over-long line was dropped whole, so there is nothing to scan
-            // for an id (point 4); use a server-generated id.
-            const CommandResponse response = make_failure(
-                next_server_id(),
-                make_error(CommandErrorCode::invalid_envelope,
-                           "line too long"));
-            if (!write_response(response)) {
-                return finish(session_end::output_failed);
+            case read_result::invalid: {
+                const CommandResponse response =
+                    make_failure(next_server_id(),
+                                 make_error(CommandErrorCode::invalid_envelope,
+                                            "invalid byte in line"));
+                if (!write_response(response)) {
+                    return finish(session_end::output_failed);
+                }
+                break;
             }
-            break;
-        }
-        case read_result::invalid: {
-            const CommandResponse response = make_failure(
-                next_server_id(),
-                make_error(CommandErrorCode::invalid_envelope,
-                           "invalid byte in line"));
-            if (!write_response(response)) {
-                return finish(session_end::output_failed);
-            }
-            break;
-        }
-        case read_result::io_error:
-            return finish(session_end::input_failed);
-        case read_result::eof:
-            return finish(session_end::eof);
+            case read_result::io_error:
+                return finish(session_end::input_failed);
+            case read_result::eof:
+                return finish(session_end::eof);
         }
     }
 }

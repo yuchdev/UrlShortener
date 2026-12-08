@@ -1,14 +1,14 @@
 #define BOOST_TEST_MODULE RouteRegistryDocs
-#include <boost/test/unit_test.hpp>
-
-#include <url_shortener/http/route_registry.hpp>
-
 #include <sstream>
 #include <string>
 
+#include <boost/test/unit_test.hpp>
+#include <url_shortener/http/route_registry.hpp>
+
 namespace route_http = url_shortener::http;
 
-namespace {
+namespace
+{
 
 std::string renderMarkdown()
 {
@@ -32,24 +32,21 @@ std::string renderMarkdown()
         if (notes.empty()) {
             notes = "-";
         }
-        out << "| " << route.method
-            << " | `" << route.path_pattern
-            << "` | `" << route.operation_id
-            << "` | " << route.tags.front()
-            << " | " << notes
-            << " | " << route.summary
-            << " |\n";
+        out << "| " << route.method << " | `" << route.path_pattern << "` | `"
+            << route.operation_id << "` | " << route.tags.front() << " | "
+            << notes << " | " << route.summary << " |\n";
     }
     return out.str();
 }
 
-} // namespace
+}  // namespace
 
 BOOST_AUTO_TEST_CASE(generated_reference_contains_all_routes)
 {
     const auto markdown = renderMarkdown();
     for (const auto& route : route_http::registeredRoutes()) {
-        const auto needle = "| " + route.method + " | `" + route.path_pattern + "` |";
+        const auto needle =
+            "| " + route.method + " | `" + route.path_pattern + "` |";
         BOOST_TEST(markdown.find(needle) != std::string::npos);
     }
 }

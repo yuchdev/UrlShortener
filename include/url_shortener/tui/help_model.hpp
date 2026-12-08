@@ -18,7 +18,7 @@ namespace url_shortener::tui
  */
 struct HelpEntry
 {
-    std::string keys;   ///< The key or key combination, e.g. `"j/k"`, `"Enter"`.
+    std::string keys;  ///< The key or key combination, e.g. `"j/k"`, `"Enter"`.
     std::string label;  ///< The action it performs, e.g. `"move"`, `"open"`.
 };
 

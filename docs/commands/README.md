@@ -203,10 +203,12 @@ rejected. Timestamps must also fit the platform's `time_t` and
 
 `result` is the existing `LinkView` JSON (`serializeLinkViewJson`) unless noted. The
 standard set of keys is: `id`, `slug`, `url`, `short_url`, `created_at`, `updated_at`,
+`expires_at` (RFC3339 UTC string when set, otherwise `null`; always present),
 `status` (enum `active`|`disabled`|`expired`|`deleted`), `redirect_type`, `tags`,
 `metadata`, `campaign`, `stats{total_redirects, redirects_24h, redirects_7d,
-last_accessed_at}`. There is no top-level `enabled`, `expires_at` or `deleted_at` key;
-lifecycle is encoded in `status`.
+last_accessed_at}`. There is no top-level `enabled` or `deleted_at` key; enabled/deleted
+lifecycle is encoded in `status`, while `expires_at` is carried verbatim so a client can
+read back and confirm a saved expiry.
 
 #### `link.create` - Perm `write`, sync, Mut, `dry_run` yes
 
@@ -282,7 +284,10 @@ Errors: `not_found`, `invalid_field`. Maps to: `GET /api/v1/links/{slug}`, `GET 
 | `campaign` | object \| `null` | no | `null` clears. |
 
 PATCH semantics (absent vs. explicit `null`) are exactly those of
-`app::UpdateLinkCommand`. Errors: `not_found`, `invalid_field`, `storage_failure`.
+`app::UpdateLinkCommand`. Errors: `not_found`, `slug_conflict`, `invalid_field`, `storage_failure`.
+A `slug_conflict` means the slug belongs to a soft-deleted link; restore it
+first (an update never silently edits a deleted record). A successful update
+never changes the stored redirect statistics.
 Maps to: `PATCH /api/v1/links/{slug}`, `link update`.
 
 #### `link.delete` - `write`, sync, Mut
@@ -296,9 +301,12 @@ Errors: `not_found`, `storage_failure`.
 Args: `slug` (string, required). One handler family (`SetLinkEnabledCommand` /
 `RestoreLinkCommand`). Maps to `POST /api/v1/links/{slug}/enable|disable|restore`,
 `link enable|disable|restore`.
-`link.enable` Errors: `not_found`, `storage_failure`.
-`link.disable` Errors: `not_found`, `storage_failure`.
+`link.enable` Errors: `not_found`, `slug_conflict`, `storage_failure`.
+`link.disable` Errors: `not_found`, `slug_conflict`, `storage_failure`.
 `link.restore` Errors: `not_found`, `storage_failure`.
+A `slug_conflict` on `link.enable`/`link.disable` means the slug belongs to a
+soft-deleted link; restore it first (enable/disable never edits a deleted
+record). `link.restore` has no such guard (clearing the delete is its purpose).
 
 #### `link.preview` - `read`, sync
 
@@ -448,9 +456,19 @@ to 256 retained jobs each able to hold a ~1 MiB inline export result, including
 Same exclusions as ADR 0001: redirects (`GET /{slug}`, `/r/{slug}`),
 observability (`/healthz`, `/readyz`, `/metrics`), compatibility aliases
 (`/api/v1/short-urls`), generic URI-store fallback, and the `qr`/`routing`
-placeholders (`501`). Authentication and user-management commands
-(`manage_users`) are **reserved** for Milestone 0002 Task 07.0, which will add
-`auth.*` / `user.*` descriptors to this registry; they are not designed here.
+placeholders (`501`). `auth.login`/`auth.logout` are transport-auth endpoints
+(they carry the raw session token; the command model has no secret side-channel).
+The public tracking ingest endpoints (`POST /api/v1/tracking/fingerprint`,
+`POST /api/v1/tracking/redirect-beacon`) are dedicated handlers following the
+same precedent as redirects/observability.
+
+**Admin commands are not in this catalog.** `analytics.*`, `visitor.*`,
+`fingerprint.*`, `ip.*`, `user.*`, `audit.list`, and `export.*` are registered
+only in the admin runtime (when `--admin-enabled`); they never appear in the
+standard `CommandRegistry` and are not reachable from `cmd`, `serve-stdio`, TUI,
+or the public command API. They are documented in
+[`docs/admin-console/admin-api.md`](../admin-console/admin-api.md) and
+[ADR 0004 §6](../adr/0004-admin-console-reconciliation.md#6-command-catalog-for-milestone-0002).
 
 ### 3.7 Generated command reference
 

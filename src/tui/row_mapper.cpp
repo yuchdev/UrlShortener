@@ -1,5 +1,3 @@
-#include <url_shortener/tui/row_mapper.hpp>
-
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
@@ -8,6 +6,7 @@
 #include <vector>
 
 #include <url_shortener/tui/json_view.hpp>
+#include <url_shortener/tui/row_mapper.hpp>
 
 namespace url_shortener::tui
 {
@@ -35,24 +34,22 @@ constexpr std::size_t k_max_rows = 1000;
  * @param element_json The element's exact JSON object text.
  * @param key The field key or dotted path to resolve.
  * @return The decoded string / stringified number / `"true"`/`"false"`, or
- * @ref k_empty_cell when any step is missing or the leaf is null or a container.
+ * @ref k_empty_cell when any step is missing or the leaf is null or a
+ * container.
  */
 std::string cell_value(const std::string& element_json, const std::string& key)
 {
     std::string current = element_json;
     std::size_t start = 0;
     // Walk every dotted segment except the last through nested objects.
-    while (true)
-    {
+    while (true) {
         const std::size_t dot = key.find('.', start);
-        if (dot == std::string::npos)
-        {
+        if (dot == std::string::npos) {
             break;
         }
         const std::string segment = key.substr(start, dot - start);
         std::optional<std::string> nested = raw_field(current, segment);
-        if (!nested.has_value())
-        {
+        if (!nested.has_value()) {
             return k_empty_cell;
         }
         current = std::move(*nested);
@@ -60,16 +57,13 @@ std::string cell_value(const std::string& element_json, const std::string& key)
     }
 
     const std::string leaf = key.substr(start);
-    if (std::optional<std::string> s = get_string(current, leaf))
-    {
+    if (std::optional<std::string> s = get_string(current, leaf)) {
         return *s;
     }
-    if (std::optional<std::int64_t> n = get_int(current, leaf))
-    {
+    if (std::optional<std::int64_t> n = get_int(current, leaf)) {
         return std::to_string(*n);
     }
-    if (std::optional<bool> b = get_bool(current, leaf))
-    {
+    if (std::optional<bool> b = get_bool(current, leaf)) {
         return *b ? "true" : "false";
     }
     return k_empty_cell;
@@ -83,8 +77,7 @@ std::optional<PageResult> rows_from_result(
     const std::string& items_field)
 {
     std::optional<std::string> array = raw_field(result_json, items_field);
-    if (!array.has_value())
-    {
+    if (!array.has_value()) {
         return std::nullopt;  // missing array field / malformed payload
     }
 
@@ -94,25 +87,21 @@ std::optional<PageResult> rows_from_result(
     page.raw_rows.reserve(kept);
     page.rows.reserve(kept);
 
-    for (std::size_t r = 0; r < kept; ++r)
-    {
+    for (std::size_t r = 0; r < kept; ++r) {
         const std::string& element = elements[r];
         std::vector<std::string> cells;
         cells.reserve(column_keys.size());
-        for (const std::string& key : column_keys)
-        {
+        for (const std::string& key : column_keys) {
             cells.push_back(cell_value(element, key));
         }
         page.rows.push_back(std::move(cells));
         page.raw_rows.push_back(element);
     }
 
-    if (std::optional<std::int64_t> total = get_int(result_json, "total"))
-    {
+    if (std::optional<std::int64_t> total = get_int(result_json, "total")) {
         page.total = *total < 0 ? 0 : static_cast<std::size_t>(*total);
     }
-    else
-    {
+    else {
         page.total = page.rows.size();
     }
     return page;

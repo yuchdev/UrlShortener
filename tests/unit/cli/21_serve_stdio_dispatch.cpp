@@ -1,10 +1,11 @@
 /**
  * @file 21_serve_stdio_dispatch.cpp
- * @brief Unit tests for the `serve-stdio` runtime wiring (Task 05.0 subtask 17):
- * @ref url_shortener::cli::RunServeStdioOn drives one NDJSON session over injected
- * streams against the one composition root, with the file-path capability and
- * caller role fixed by the parsed options, logs only to stderr, and leaves no
- * worker thread behind.
+ * @brief Unit tests for the `serve-stdio` runtime wiring (Task 05.0 subtask
+ * 17):
+ * @ref url_shortener::cli::RunServeStdioOn drives one NDJSON session over
+ * injected streams against the one composition root, with the file-path
+ * capability and caller role fixed by the parsed options, logs only to stderr,
+ * and leaves no worker thread behind.
  *
  * Milestone 0006, Task 05.0 (threat model T-95, T-102, T-106, T-107, D14).
  */
@@ -22,7 +23,6 @@
 #include <vector>
 
 #include <boost/test/unit_test.hpp>
-
 #include <url_shortener/app/link_backend.hpp>
 #include <url_shortener/cli/cli_parser.hpp>
 #include <url_shortener/cli/serve_stdio_dispatch.hpp>
@@ -49,10 +49,10 @@ namespace app = url_shortener::app;
 
 using url_shortener::cli::RunServeStdioOn;
 
-/// Resets the process-wide job runtime and link backend, and forces logging onto
-/// stderr exactly as `RunServeStdio` does, so each case starts with a fresh
-/// `j-1` job counter, an empty installed store and an audit trail that can never
-/// reach the injected `out` (threat model T-102).
+/// Resets the process-wide job runtime and link backend, and forces logging
+/// onto stderr exactly as `RunServeStdio` does, so each case starts with a
+/// fresh `j-1` job counter, an empty installed store and an audit trail that
+/// can never reach the injected `out` (threat model T-102).
 struct Fixture
 {
     Fixture()
@@ -73,8 +73,8 @@ struct Fixture
     }
 };
 
-/// Splits NDJSON output into lines (dropping the trailing empty segment after the
-/// final newline).
+/// Splits NDJSON output into lines (dropping the trailing empty segment after
+/// the final newline).
 std::vector<std::string> lines_of(const std::string& text)
 {
     std::vector<std::string> lines;
@@ -91,10 +91,11 @@ std::vector<std::string> lines_of(const std::string& text)
 /// inactive storage handle (the legacy in-memory wiring every unit test here
 /// relies on); a case may pass an active handle to exercise the configured
 /// backend.
-std::string run_session(const ServeStdioCliOptions& options,
-                        const std::string& input, int& rc_out,
-                        const app::LinkBackendHandle& backend =
-                            app::LinkBackendHandle{})
+std::string run_session(
+    const ServeStdioCliOptions& options,
+    const std::string& input,
+    int& rc_out,
+    const app::LinkBackendHandle& backend = app::LinkBackendHandle {})
 {
     const ServerConfig config;
     std::istringstream in(input);
@@ -104,7 +105,8 @@ std::string run_session(const ServeStdioCliOptions& options,
 }
 
 /// A one request-per-line NDJSON request envelope.
-std::string envelope(const std::string& id, const std::string& command,
+std::string envelope(const std::string& id,
+                     const std::string& command,
                      const std::string& args_json)
 {
     return R"({"v":1,"id":")" + id + R"(","command":")" + command
@@ -128,12 +130,14 @@ std::size_t count_of(const std::string& haystack, const std::string& needle)
     return n;
 }
 
-/// RAII redirect of a std::ostream (std::cerr/std::cout) into a captured buffer.
+/// RAII redirect of a std::ostream (std::cerr/std::cout) into a captured
+/// buffer.
 class StreamCapture
 {
 public:
     explicit StreamCapture(std::ostream& target)
-        : m_target(target), m_previous(target.rdbuf(m_buffer.rdbuf()))
+        : m_target(target)
+        , m_previous(target.rdbuf(m_buffer.rdbuf()))
     {
     }
 
@@ -150,17 +154,20 @@ private:
     std::streambuf* m_previous;
 };
 
-/// An input streambuf that serves `prefix`, invokes `on_gap` once when the reader
-/// first asks for more input, then serves `suffix`, then reports EOF. Lets one
-/// NDJSON session run a synchronization step (here: waiting for a submitted job
-/// to finish) deterministically between two request lines, without any sleep.
+/// An input streambuf that serves `prefix`, invokes `on_gap` once when the
+/// reader first asks for more input, then serves `suffix`, then reports EOF.
+/// Lets one NDJSON session run a synchronization step (here: waiting for a
+/// submitted job to finish) deterministically between two request lines,
+/// without any sleep.
 class GatedInBuf final : public std::streambuf
 {
 public:
-    GatedInBuf(std::string prefix, std::function<void()> on_gap,
+    GatedInBuf(std::string prefix,
+               std::function<void()> on_gap,
                std::string suffix)
-        : m_prefix(std::move(prefix)), m_on_gap(std::move(on_gap)),
-          m_suffix(std::move(suffix))
+        : m_prefix(std::move(prefix))
+        , m_on_gap(std::move(on_gap))
+        , m_suffix(std::move(suffix))
     {
     }
 
@@ -213,7 +220,8 @@ commands::CallerContext admin_caller()
 }  // namespace
 
 // Type: unit (one composition root; no mode-specific registration, C11).
-// Scenario: command.list over a serve-stdio session equals command.list executed
+// Scenario: command.list over a serve-stdio session equals command.list
+// executed
 //   on a runtime built directly from build_command_runtime for the same config.
 // Boundaries: identical result_json (same names, same order).
 // On failure first check: whether RunServeStdioOn builds the registry through a
@@ -222,7 +230,7 @@ BOOST_FIXTURE_TEST_CASE(command_list_matches_composition_root, Fixture)
 {
     const ServerConfig config;
     const composition::CommandRuntime reference =
-        composition::build_command_runtime(config, app::LinkBackendHandle{});
+        composition::build_command_runtime(config, app::LinkBackendHandle {});
     commands::CommandRequest list_request;
     list_request.v = 1;
     list_request.id = "ref";
@@ -233,9 +241,8 @@ BOOST_FIXTURE_TEST_CASE(command_list_matches_composition_root, Fixture)
     BOOST_REQUIRE(reference_response.ok);
 
     int rc = -1;
-    const std::string out =
-        run_session(ServeStdioCliOptions{},
-                    envelope("a", "command.list", "{}"), rc);
+    const std::string out = run_session(
+        ServeStdioCliOptions {}, envelope("a", "command.list", "{}"), rc);
     BOOST_TEST(rc == 0);
     const std::vector<std::string> out_lines = lines_of(out);
     BOOST_REQUIRE(out_lines.size() == 1u);
@@ -248,17 +255,18 @@ BOOST_FIXTURE_TEST_CASE(command_list_matches_composition_root, Fixture)
 }
 
 // Type: unit (one store shared across the session).
-// Scenario: link.create then link.get in a single session resolve the same link.
-// Boundaries: the second response's result echoes the created slug.
-// On failure first check: did RunServeStdioOn bind the link service to a store
+// Scenario: link.create then link.get in a single session resolve the same
+// link. Boundaries: the second response's result echoes the created slug. On
+// failure first check: did RunServeStdioOn bind the link service to a store
 //   other than the process-wide one?
 BOOST_FIXTURE_TEST_CASE(create_then_get_same_session, Fixture)
 {
     const std::string slug = "ss21-create";
     int rc = -1;
     const std::string out = run_session(
-        ServeStdioCliOptions{},
-        envelope("c", "link.create",
+        ServeStdioCliOptions {},
+        envelope("c",
+                 "link.create",
                  R"({"target_url":"https://example.com/)" + slug
                      + R"(","slug":")" + slug + R"("})")
             + envelope("g", "link.get", R"({"slug":")" + slug + R"("})"),
@@ -278,11 +286,14 @@ BOOST_FIXTURE_TEST_CASE(create_then_get_same_session, Fixture)
 }
 
 // Type: unit (inline import -> job -> job.get succeeded, within one session).
-// Scenario: link.import with inline CSV returns a job; a later job.get in the same
-//   session reports it succeeded. A gated input stream waits for the job to reach
-//   a terminal state between the two lines, so the assertion is deterministic.
-// Boundaries: first response is a job envelope; job j-1 reaches state succeeded.
-// On failure first check: did the import return a job (not a sync result), and is
+// Scenario: link.import with inline CSV returns a job; a later job.get in the
+// same
+//   session reports it succeeded. A gated input stream waits for the job to
+//   reach a terminal state between the two lines, so the assertion is
+//   deterministic.
+// Boundaries: first response is a job envelope; job j-1 reaches state
+// succeeded. On failure first check: did the import return a job (not a sync
+// result), and is
 //   the process-wide runner shared so the worker runs during the session?
 BOOST_FIXTURE_TEST_CASE(inline_import_job_then_get_succeeded, Fixture)
 {
@@ -292,19 +303,21 @@ BOOST_FIXTURE_TEST_CASE(inline_import_job_then_get_succeeded, Fixture)
         composition::process_job_runner();
 
     const std::string import_line = envelope(
-        "imp", "link.import",
+        "imp",
+        "link.import",
         R"({"format":"csv","data":"full_url,slug\nhttps://example.com/ss21imp,ss21imp\n"})");
     const std::string job_get_line =
         envelope("jg", "job.get", R"({"id":"j-1"})");
 
-    GatedInBuf buf(import_line,
-                   [&] { runner->wait_idle(std::chrono::seconds(20)); },
-                   job_get_line);
+    GatedInBuf buf(
+        import_line,
+        [&] { runner->wait_idle(std::chrono::seconds(20)); },
+        job_get_line);
     std::istream in(&buf);
     std::ostringstream out;
     const ServerConfig config;
-    const int rc = RunServeStdioOn(config, ServeStdioCliOptions{},
-                                   app::LinkBackendHandle{}, in, out);
+    const int rc = RunServeStdioOn(
+        config, ServeStdioCliOptions {}, app::LinkBackendHandle {}, in, out);
 
     BOOST_TEST(rc == 0);
     const std::vector<std::string> out_lines = lines_of(out.str());
@@ -322,9 +335,8 @@ BOOST_FIXTURE_TEST_CASE(inline_import_job_then_get_succeeded, Fixture)
 BOOST_FIXTURE_TEST_CASE(db_tables_lists_links_click_events_jobs, Fixture)
 {
     int rc = -1;
-    const std::string out =
-        run_session(ServeStdioCliOptions{}, envelope("t", "db.tables", "{}"),
-                    rc);
+    const std::string out = run_session(
+        ServeStdioCliOptions {}, envelope("t", "db.tables", "{}"), rc);
     BOOST_TEST(rc == 0);
     const std::vector<std::string> out_lines = lines_of(out);
     BOOST_REQUIRE(out_lines.size() == 1u);
@@ -337,7 +349,8 @@ BOOST_FIXTURE_TEST_CASE(db_tables_lists_links_click_events_jobs, Fixture)
 // Scenario: with --read-only the local caller is User, so a write command is
 //   not_authorized; the role comes from the option, not the stream.
 // Boundaries: link.create -> not_authorized.
-// On failure first check: did RunServeStdioOn pass read_only into TransportOptions
+// On failure first check: did RunServeStdioOn pass read_only into
+// TransportOptions
 //   (which selects ControlSet::User)?
 BOOST_FIXTURE_TEST_CASE(read_only_denies_write, Fixture)
 {
@@ -346,8 +359,10 @@ BOOST_FIXTURE_TEST_CASE(read_only_denies_write, Fixture)
     int rc = -1;
     const std::string out = run_session(
         options,
-        envelope("c", "link.create",
-                 R"({"target_url":"https://example.com/ss21ro","slug":"ss21ro"})"),
+        envelope(
+            "c",
+            "link.create",
+            R"({"target_url":"https://example.com/ss21ro","slug":"ss21ro"})"),
         rc);
     BOOST_TEST(rc == 0);
     const std::vector<std::string> out_lines = lines_of(out);
@@ -370,11 +385,12 @@ BOOST_FIXTURE_TEST_CASE(no_file_paths_refuses_path, Fixture)
     ServeStdioCliOptions options;
     options.no_file_paths = true;
     int rc = -1;
-    const std::string out = run_session(
-        options,
-        envelope("i", "link.import",
-                 R"({"format":"csv","path":"/tmp/ss21-nope.csv"})"),
-        rc);
+    const std::string out =
+        run_session(options,
+                    envelope("i",
+                             "link.import",
+                             R"({"format":"csv","path":"/tmp/ss21-nope.csv"})"),
+                    rc);
     BOOST_TEST(rc == 0);
     const std::vector<std::string> out_lines = lines_of(out);
     BOOST_REQUIRE(out_lines.size() == 1u);
@@ -386,7 +402,8 @@ BOOST_FIXTURE_TEST_CASE(no_file_paths_refuses_path, Fixture)
 }
 
 // Type: unit (path confinement to --path-root, T-95/T-96).
-// Scenario: a path outside the root is invalid_field; a real CSV file inside the
+// Scenario: a path outside the root is invalid_field; a real CSV file inside
+// the
 //   root is accepted (the import returns a job).
 // Boundaries: out-of-root -> invalid_field; in-root existing file -> ok (job).
 // On failure first check: did RunServeStdioOn set file_paths.root = path_root?
@@ -403,8 +420,7 @@ BOOST_FIXTURE_TEST_CASE(path_root_confines_paths, Fixture)
         std::ofstream f(inside, std::ios::binary);
         f << "full_url,slug\nhttps://example.com/ss21pr,ss21pr\n";
     }
-    const fs::path outside =
-        fs::temp_directory_path() / "ss21_outside.csv";
+    const fs::path outside = fs::temp_directory_path() / "ss21_outside.csv";
     {
         std::ofstream f(outside, std::ios::binary);
         f << "full_url,slug\n";
@@ -432,7 +448,8 @@ BOOST_FIXTURE_TEST_CASE(path_root_confines_paths, Fixture)
         commands::parse_response(out_lines[0]);
     const commands::parse_response_result in_resp =
         commands::parse_response(out_lines[1]);
-    BOOST_REQUIRE(out_resp.response.has_value() && in_resp.response.has_value());
+    BOOST_REQUIRE(out_resp.response.has_value()
+                  && in_resp.response.has_value());
     BOOST_TEST((out_resp.response->error.code
                 == commands::CommandErrorCode::invalid_field));
     BOOST_TEST(in_resp.response->ok);
@@ -456,8 +473,10 @@ BOOST_FIXTURE_TEST_CASE(nonexistent_path_root_exits_two_before_read, Fixture)
     int rc = -1;
     const std::string out = run_session(
         options,
-        envelope("c", "link.create",
-                 R"({"target_url":"https://example.com/ss21pr2","slug":"ss21pr2"})"),
+        envelope(
+            "c",
+            "link.create",
+            R"({"target_url":"https://example.com/ss21pr2","slug":"ss21pr2"})"),
         rc);
 
     BOOST_TEST(rc == 2);
@@ -467,11 +486,13 @@ BOOST_FIXTURE_TEST_CASE(nonexistent_path_root_exits_two_before_read, Fixture)
 
 // Type: unit (D14: audit to stderr only; wire carries envelopes only, T-102).
 // Scenario: a successful mutating link.create writes exactly one command_audit
-//   line to the captured stderr and nothing but its response envelope to out; the
-//   real std::cout is untouched (no log leaks onto the wire).
-// Boundaries: exactly one `msg=command_audit` on stderr; out holds one response;
+//   line to the captured stderr and nothing but its response envelope to out;
+//   the real std::cout is untouched (no log leaks onto the wire).
+// Boundaries: exactly one `msg=command_audit` on stderr; out holds one
+// response;
 //   std::cout empty.
-// On failure first check: was the logger sink forced to stderr before the runtime
+// On failure first check: was the logger sink forced to stderr before the
+// runtime
 //   was built, and does the adapter write only envelopes to out?
 BOOST_FIXTURE_TEST_CASE(audit_goes_to_stderr_not_the_wire, Fixture)
 {
@@ -480,9 +501,11 @@ BOOST_FIXTURE_TEST_CASE(audit_goes_to_stderr_not_the_wire, Fixture)
 
     int rc = -1;
     const std::string out = run_session(
-        ServeStdioCliOptions{},
-        envelope("c", "link.create",
-                 R"({"target_url":"https://example.com/ss21audit","slug":"ss21audit"})"),
+        ServeStdioCliOptions {},
+        envelope(
+            "c",
+            "link.create",
+            R"({"target_url":"https://example.com/ss21audit","slug":"ss21audit"})"),
         rc);
 
     BOOST_TEST(rc == 0);
@@ -499,8 +522,8 @@ BOOST_FIXTURE_TEST_CASE(audit_goes_to_stderr_not_the_wire, Fixture)
     BOOST_TEST(!contains(out, "command_audit"));
     BOOST_TEST(cout_capture.str().empty());
 
-    // serve_stdio_start carries version + backend names; serve_stdio_stop counts
-    // the one response written (both value-free, stderr only).
+    // serve_stdio_start carries version + backend names; serve_stdio_stop
+    // counts the one response written (both value-free, stderr only).
     BOOST_TEST(contains(err, "msg=serve_stdio_start"));
     BOOST_TEST(contains(err, "version="));
     BOOST_TEST(contains(err, "metadata_backend="));
@@ -522,38 +545,46 @@ BOOST_FIXTURE_TEST_CASE(runner_is_shut_down_after_session, Fixture)
 
     int rc = -1;
     const std::string out = run_session(
-        ServeStdioCliOptions{},
-        envelope("imp", "link.import",
-                 R"({"format":"csv","data":"full_url,slug\nhttps://example.com/ss21sd,ss21sd\n"})"),
+        ServeStdioCliOptions {},
+        envelope(
+            "imp",
+            "link.import",
+            R"({"format":"csv","data":"full_url,slug\nhttps://example.com/ss21sd,ss21sd\n"})"),
         rc);
     BOOST_TEST(rc == 0);
     BOOST_TEST(contains(out, "\"job\""));
 
-    // The same process-wide runner is now shut down: submit returns busy (no job).
-    const commands::JobSubmitResult rejected = runner->submit(
-        "noop", "digest",
-        [](commands::IJobContext&) {
-            commands::JobOutcome outcome;
-            outcome.ok = true;
-            return outcome;
-        });
+    // The same process-wide runner is now shut down: submit returns busy (no
+    // job).
+    const commands::JobSubmitResult rejected =
+        runner->submit("noop",
+                       "digest",
+                       [](commands::IJobContext&)
+                       {
+                           commands::JobOutcome outcome;
+                           outcome.ok = true;
+                           return outcome;
+                       });
     BOOST_TEST(!rejected.job.has_value());
 }
 
 // Type: unit (active --storage-config handle -> no split store, security HIGH).
-// Scenario: with an ACTIVE SQLite handle threaded in, link.create then link.list
+// Scenario: with an ACTIVE SQLite handle threaded in, link.create then
+// link.list
 //   in one session returns the created link: the browse lister reads the same
 //   configured repository the create wrote through.
 // Boundaries: with the old inactive-handle hardcode the lister read the empty
 //   legacy repository and link.list would omit the link.
-// On failure first check: did RunServeStdioOn pass the given backend handle (not
+// On failure first check: did RunServeStdioOn pass the given backend handle
+// (not
 //   LinkBackendHandle{}) into build_command_runtime?
 BOOST_FIXTURE_TEST_CASE(active_handle_lister_sees_created_link, Fixture)
 {
     namespace fs = std::filesystem;
     const std::string tag = std::to_string(
         std::chrono::steady_clock::now().time_since_epoch().count());
-    const fs::path db = fs::temp_directory_path() / ("ss21_active_" + tag + ".db");
+    const fs::path db =
+        fs::temp_directory_path() / ("ss21_active_" + tag + ".db");
     const fs::path yaml =
         fs::temp_directory_path() / ("ss21_active_" + tag + ".yaml");
     fs::remove(db);
@@ -573,14 +604,15 @@ BOOST_FIXTURE_TEST_CASE(active_handle_lister_sees_created_link, Fixture)
         BOOST_REQUIRE(backend.active());
         BOOST_REQUIRE(backend.repository() != nullptr);
 
-        std::istringstream in(
-            envelope("c", "link.create",
-                     R"({"target_url":"https://example.com/)" + slug
-                         + R"(","slug":")" + slug + R"("})")
-            + envelope("l", "link.list", "{}"));
+        std::istringstream in(envelope("c",
+                                       "link.create",
+                                       R"({"target_url":"https://example.com/)"
+                                           + slug + R"(","slug":")" + slug
+                                           + R"("})")
+                              + envelope("l", "link.list", "{}"));
         std::ostringstream out;
         const int rc =
-            RunServeStdioOn(config, ServeStdioCliOptions{}, backend, in, out);
+            RunServeStdioOn(config, ServeStdioCliOptions {}, backend, in, out);
 
         BOOST_TEST(rc == 0);
         const std::vector<std::string> out_lines = lines_of(out.str());

@@ -2,11 +2,11 @@
 #include <boost/test/unit_test.hpp>
 
 #include "sqlite_test_common.hpp"
-
 #include "url_shortener/storage/list_links_eval.hpp"
 #include "url_shortener/storage/models/list_links_query.hpp"
 
-namespace {
+namespace
+{
 
 /// Epoch seconds for 2100-01-01T00:00:00Z — far beyond the 32-bit
 /// signed INTEGER range (INT32_MAX = 2147483647, i.e. 2038-01-19).
@@ -20,7 +20,7 @@ std::chrono::system_clock::time_point EpochTp(long long seconds)
     return std::chrono::system_clock::time_point(std::chrono::seconds(seconds));
 }
 
-} // namespace
+}  // namespace
 
 // Regression (Y2038): the SQLite metadata backend must round-trip epoch
 // seconds larger than INT32_MAX. SOCI's SQLite backend derives a column's

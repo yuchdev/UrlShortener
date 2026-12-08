@@ -1,13 +1,12 @@
-#include "url_shortener/tui/theme_ftxui.hpp"
-
 #include <memory>
 #include <utility>
+
+#include "url_shortener/tui/theme_ftxui.hpp"
 
 #include <ftxui/dom/node.hpp>
 #include <ftxui/screen/box.hpp>
 #include <ftxui/screen/color.hpp>
 #include <ftxui/screen/screen.hpp>
-
 #include <url_shortener/tui/ascii.hpp>
 
 namespace url_shortener::tui
@@ -16,28 +15,27 @@ namespace url_shortener::tui
 namespace
 {
 
-/// Maps a model-layer @ref ColorId to a concrete FTXUI colour. @ref ColorId::none
-/// becomes `Color::Default` (the terminal's own default), though
+/// Maps a model-layer @ref ColorId to a concrete FTXUI colour. @ref
+/// ColorId::none becomes `Color::Default` (the terminal's own default), though
 /// @ref to_decorator never emits a colour decorator for `none`.
 ftxui::Color to_ftxui_color(ColorId id)
 {
-    switch (id)
-    {
-    case ColorId::red:
-        return ftxui::Color::Red;
-    case ColorId::green:
-        return ftxui::Color::Green;
-    case ColorId::yellow:
-        return ftxui::Color::Yellow;
-    case ColorId::blue:
-        return ftxui::Color::Blue;
-    case ColorId::cyan:
-        return ftxui::Color::Cyan;
-    case ColorId::grey:
-        return ftxui::Color::GrayDark;
-    case ColorId::none:
-    default:
-        return ftxui::Color::Default;
+    switch (id) {
+        case ColorId::red:
+            return ftxui::Color::Red;
+        case ColorId::green:
+            return ftxui::Color::Green;
+        case ColorId::yellow:
+            return ftxui::Color::Yellow;
+        case ColorId::blue:
+            return ftxui::Color::Blue;
+        case ColorId::cyan:
+            return ftxui::Color::Cyan;
+        case ColorId::grey:
+            return ftxui::Color::GrayDark;
+        case ColorId::none:
+        default:
+            return ftxui::Color::Default;
     }
 }
 
@@ -89,10 +87,8 @@ public:
         const int y_max =
             box_.y_max >= screen.dimy() ? screen.dimy() - 1 : box_.y_max;
 
-        for (int y = y_min; y <= y_max; ++y)
-        {
-            for (int x = x_min; x <= x_max; ++x)
-            {
+        for (int y = y_min; y <= y_max; ++y) {
+            for (int x = x_min; x <= x_max; ++x) {
                 std::string& ch = screen.PixelAt(x, y).character;
                 ch = transliterate_box_chars(ch);
             }
@@ -108,24 +104,19 @@ ftxui::Decorator to_decorator(const StyleSpec& s)
 
     // Identity decorator; composed with each requested attribute/colour.
     Decorator d = nothing;
-    if (s.bold)
-    {
+    if (s.bold) {
         d = d | bold;
     }
-    if (s.dim)
-    {
+    if (s.dim) {
         d = d | dim;
     }
-    if (s.inverted)
-    {
+    if (s.inverted) {
         d = d | inverted;
     }
-    if (s.fg != ColorId::none)
-    {
+    if (s.fg != ColorId::none) {
         d = d | color(to_ftxui_color(s.fg));
     }
-    if (s.bg != ColorId::none)
-    {
+    if (s.bg != ColorId::none) {
         d = d | bgcolor(to_ftxui_color(s.bg));
     }
     return d;

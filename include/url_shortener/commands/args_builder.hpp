@@ -135,8 +135,9 @@ public:
      * @throw std::invalid_argument if @p name is malformed or duplicates an
      * already-added member.
      */
-    args_builder& add_string_map(std::string_view name,
-                                 const std::map<std::string, std::string>& values);
+    args_builder& add_string_map(
+        std::string_view name,
+        const std::map<std::string, std::string>& values);
 
     /**
      * @brief Whether no member has been added yet.

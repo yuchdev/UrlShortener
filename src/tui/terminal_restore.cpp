@@ -1,24 +1,25 @@
-#include "url_shortener/tui/terminal_restore.hpp"
-
 #include <atomic>
 #include <cstddef>
 #include <new>
 
+#include "url_shortener/tui/terminal_restore.hpp"
+
 #if defined(_WIN32)
-#include <io.h>
+#    include <io.h>
 #else
-#include <unistd.h>
+#    include <unistd.h>
 #endif
 
 // POSIX signal handling and termios are guarded: on platforms without the
 // POSIX surface the app relies on FTXUI + the RAII guard (documented in the
 // header).
 #if defined(__unix__) || defined(__APPLE__)
-#define URLSHORTENER_TUI_POSIX_SIGNALS 1
-#include <csignal>
-#include <termios.h>
+#    define URLSHORTENER_TUI_POSIX_SIGNALS 1
+#    include <csignal>
+
+#    include <termios.h>
 #else
-#define URLSHORTENER_TUI_POSIX_SIGNALS 0
+#    define URLSHORTENER_TUI_POSIX_SIGNALS 0
 #endif
 
 namespace url_shortener::tui
@@ -42,13 +43,11 @@ void run_signal_restore()
 {
     ITerminalModeRestore* mode =
         g_signal_mode_restore.load(std::memory_order_acquire);
-    if (mode != nullptr)
-    {
+    if (mode != nullptr) {
         mode->restore_mode();
     }
     TerminalRestore* restore = g_signal_restore.load(std::memory_order_acquire);
-    if (restore != nullptr)
-    {
+    if (restore != nullptr) {
         restore->restore();
     }
 }
@@ -81,17 +80,16 @@ struct TtyModeRestore::Impl
 #endif
 };
 
-TtyModeRestore::TtyModeRestore(int fd) noexcept : m_impl_(nullptr)
+TtyModeRestore::TtyModeRestore(int fd) noexcept
+    : m_impl_(nullptr)
 {
 #if URLSHORTENER_TUI_POSIX_SIGNALS
     Impl* impl = new (std::nothrow) Impl;
-    if (impl != nullptr && tcgetattr(fd, &impl->saved) == 0)
-    {
+    if (impl != nullptr && tcgetattr(fd, &impl->saved) == 0) {
         impl->fd = fd;
         m_impl_ = impl;
     }
-    else
-    {
+    else {
         delete impl;  // non-tty (e.g. a pipe in CI): leave restore a no-op
     }
 #else
@@ -107,14 +105,14 @@ TtyModeRestore::~TtyModeRestore()
 void TtyModeRestore::restore_mode() noexcept
 {
 #if URLSHORTENER_TUI_POSIX_SIGNALS
-    if (m_impl_ != nullptr)
-    {
+    if (m_impl_ != nullptr) {
         tcsetattr(m_impl_->fd, TCSANOW, &m_impl_->saved);
     }
 #endif
 }
 
-FdTerminalSink::FdTerminalSink(int fd) noexcept : m_fd_(fd)
+FdTerminalSink::FdTerminalSink(int fd) noexcept
+    : m_fd_(fd)
 {
 }
 
@@ -129,15 +127,15 @@ void FdTerminalSink::write(const char* data, std::size_t size) noexcept
 }
 
 TerminalRestore::TerminalRestore(ITerminalSink& sink) noexcept
-    : m_sink_(sink), m_done_(false)
+    : m_sink_(sink)
+    , m_done_(false)
 {
 }
 
 void TerminalRestore::restore() noexcept
 {
     // exchange returns the prior value: write only on the first call.
-    if (!m_done_.exchange(true, std::memory_order_acq_rel))
-    {
+    if (!m_done_.exchange(true, std::memory_order_acq_rel)) {
         // sizeof includes the terminating NUL, which must not be written.
         m_sink_.write(k_terminal_restore_sequence,
                       sizeof(k_terminal_restore_sequence) - 1);
@@ -170,7 +168,8 @@ void run_with_restore(TerminalRestore& restore,
 
 ScopedSignalRestore::ScopedSignalRestore(TerminalRestore& restore,
                                          ITerminalModeRestore* mode_restore)
-    : m_restore_(restore), m_mode_restore_(mode_restore)
+    : m_restore_(restore)
+    , m_mode_restore_(mode_restore)
 {
     g_signal_restore.store(&restore, std::memory_order_release);
     g_signal_mode_restore.store(mode_restore, std::memory_order_release);
@@ -179,8 +178,7 @@ ScopedSignalRestore::ScopedSignalRestore(TerminalRestore& restore,
     action.sa_handler = &tui_handle_sigterm;
     sigemptyset(&action.sa_mask);
     action.sa_flags = 0;
-    if (sigaction(SIGTERM, &action, nullptr) == 0)
-    {
+    if (sigaction(SIGTERM, &action, nullptr) == 0) {
         m_installed_ = true;
     }
 #endif
@@ -189,8 +187,7 @@ ScopedSignalRestore::ScopedSignalRestore(TerminalRestore& restore,
 ScopedSignalRestore::~ScopedSignalRestore()
 {
 #if URLSHORTENER_TUI_POSIX_SIGNALS
-    if (m_installed_)
-    {
+    if (m_installed_) {
         struct sigaction default_action;
         default_action.sa_handler = SIG_DFL;
         sigemptyset(&default_action.sa_mask);

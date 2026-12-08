@@ -17,8 +17,8 @@ namespace url_shortener::tui
  *
  * It filters @ref ICommandClient::commands through a @ref PaletteModel, renders
  * the ranked rows (name, summary, `read`/`write` tag, `(confirm)`/`(jobs)`
- * markers), and on Enter opens the @ref make_generic_command_screen flow for the
- * chosen command (form -> confirm -> result). The filter input sets
+ * markers), and on Enter opens the @ref make_generic_command_screen flow for
+ * the chosen command (form -> confirm -> result). The filter input sets
  * @ref ScreenContext::text_input_active so digit keys type into the query
  * instead of switching tabs (subtask 04). Every rendered command name / summary
  * / tag is sanitized before width fitting (threat model T-110); a write command
@@ -38,7 +38,8 @@ namespace url_shortener::tui
  * (contracts C1/C8).
  *
  * @param context The screen context providing the async caller, session, router
- * and options; its @ref ScreenContext::caller and router are references owned by
+ * and options; its @ref ScreenContext::caller and router are references owned
+ * by
  * @ref App that must outlive the returned screen.
  * @param commands The command catalog to list; moved into the palette model.
  * The session's read-only flag (from @p context) decides which rows are

@@ -15,7 +15,8 @@ namespace url_shortener::tui
  */
 struct KeyHint
 {
-    ///< The key or key combination to show, e.g. `"j/k"`, `"Enter"`, `"Ctrl-C"`.
+    ///< The key or key combination to show, e.g. `"j/k"`, `"Enter"`,
+    ///< `"Ctrl-C"`.
     std::string keys;
 
     ///< The one-word action the key performs, e.g. `"move"`, `"quit"`.

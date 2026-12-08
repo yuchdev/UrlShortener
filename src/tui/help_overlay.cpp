@@ -1,13 +1,12 @@
-#include "url_shortener/tui/help_overlay.hpp"
-
 #include <algorithm>
 #include <string>
 #include <utility>
 #include <vector>
 
+#include "url_shortener/tui/help_overlay.hpp"
+
 #include <ftxui/component/component.hpp>
 #include <ftxui/component/event.hpp>
-
 #include <url_shortener/tui/text_fit.hpp>
 #include <url_shortener/tui/theme_ftxui.hpp>
 
@@ -58,31 +57,27 @@ ftxui::Element render_help_overlay(const HelpModel& model, const Theme& theme)
     const std::vector<HelpEntry> entries = model.entries();
 
     Elements rows;
-    if (entries.size() > k_max_rows)
-    {
+    if (entries.size() > k_max_rows) {
         // Show the first rows, then one summary line for the remainder, so the
         // modal height stays bounded regardless of how many hints are supplied.
         const std::size_t shown = k_max_rows - 1;
         rows.reserve(k_max_rows);
-        for (std::size_t i = 0; i < shown; ++i)
-        {
+        for (std::size_t i = 0; i < shown; ++i) {
             rows.push_back(help_row(entries[i], theme));
         }
-        rows.push_back(text("... " + std::to_string(entries.size() - shown)
-                            + " more")
-                       | to_decorator(theme.hint));
+        rows.push_back(
+            text("... " + std::to_string(entries.size() - shown) + " more")
+            | to_decorator(theme.hint));
     }
-    else
-    {
+    else {
         rows.reserve(entries.size());
-        for (const HelpEntry& entry : entries)
-        {
+        for (const HelpEntry& entry : entries) {
             rows.push_back(help_row(entry, theme));
         }
     }
 
-    Element body = rows.empty() ? Element(text("(no actions)"))
-                                : vbox(std::move(rows));
+    Element body =
+        rows.empty() ? Element(text("(no actions)")) : vbox(std::move(rows));
 
     Element win = window(text("Help"), std::move(body));
     return clear_under(center(std::move(win)));
@@ -97,23 +92,21 @@ ftxui::Component help_overlay(HelpModel model, Theme theme, bool* visible)
     {
     public:
         HelpOverlayComponent(HelpModel model, Theme theme, bool* visible)
-            : m_model_(std::move(model)),
-              m_theme_(std::move(theme)),
-              m_visible_(visible)
+            : m_model_(std::move(model))
+            , m_theme_(std::move(theme))
+            , m_visible_(visible)
         {
         }
 
         Element OnRender() override
         {
-            if (m_visible_ == nullptr || !*m_visible_)
-            {
+            if (m_visible_ == nullptr || !*m_visible_) {
                 return text("");
             }
             Element overlay = render_help_overlay(m_model_, m_theme_);
             // In the mono theme fold the modal's borders to ASCII, matching the
             // frame root (the standalone component is not nested under it).
-            if (m_theme_.ascii_only)
-            {
+            if (m_theme_.ascii_only) {
                 overlay = ascii_filter(std::move(overlay));
             }
             return overlay;
@@ -121,12 +114,11 @@ ftxui::Component help_overlay(HelpModel model, Theme theme, bool* visible)
 
         bool OnEvent(Event event) override
         {
-            if (m_visible_ == nullptr || !*m_visible_)
-            {
+            if (m_visible_ == nullptr || !*m_visible_) {
                 return false;
             }
-            if (event == Event::Escape || event == Event::F1 ||
-                event == Event::Character("?"))
+            if (event == Event::Escape || event == Event::F1
+                || event == Event::Character("?"))
             {
                 *m_visible_ = false;
             }
@@ -149,8 +141,8 @@ ftxui::Component help_overlay(HelpModel model, Theme theme, bool* visible)
         bool* m_visible_;
     };
 
-    return Make<HelpOverlayComponent>(std::move(model), std::move(theme),
-                                      visible);
+    return Make<HelpOverlayComponent>(
+        std::move(model), std::move(theme), visible);
 }
 
 ftxui::Component help_overlay(HelpModel model, bool* visible)

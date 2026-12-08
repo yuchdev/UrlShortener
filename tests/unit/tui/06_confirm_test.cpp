@@ -3,7 +3,6 @@
 #include <string>
 
 #include <boost/test/unit_test.hpp>
-
 #include <url_shortener/tui/command_client.hpp>
 #include <url_shortener/tui/confirm.hpp>
 #include <url_shortener/tui/text_fit.hpp>
@@ -123,7 +122,8 @@ BOOST_AUTO_TEST_CASE(assume_yes_skips_all_confirms)
 // "link.delete" and the MIGRATE flow on permission "migrate". If the registry
 // renames link.delete, `commands__12_catalog_drift` fails first; this pins the
 // policy's own coupling so a model-level change can't silently downgrade it.
-// On failure first check: the name/permission branches in ConfirmPolicy::decide.
+// On failure first check: the name/permission branches in
+// ConfirmPolicy::decide.
 // ---------------------------------------------------------------------------
 BOOST_AUTO_TEST_CASE(policy_keys_on_exact_name_and_permission)
 {
@@ -144,8 +144,7 @@ BOOST_AUTO_TEST_CASE(policy_keys_on_exact_name_and_permission)
                 == ConfirmKind::yes_no));
     // MIGRATE is keyed off the permission, independent of the command name.
     BOOST_TEST(
-        (policy.decide(make_info("anything.at_all", true, "migrate"), "{}")
-             .kind
+        (policy.decide(make_info("anything.at_all", true, "migrate"), "{}").kind
          == ConfirmKind::type_token));
 }
 
@@ -199,9 +198,9 @@ BOOST_AUTO_TEST_CASE(yes_no_submit_and_cancel)
 BOOST_AUTO_TEST_CASE(slug_with_quotes_kept_raw)
 {
     const ConfirmPolicy policy(false);
-    const ConfirmRequest req = policy.decide(
-        make_info("link.delete", true, "write"),
-        "{\"slug\":\"a\\\"b\"}");  // slug = a"b
+    const ConfirmRequest req =
+        policy.decide(make_info("link.delete", true, "write"),
+                      "{\"slug\":\"a\\\"b\"}");  // slug = a"b
     BOOST_TEST((req.kind == ConfirmKind::type_token));
     BOOST_TEST(req.token == "a\"b");
 }
@@ -245,8 +244,7 @@ BOOST_AUTO_TEST_CASE(hidden_char_slug_adds_prompt_warning)
 {
     const ConfirmPolicy policy(false);
 
-    const std::string args =
-        "{\"slug\":\"" + bidi_override_slug() + "\"}";
+    const std::string args = "{\"slug\":\"" + bidi_override_slug() + "\"}";
     const ConfirmRequest warned =
         policy.decide(make_info("link.delete", true, "write"), args);
     BOOST_TEST(warned.prompt.find("hidden or control characters")

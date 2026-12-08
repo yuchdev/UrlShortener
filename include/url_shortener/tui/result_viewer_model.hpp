@@ -42,9 +42,9 @@ class ResultViewerModel
 {
 public:
     /**
-     * @brief Largest input (in bytes) that is pretty-printed; a larger result is
-     * shown as its compact source text so a deep/wide payload cannot amplify the
-     * rendered size (threat model T-121).
+     * @brief Largest input (in bytes) that is pretty-printed; a larger result
+     * is shown as its compact source text so a deep/wide payload cannot amplify
+     * the rendered size (threat model T-121).
      */
     static constexpr std::size_t k_pretty_max_input = 512u * 1024u;
 
@@ -94,9 +94,9 @@ public:
      * @p height rows, starting at the current scroll offset.
      *
      * Each returned line is passed through `text_fit::sanitize_for_terminal`
-     * (T-110) and is already width-wrapped, so it is safe to hand straight to an
-     * FTXUI `text()`. Fewer than @p height lines are returned near the end of
-     * the content.
+     * (T-110) and is already width-wrapped, so it is safe to hand straight to
+     * an FTXUI `text()`. Fewer than @p height lines are returned near the end
+     * of the content.
      *
      * @param height The viewport height in rows.
      * @return Up to @p height sanitized display lines from the current offset.

@@ -70,8 +70,13 @@ public:
      * @brief Lists link views for @p query.
      *
      * Validates the query (bounded work), translates it with
-     * `build_list_links_query`, runs one `ListLinksPage` scan, then decodes
-     * and projects each returned record.
+     * `build_list_links_query`, runs one `ListLinksPage` scan, decodes and
+     * projects each returned record, then applies the backing store's
+     * write-behind redirect-stat overlay to the whole page in a single batched
+     * pass (`LinkCommandService::ReadPageWithLiveStats`) so list rows report
+     * the same live stats `link.get` would for the same slug (no per-row query,
+     * no second scan). The page read and overlay are serialized with a
+     * write-behind flush. The overlay is a no-op for a store without one.
      *
      * @param query Browse query.
      * @return `Result<LinkListPage>` on success; `invalid_field` when the

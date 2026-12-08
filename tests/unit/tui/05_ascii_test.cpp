@@ -3,7 +3,6 @@
 #include <string>
 
 #include <boost/test/unit_test.hpp>
-
 #include <url_shortener/tui/ascii.hpp>
 
 /**
@@ -16,7 +15,8 @@
  *           truncated UTF-8 pass through; the mapping is idempotent.
  * Boundaries: a code point exactly on the box-drawing block edges, a truncated
  *             trailing sequence, and double application.
- * On failure first check: the `box_ascii` classification in `src/tui/ascii.cpp`.
+ * On failure first check: the `box_ascii` classification in
+ * `src/tui/ascii.cpp`.
  */
 
 using url_shortener::tui::transliterate_box_chars;
@@ -27,18 +27,18 @@ namespace
 // A few representative box/block glyphs encoded as UTF-8 literals.
 const std::string k_light_horizontal = "\xe2\x94\x80";  // U+2500 ─
 const std::string k_heavy_horizontal = "\xe2\x94\x81";  // U+2501 ━
-const std::string k_double_horizontal = "\xe2\x95\x90"; // U+2550 ═
-const std::string k_light_vertical = "\xe2\x94\x82";    // U+2502 │
-const std::string k_heavy_vertical = "\xe2\x94\x83";    // U+2503 ┃
-const std::string k_corner_tl = "\xe2\x94\x8c";         // U+250C ┌
-const std::string k_corner_br = "\xe2\x94\x98";         // U+2518 ┘
-const std::string k_rounded_tl = "\xe2\x95\xad";        // U+256D ╭
-const std::string k_rounded_br = "\xe2\x95\xaf";        // U+256F ╯
-const std::string k_cross = "\xe2\x94\xbc";             // U+253C ┼
-const std::string k_tee = "\xe2\x94\x9c";               // U+251C ├
-const std::string k_full_block = "\xe2\x96\x88";        // U+2588 █
-const std::string k_dark_shade = "\xe2\x96\x93";        // U+2593 ▓
-const std::string k_light_shade = "\xe2\x96\x91";       // U+2591 ░
+const std::string k_double_horizontal = "\xe2\x95\x90";  // U+2550 ═
+const std::string k_light_vertical = "\xe2\x94\x82";  // U+2502 │
+const std::string k_heavy_vertical = "\xe2\x94\x83";  // U+2503 ┃
+const std::string k_corner_tl = "\xe2\x94\x8c";  // U+250C ┌
+const std::string k_corner_br = "\xe2\x94\x98";  // U+2518 ┘
+const std::string k_rounded_tl = "\xe2\x95\xad";  // U+256D ╭
+const std::string k_rounded_br = "\xe2\x95\xaf";  // U+256F ╯
+const std::string k_cross = "\xe2\x94\xbc";  // U+253C ┼
+const std::string k_tee = "\xe2\x94\x9c";  // U+251C ├
+const std::string k_full_block = "\xe2\x96\x88";  // U+2588 █
+const std::string k_dark_shade = "\xe2\x96\x93";  // U+2593 ▓
+const std::string k_light_shade = "\xe2\x96\x91";  // U+2591 ░
 
 }  // namespace
 
@@ -68,8 +68,8 @@ BOOST_AUTO_TEST_CASE(full_box_set_maps_to_ascii)
 // ---------------------------------------------------------------------------
 BOOST_AUTO_TEST_CASE(mixed_box_line_becomes_ascii)
 {
-    const std::string line = k_rounded_tl + k_light_horizontal
-                             + k_light_horizontal + k_rounded_br;
+    const std::string line =
+        k_rounded_tl + k_light_horizontal + k_light_horizontal + k_rounded_br;
     BOOST_TEST(transliterate_box_chars(line) == "+--+");
 
     // A sparkline-style bar: filled blocks then an empty light-shade cell.
@@ -104,7 +104,9 @@ BOOST_AUTO_TEST_CASE(multibyte_text_unchanged)
 // ---------------------------------------------------------------------------
 BOOST_AUTO_TEST_CASE(invalid_and_truncated_utf8_passthrough)
 {
-    const std::string invalid = "a\xff\xfe""b";
+    const std::string invalid =
+        "a\xff\xfe"
+        "b";
     BOOST_TEST(transliterate_box_chars(invalid) == invalid);
 
     // A box-drawing lead byte with its tail chopped off: not decodable, so the
@@ -119,7 +121,7 @@ BOOST_AUTO_TEST_CASE(invalid_and_truncated_utf8_passthrough)
 BOOST_AUTO_TEST_CASE(mapping_is_idempotent)
 {
     const std::string in = k_rounded_tl + k_light_horizontal + k_tee + "abc"
-                           + k_full_block + k_light_shade;
+        + k_full_block + k_light_shade;
     const std::string once = transliterate_box_chars(in);
     BOOST_TEST(transliterate_box_chars(once) == once);
 }

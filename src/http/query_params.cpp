@@ -1,9 +1,9 @@
-#include <url_shortener/http/query_params.hpp>
-
 #include <cstddef>
 #include <string>
 #include <string_view>
 #include <vector>
+
+#include <url_shortener/http/query_params.hpp>
 
 namespace url_shortener
 {
@@ -92,16 +92,15 @@ bool parse_query_string(std::string_view query,
         const std::size_t amp = query.find('&', pos);
         const std::size_t token_end =
             amp == std::string_view::npos ? query.size() : amp;
-        const std::string_view token =
-            query.substr(pos, token_end - pos);
+        const std::string_view token = query.substr(pos, token_end - pos);
 
         // Split on the first '='; no '=' means an empty value.
         const std::size_t eq = token.find('=');
         const std::string_view raw_name =
             eq == std::string_view::npos ? token : token.substr(0, eq);
-        const std::string_view raw_value =
-            eq == std::string_view::npos ? std::string_view {}
-                                         : token.substr(eq + 1);
+        const std::string_view raw_value = eq == std::string_view::npos
+            ? std::string_view {}
+            : token.substr(eq + 1);
 
         // An empty name (`=x`, `&&`, a leading/trailing `&`) is malformed; the
         // endpoint is strict by design.

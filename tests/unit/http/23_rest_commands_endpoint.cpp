@@ -16,8 +16,6 @@
  *  (T-69). The redirect fast path is untouched (contract C10).
  */
 #define BOOST_TEST_MODULE RestCommandsEndpoint
-#include <boost/test/unit_test.hpp>
-
 #include <chrono>
 #include <cstdint>
 #include <memory>
@@ -25,7 +23,7 @@
 #include <string>
 
 #include <boost/asio/ip/address.hpp>
-
+#include <boost/test/unit_test.hpp>
 #include <url_shortener/app/link_backend.hpp>
 #include <url_shortener/commands/arg_spec.hpp>
 #include <url_shortener/commands/command_descriptor.hpp>
@@ -65,10 +63,10 @@ ServerConfig make_config(const bool enabled, const std::string& role)
     return config;
 }
 
-BeastResponse dispatch(const BeastRequest& req,
-                       const ServerConfig& config,
-                       std::optional<boost::asio::ip::address> peer =
-                           std::nullopt)
+BeastResponse dispatch(
+    const BeastRequest& req,
+    const ServerConfig& config,
+    std::optional<boost::asio::ip::address> peer = std::nullopt)
 {
     const auto router = RouterBuilder::buildApplicationRouter();
     return router.dispatch(req, config, false, std::move(peer));
@@ -252,11 +250,12 @@ BOOST_AUTO_TEST_CASE(content_type_must_be_application_json)
     const std::string body = R"({"v":1,"command":"link.list","args":{}})";
 
     for (const std::string& ct :
-         {std::string(""), std::string("text/plain"),
-          std::string("application/x-www-form-urlencoded")}) {
-        const auto res =
-            dispatch(make_request("/api/v1/commands", body, ct), config,
-                     k_loopback);
+         {std::string(""),
+          std::string("text/plain"),
+          std::string("application/x-www-form-urlencoded")})
+    {
+        const auto res = dispatch(
+            make_request("/api/v1/commands", body, ct), config, k_loopback);
         BOOST_TEST(res.result_int() == 415, "ct=[" + ct + "]");
         BOOST_TEST(error_code(res.body()) == "unsupported_media_type",
                    "ct=[" + ct + "]");
@@ -267,10 +266,10 @@ BOOST_AUTO_TEST_CASE(content_type_must_be_application_json)
     for (const std::string& ct :
          {std::string("application/json"),
           std::string("application/json; charset=utf-8"),
-          std::string("Application/JSON")}) {
-        const auto res =
-            dispatch(make_request("/api/v1/commands", body, ct), config,
-                     k_loopback);
+          std::string("Application/JSON")})
+    {
+        const auto res = dispatch(
+            make_request("/api/v1/commands", body, ct), config, k_loopback);
         BOOST_TEST(res.result_int() != 415, "ct=[" + ct + "]");
     }
 }
@@ -291,7 +290,8 @@ BOOST_AUTO_TEST_CASE(user_role_lists_but_cannot_create)
     const auto listed =
         dispatch(make_request("/api/v1/commands",
                               R"({"v":1,"command":"link.list","args":{}})"),
-                 config, k_remote);
+                 config,
+                 k_remote);
     BOOST_TEST(listed.result_int() == 200);
     BOOST_TEST(contains(listed.body(), "\"ok\":true"));
 
@@ -300,7 +300,8 @@ BOOST_AUTO_TEST_CASE(user_role_lists_but_cannot_create)
             "/api/v1/commands",
             R"({"v":1,"command":"link.create",)"
             R"("args":{"target_url":"https://example.com/u23","slug":"c23u"}})"),
-        config, k_remote);
+        config,
+        k_remote);
     BOOST_TEST(created.result_int() == 403);
     BOOST_TEST(error_code(created.body()) == "not_authorized");
     BOOST_TEST(!url_shortener::linkRepository().getBySlug("c23u"));
@@ -324,7 +325,8 @@ BOOST_AUTO_TEST_CASE(loopback_admin_full_lifecycle)
             "/api/v1/commands",
             R"({"v":1,"command":"link.create",)"
             R"("args":{"target_url":"https://example.com/l23","slug":"c23a"}})"),
-        config, k_loopback);
+        config,
+        k_loopback);
     BOOST_TEST(created.result_int() == 200);
     BOOST_TEST(contains(created.body(), "\"ok\":true"));
     BOOST_TEST(contains(created.body(), "\"slug\":\"c23a\""));
@@ -332,16 +334,17 @@ BOOST_AUTO_TEST_CASE(loopback_admin_full_lifecycle)
     const auto got = dispatch(
         make_request("/api/v1/commands",
                      R"({"v":1,"command":"link.get","args":{"slug":"c23a"}})"),
-        config, k_loopback);
+        config,
+        k_loopback);
     BOOST_TEST(got.result_int() == 200);
     BOOST_TEST(contains(got.body(), "\"slug\":\"c23a\""));
 
-    const auto updated = dispatch(
-        make_request(
-            "/api/v1/commands",
-            R"({"v":1,"command":"link.update",)"
-            R"("args":{"slug":"c23a","tags":["x"]}})"),
-        config, k_loopback);
+    const auto updated =
+        dispatch(make_request("/api/v1/commands",
+                              R"({"v":1,"command":"link.update",)"
+                              R"("args":{"slug":"c23a","tags":["x"]}})"),
+                 config,
+                 k_loopback);
     BOOST_TEST(updated.result_int() == 200);
     BOOST_TEST(contains(updated.body(), "\"ok\":true"));
 
@@ -349,14 +352,16 @@ BOOST_AUTO_TEST_CASE(loopback_admin_full_lifecycle)
         make_request(
             "/api/v1/commands",
             R"({"v":1,"command":"link.disable","args":{"slug":"c23a"}})"),
-        config, k_loopback);
+        config,
+        k_loopback);
     BOOST_TEST(disabled.result_int() == 200);
 
     const auto deleted = dispatch(
         make_request(
             "/api/v1/commands",
             R"({"v":1,"command":"link.delete","args":{"slug":"c23a"}})"),
-        config, k_loopback);
+        config,
+        k_loopback);
     BOOST_TEST(deleted.result_int() == 200);
     BOOST_TEST(contains(deleted.body(), "\"ok\":true"));
 }
@@ -383,8 +388,8 @@ BOOST_AUTO_TEST_CASE(admin_role_requires_loopback_peer)
     BOOST_TEST(error_code(remote.body()) == "not_authorized");
 
     // No peer argument at all (absent == non-loopback == User).
-    const auto no_peer = dispatch(make_request("/api/v1/commands", create),
-                                  config);
+    const auto no_peer =
+        dispatch(make_request("/api/v1/commands", create), config);
     BOOST_TEST(no_peer.result_int() == 403);
     BOOST_TEST(error_code(no_peer.body()) == "not_authorized");
     BOOST_TEST(!url_shortener::linkRepository().getBySlug("c23r"));
@@ -413,7 +418,8 @@ BOOST_AUTO_TEST_CASE(manage_users_is_refused_on_every_path)
         d.permission = commands::Permission::manage_users;
         d.kind = commands::ExecutionKind::sync;
         d.handler = [&handler_called](commands::CommandContext&,
-                                      const commands::ArgsView&) {
+                                      const commands::ArgsView&)
+        {
             handler_called = true;
             commands::CommandResult r;
             r.result_json = R"({"stub":true})";
@@ -426,11 +432,13 @@ BOOST_AUTO_TEST_CASE(manage_users_is_refused_on_every_path)
     composition::install_process_command_runtime(std::move(runtime));
 
     const std::string body = R"({"v":1,"command":"user.create","args":{}})";
-    for (const std::string& role : {std::string("user"), std::string("admin")}) {
+    for (const std::string& role : {std::string("user"), std::string("admin")})
+    {
         const ServerConfig config = make_config(true, role);
         for (const auto& peer :
              {std::optional<boost::asio::ip::address>(k_loopback),
-              std::optional<boost::asio::ip::address>(k_remote)}) {
+              std::optional<boost::asio::ip::address>(k_remote)})
+        {
             const auto res =
                 dispatch(make_request("/api/v1/commands", body), config, peer);
             BOOST_TEST(res.result_int() == 403, role);
@@ -442,8 +450,8 @@ BOOST_AUTO_TEST_CASE(manage_users_is_refused_on_every_path)
     composition::reset_process_command_runtime();
 }
 
-// Type: unit (envelope parse errors -> invalid_envelope / unknown_command, T-68).
-// Scenario: not-JSON, missing command, v:2, an unknown top-level key, an
+// Type: unit (envelope parse errors -> invalid_envelope / unknown_command,
+// T-68). Scenario: not-JSON, missing command, v:2, an unknown top-level key, an
 //   over-long id, a depth-9 body, and a 257-member object all return 400
 //   invalid_envelope; an unknown command returns 404 unknown_command; bad args
 //   return 400 invalid_field. No response echoes the raw body.
@@ -463,7 +471,8 @@ BOOST_AUTO_TEST_CASE(envelope_errors_map_to_table_status)
     deep += std::string(12, '[') + std::string(12, ']') + "}";
     // 257 TOP-LEVEL members: the scanner's member cap (256) is enforced only on
     // the object it scans (the envelope), not on a nested args value, so the
-    // over-member object must be the envelope itself to exercise the cap (T-68).
+    // over-member object must be the envelope itself to exercise the cap
+    // (T-68).
     std::string wide = "{";
     for (int i = 0; i < 257; ++i) {
         wide += (i == 0 ? "" : ",");
@@ -481,29 +490,33 @@ BOOST_AUTO_TEST_CASE(envelope_errors_map_to_table_status)
         {"not json at all", 400, "invalid_envelope"},
         {R"({"v":1})", 400, "invalid_envelope"},
         {R"({"v":2,"command":"link.list"})", 400, "invalid_envelope"},
-        {R"({"v":1,"command":"link.list","surprise":1})", 400,
+        {R"({"v":1,"command":"link.list","surprise":1})",
+         400,
          "invalid_envelope"},
-        {R"({"v":1,"command":"link.list","id":")" + long_id + "\"}", 400,
+        {R"({"v":1,"command":"link.list","id":")" + long_id + "\"}",
+         400,
          "invalid_envelope"},
         {deep, 400, "invalid_envelope"},
         {wide, 400, "invalid_envelope"},
-        {R"({"v":1,"command":"no.such.command","args":{}})", 404,
+        {R"({"v":1,"command":"no.such.command","args":{}})",
+         404,
          "unknown_command"},
         {R"({"v":1,"command":"link.create","args":{}})", 400, "invalid_field"},
     };
     for (const auto& c : cases) {
-        const auto res =
-            dispatch(make_request("/api/v1/commands", c.body), config,
-                     k_loopback);
+        const auto res = dispatch(
+            make_request("/api/v1/commands", c.body), config, k_loopback);
         BOOST_TEST(res.result_int() == c.status, c.body.substr(0, 40));
         BOOST_TEST(error_code(res.body()) == c.code, c.body.substr(0, 40));
     }
 
     // The over-long id is never echoed back (threat model T-05/T-69).
-    const auto id_res = dispatch(
-        make_request("/api/v1/commands",
-                     R"({"v":1,"command":"link.list","id":")" + long_id + "\"}"),
-        config, k_loopback);
+    const auto id_res =
+        dispatch(make_request("/api/v1/commands",
+                              R"({"v":1,"command":"link.list","id":")" + long_id
+                                  + "\"}"),
+                 config,
+                 k_loopback);
     BOOST_TEST(!contains(id_res.body(), long_id));
 }
 
@@ -526,19 +539,21 @@ BOOST_AUTO_TEST_CASE(service_errors_map_to_table_status)
             "/api/v1/commands",
             R"({"v":1,"command":"link.create",)"
             R"("args":{"target_url":"https://example.com/a","slug":"api"}})"),
-        config, k_loopback);
+        config,
+        k_loopback);
     BOOST_TEST(reserved.result_int() == 409);
     BOOST_TEST(error_code(reserved.body()) == "reserved_slug");
 
     const std::string create_dupe =
         R"({"v":1,"command":"link.create",)"
         R"("args":{"target_url":"https://example.com/d","slug":"c23dupe"}})";
-    BOOST_TEST(dispatch(make_request("/api/v1/commands", create_dupe), config,
+    BOOST_TEST(dispatch(make_request("/api/v1/commands", create_dupe),
+                        config,
                         k_loopback)
                    .result_int()
                == 200);
-    const auto dupe = dispatch(make_request("/api/v1/commands", create_dupe),
-                               config, k_loopback);
+    const auto dupe = dispatch(
+        make_request("/api/v1/commands", create_dupe), config, k_loopback);
     BOOST_TEST(dupe.result_int() == 409);
     BOOST_TEST(error_code(dupe.body()) == "slug_conflict");
 
@@ -546,14 +561,16 @@ BOOST_AUTO_TEST_CASE(service_errors_map_to_table_status)
         make_request(
             "/api/v1/commands",
             R"({"v":1,"command":"link.get","args":{"slug":"c23zznope"}})"),
-        config, k_loopback);
+        config,
+        k_loopback);
     BOOST_TEST(missing.result_int() == 404);
     BOOST_TEST(error_code(missing.body()) == "not_found");
 
     const auto db_users = dispatch(
         make_request("/api/v1/commands",
                      R"({"v":1,"command":"db.rows","args":{"table":"users"}})"),
-        config, k_loopback);
+        config,
+        k_loopback);
     BOOST_TEST(db_users.result_int() == 404);
     BOOST_TEST(error_code(db_users.body()) == "not_found");
     BOOST_TEST(!contains(db_users.body(), "users"));
@@ -574,10 +591,12 @@ BOOST_AUTO_TEST_CASE(dry_run_on_non_dry_run_command_is_unsupported)
     const ServerConfig config = make_config(true, "user");
 
     const auto res = dispatch(
-        make_request("/api/v1/commands",
-                     R"({"v":1,"command":"link.get",)"
-                     R"("args":{"slug":"c23anything"},"options":{"dry_run":true}})"),
-        config, k_remote);
+        make_request(
+            "/api/v1/commands",
+            R"({"v":1,"command":"link.get",)"
+            R"("args":{"slug":"c23anything"},"options":{"dry_run":true}})"),
+        config,
+        k_remote);
     BOOST_TEST(res.result_int() == 501);
     BOOST_TEST(error_code(res.body()) == "unsupported");
 }
@@ -599,13 +618,15 @@ BOOST_AUTO_TEST_CASE(id_is_echoed_or_server_generated)
         make_request(
             "/api/v1/commands",
             R"({"v":1,"command":"link.list","args":{},"id":"my-id-123"})"),
-        config, k_remote);
+        config,
+        k_remote);
     BOOST_TEST(string_field(echoed.body(), "id") == "my-id-123");
 
     const auto generated =
         dispatch(make_request("/api/v1/commands",
                               R"({"v":1,"command":"link.list","args":{}})"),
-                 config, k_remote);
+                 config,
+                 k_remote);
     BOOST_TEST(contains(generated.body(), "\"id\":\"srv-"));
 }
 
@@ -624,8 +645,7 @@ BOOST_AUTO_TEST_CASE(oversize_body_is_invalid_envelope)
     ServerConfig config = make_config(true, "user");
     config.max_request_body_bytes = 40;
 
-    const std::string body =
-        R"({"v":1,"command":"link.list","args":{"q":")"
+    const std::string body = R"({"v":1,"command":"link.list","args":{"q":")"
         + std::string(200, 'a') + "\"}}";
     const auto res =
         dispatch(make_request("/api/v1/commands", body), config, k_remote);
@@ -655,17 +675,20 @@ BOOST_AUTO_TEST_CASE(create_throttle_over_limit_returns_429)
             make_request("/api/v1/commands",
                          R"({"v":1,"command":"link.create",)"
                          R"("args":{"target_url":"https://example.com/t",)"
-                         R"("slug":"c23t)" + std::to_string(i) + "\"}}"),
-            guard.config, k_loopback);
+                         R"("slug":"c23t)"
+                             + std::to_string(i) + "\"}}"),
+            guard.config,
+            k_loopback);
         BOOST_TEST(res.result_int() == 200, "create " + std::to_string(i));
     }
 
-    const auto blocked = dispatch(
-        make_request("/api/v1/commands",
-                     R"({"v":1,"command":"link.create",)"
-                     R"("args":{"target_url":"https://example.com/t",)"
-                     R"("slug":"c23t2"}})"),
-        guard.config, k_loopback);
+    const auto blocked =
+        dispatch(make_request("/api/v1/commands",
+                              R"({"v":1,"command":"link.create",)"
+                              R"("args":{"target_url":"https://example.com/t",)"
+                              R"("slug":"c23t2"}})"),
+                 guard.config,
+                 k_loopback);
     BOOST_TEST(blocked.result_int() == 429);
     BOOST_TEST(error_code(blocked.body()) == "rate_limited");
     BOOST_TEST(!url_shortener::linkRepository().getBySlug("c23t2"));
@@ -692,14 +715,12 @@ BOOST_AUTO_TEST_CASE(dry_run_create_counts_toward_throttle)
         R"("args":{"target_url":"https://example.com/dry","slug":"c23dry"},)"
         R"("options":{"dry_run":true}})";
 
-    const auto first =
-        dispatch(make_request("/api/v1/commands", dry), guard.config,
-                 k_loopback);
+    const auto first = dispatch(
+        make_request("/api/v1/commands", dry), guard.config, k_loopback);
     BOOST_TEST(first.result_int() != 429);  // slot consumed, not blocked
 
-    const auto second =
-        dispatch(make_request("/api/v1/commands", dry), guard.config,
-                 k_loopback);
+    const auto second = dispatch(
+        make_request("/api/v1/commands", dry), guard.config, k_loopback);
     BOOST_TEST(second.result_int() == 429);
     BOOST_TEST(error_code(second.body()) == "rate_limited");
 }
@@ -717,7 +738,8 @@ BOOST_AUTO_TEST_CASE(throttle_fail_open_disable_key_and_list_untouched)
 {
     // Distinct slugs per sub-block so a create persisted by one block cannot
     // collide with another (the global store survives between blocks).
-    const auto create_for = [](const std::string& slug) {
+    const auto create_for = [](const std::string& slug)
+    {
         return R"({"v":1,"command":"link.create","args":{)"
                R"("target_url":"https://example.com/k","slug":")"
             + slug + "\"}}";
@@ -731,7 +753,8 @@ BOOST_AUTO_TEST_CASE(throttle_fail_open_disable_key_and_list_untouched)
                                    std::make_shared<FailingRateLimiter>()};
         const auto res =
             dispatch(make_request("/api/v1/commands", create_for("c23k1")),
-                     guard.config, k_loopback);
+                     guard.config,
+                     k_loopback);
         BOOST_TEST(res.result_int() == 200);
     }
 
@@ -743,7 +766,8 @@ BOOST_AUTO_TEST_CASE(throttle_fail_open_disable_key_and_list_untouched)
         ScopedCreateRuntime guard {config, limiter};
         const auto res =
             dispatch(make_request("/api/v1/commands", create_for("c23k2")),
-                     guard.config, k_loopback);
+                     guard.config,
+                     k_loopback);
         BOOST_TEST(res.result_int() == 200);
         BOOST_TEST(limiter->calls == 0);
     }
@@ -769,7 +793,8 @@ BOOST_AUTO_TEST_CASE(throttle_fail_open_disable_key_and_list_untouched)
         ScopedCreateRuntime guard {config, limiter};
         dispatch(make_request("/api/v1/commands",
                               R"({"v":1,"command":"link.list","args":{}})"),
-                 guard.config, k_loopback);
+                 guard.config,
+                 k_loopback);
         BOOST_TEST(limiter->calls == 0);
     }
 }

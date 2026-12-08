@@ -54,12 +54,10 @@ inline std::vector<std::string> split_lines(const std::string& text)
     std::vector<std::string> lines;
     std::string line;
     std::istringstream stream(text);
-    while (std::getline(stream, line))
-    {
+    while (std::getline(stream, line)) {
         lines.push_back(line);
     }
-    if (text.empty() || text.back() == '\n')
-    {
+    if (text.empty() || text.back() == '\n') {
         lines.push_back(std::string());
     }
     return lines;
@@ -78,11 +76,10 @@ inline std::vector<std::string> split_lines(const std::string& text)
  * @param actual   The text produced by the render under test.
  * @return A readable diff, or an empty string when the inputs are equal.
  */
-inline std::string
-text_diff(const std::string& expected, const std::string& actual)
+inline std::string text_diff(const std::string& expected,
+                             const std::string& actual)
 {
-    if (expected == actual)
-    {
+    if (expected == actual) {
         return std::string();
     }
     const std::vector<std::string> exp = split_lines(expected);
@@ -91,12 +88,10 @@ text_diff(const std::string& expected, const std::string& actual)
 
     std::ostringstream diff;
     diff << "--- expected (golden)\n+++ actual\n";
-    for (std::size_t i = 0; i < count; ++i)
-    {
+    for (std::size_t i = 0; i < count; ++i) {
         const std::string e = i < exp.size() ? exp[i] : std::string("<absent>");
         const std::string a = i < act.size() ? act[i] : std::string("<absent>");
-        if (e != a)
-        {
+        if (e != a) {
             diff << "@@ line " << (i + 1) << " @@\n";
             diff << "- " << e << "\n";
             diff << "+ " << a << "\n";
@@ -124,12 +119,11 @@ inline void assert_matches_golden(const std::string& actual,
 {
     const std::string path = golden_dir() + "/" + golden_relative_path;
 
-    if (update_golden_enabled())
-    {
+    if (update_golden_enabled()) {
         std::ofstream out(path, std::ios::binary | std::ios::trunc);
-        BOOST_REQUIRE_MESSAGE(out.is_open(),
-                              "UPDATE_GOLDEN: cannot open golden for write: "
-                                  << path);
+        BOOST_REQUIRE_MESSAGE(
+            out.is_open(),
+            "UPDATE_GOLDEN: cannot open golden for write: " << path);
         out << actual;
         BOOST_TEST_MESSAGE("UPDATE_GOLDEN: wrote " << path);
         return;
@@ -145,7 +139,8 @@ inline void assert_matches_golden(const std::string& actual,
     const std::string expected = buffer.str();
 
     BOOST_TEST_MESSAGE("comparing against golden: " << path);
-    BOOST_CHECK_MESSAGE(actual == expected, "\n" << text_diff(expected, actual));
+    BOOST_CHECK_MESSAGE(actual == expected,
+                        "\n" << text_diff(expected, actual));
 }
 
 }  // namespace url_shortener::tui::testing

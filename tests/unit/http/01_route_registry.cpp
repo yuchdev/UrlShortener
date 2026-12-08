@@ -1,9 +1,9 @@
 #define BOOST_TEST_MODULE RouteRegistry
-#include <boost/test/unit_test.hpp>
-
 #include <algorithm>
 #include <set>
 #include <string>
+
+#include <boost/test/unit_test.hpp>
 
 #include "url_shortener/http/route_registry.hpp"
 
@@ -11,26 +11,30 @@ using url_shortener::http::registeredRoutes;
 using url_shortener::http::RouteDescriptor;
 using url_shortener::http::routeLabelForTarget;
 
-namespace {
+namespace
+{
 
 bool hasRoute(const std::string& method, const std::string& path_pattern)
 {
     const auto& routes = registeredRoutes();
-    return std::any_of(routes.begin(), routes.end(),
+    return std::any_of(routes.begin(),
+                       routes.end(),
                        [&](const RouteDescriptor& route) {
                            return route.method == method
-                                  && route.path_pattern == path_pattern;
+                               && route.path_pattern == path_pattern;
                        });
 }
 
-const RouteDescriptor* findRoute(const std::string& method, const std::string& path_pattern)
+const RouteDescriptor* findRoute(const std::string& method,
+                                 const std::string& path_pattern)
 {
     const auto& routes = registeredRoutes();
-    const auto it = std::find_if(routes.begin(), routes.end(),
-                       [&](const RouteDescriptor& route) {
-                           return route.method == method
-                                  && route.path_pattern == path_pattern;
-                       });
+    const auto it = std::find_if(routes.begin(),
+                                 routes.end(),
+                                 [&](const RouteDescriptor& route) {
+                                     return route.method == method
+                                         && route.path_pattern == path_pattern;
+                                 });
     return it == routes.end() ? nullptr : &*it;
 }
 
@@ -67,7 +71,7 @@ std::string sampleTargetFor(const std::string& path_pattern)
     return sample;
 }
 
-} // namespace
+}  // namespace
 
 // Normal case: labels match the legacy routeLabelFor classification exactly.
 BOOST_AUTO_TEST_CASE(route_label_preserves_existing_labels)
@@ -131,13 +135,13 @@ BOOST_AUTO_TEST_CASE(route_registry_labels_are_known_values)
 {
     for (const auto& route : registeredRoutes()) {
         const bool known = route.route_label == "metrics"
-                           || route.route_label == "healthz"
-                           || route.route_label == "readyz"
-                           || route.route_label == "redirect_prefixed"
-                           || route.route_label == "api_links"
-                           || route.route_label == "api_commands"
-                           || route.route_label == "redirect_root"
-                           || route.route_label == "app";
+            || route.route_label == "healthz" || route.route_label == "readyz"
+            || route.route_label == "redirect_prefixed"
+            || route.route_label == "api_links"
+            || route.route_label == "api_commands"
+            || route.route_label == "api_tracking"
+            || route.route_label == "redirect_root"
+            || route.route_label == "app";
         BOOST_TEST(known, "unexpected route_label: " << route.route_label);
         BOOST_TEST(!route.method.empty());
         BOOST_TEST(!route.path_pattern.empty());

@@ -321,11 +321,17 @@ private:
      * `"job_accepted"`, or an error-code wire name); moved into the record.
      * @param target The affected slug/id/job id from a validated source; moved
      * in and capped to 64 bytes. Empty when there is no meaningful target.
+     * @param fields The sorted, de-duplicated, capped NAMES of the supplied
+     * top-level arguments (never values, addressing `slug`/`id` excluded) from
+     * @ref audit_field_names; moved into the record so a reviewer can tell a
+     * disable from a tag edit without widening the C6 "no argument values"
+     * invariant.
      */
     void emit_audit(const CommandDescriptor& descriptor,
                     const CallerContext& caller,
                     std::string outcome,
-                    std::string target) const;
+                    std::string target,
+                    std::vector<std::string> fields) const;
 
     ///< The registered descriptors keyed by name. `std::less<>` enables
     ///< heterogeneous `std::string_view` lookup; the node-based container keeps

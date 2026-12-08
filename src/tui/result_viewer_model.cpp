@@ -93,9 +93,9 @@ void ResultViewerModel::build(const std::string& json)
             ++i;  // consume the line break
         }
         // Sanitize the whole logical line BEFORE width fitting, so a wrap can
-        // never split and re-expose a half-stripped escape (threat model T-110).
-        wrap_into_lines(
-            sanitize_for_terminal(logical, k_max_logical_bytes));
+        // never split and re-expose a half-stripped escape (threat model
+        // T-110).
+        wrap_into_lines(sanitize_for_terminal(logical, k_max_logical_bytes));
     }
     if (i < text.size()) {
         m_truncated_ = true;  // stopped at the display-line cap
@@ -136,15 +136,14 @@ void ResultViewerModel::wrap_into_lines(const std::string& safe_line)
 
 void ResultViewerModel::scroll(int delta)
 {
-    const std::size_t max_offset =
-        m_lines_.empty() ? 0u : m_lines_.size() - 1u;
+    const std::size_t max_offset = m_lines_.empty() ? 0u : m_lines_.size() - 1u;
     if (delta < 0) {
         const auto up = static_cast<std::size_t>(-delta);
         m_offset_ = up >= m_offset_ ? 0u : m_offset_ - up;
     }
     else {
-        m_offset_ = std::min(m_offset_ + static_cast<std::size_t>(delta),
-                             max_offset);
+        m_offset_ =
+            std::min(m_offset_ + static_cast<std::size_t>(delta), max_offset);
     }
 }
 

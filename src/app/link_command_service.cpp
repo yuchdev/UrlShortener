@@ -194,6 +194,14 @@ Result<LinkView> LinkCommandService::UpdateLinkImpl(
     if (!link.has_value()) {
         return {std::nullopt, error(AppErrorCode::not_found, "Link not found")};
     }
+    // A soft-deleted link still occupies its slug; a PATCH must never silently
+    // edit a deleted record (same invariant and error ReplaceLinkTarget
+    // enforces). Restore it first. The message is value-free (no slug).
+    if (link->deleted_at.has_value()) {
+        return {std::nullopt,
+                error(AppErrorCode::slug_conflict,
+                      "slug belongs to a deleted link; restore it first")};
+    }
 
     // The validateTags/validateMetadata/validateCampaign and RFC3339 checks
     // below are intentionally redundant with the REST handler's body
@@ -294,6 +302,14 @@ Result<LinkView> LinkCommandService::SetLinkEnabled(
     if (!link.has_value()) {
         return {std::nullopt, error(AppErrorCode::not_found, "Link not found")};
     }
+    // Enable/disable (like PATCH) must never silently edit a soft-deleted
+    // record: it still occupies its slug and must be restored first (same
+    // invariant and error ReplaceLinkTarget enforces). Value-free message.
+    if (link->deleted_at.has_value()) {
+        return {std::nullopt,
+                error(AppErrorCode::slug_conflict,
+                      "slug belongs to a deleted link; restore it first")};
+    }
     link->enabled = command.enabled;
     link->updated_at = currentTimestamp();
     if (AppError update_error; !store_.update(*link, &update_error)) {
@@ -389,6 +405,17 @@ LinkView LinkCommandService::ViewOf(const Link& link) const
     return toView(link);
 }
 
+void LinkCommandService::ApplyLiveStats(std::vector<LinkView>& views) const
+{
+    store_.mergeLiveStats(views);
+}
+
+void LinkCommandService::ReadPageWithLiveStats(
+    const std::function<void()>& read_page, std::vector<LinkView>& views) const
+{
+    store_.readPageWithLiveStats(read_page, views);
+}
+
 LinkView LinkCommandService::toView(const Link& link) const
 {
     LinkView view;
@@ -419,7 +446,17 @@ std::string serializeLinkViewJson(const LinkView& link)
          << ",\"short_url\":" << jsonString(link.short_url)
          << ",\"created_at\":" << jsonString(link.created_at)
          << ",\"updated_at\":" << jsonString(link.updated_at)
-         << ",\"status\":" << jsonString(linkStatusToString(link.status))
+         << ",\"expires_at\":";
+    // Always present (string when set, else null) so every transport/console
+    // can read back and confirm a saved expiry; the link really expires at
+    // this instant even though the full view previously omitted the field.
+    if (link.expires_at.has_value()) {
+        body << jsonString(*link.expires_at);
+    }
+    else {
+        body << "null";
+    }
+    body << ",\"status\":" << jsonString(linkStatusToString(link.status))
          << ",\"redirect_type\":"
          << jsonString(redirectTypeToString(link.redirect_type))
          << ",\"tags\":[";

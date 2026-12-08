@@ -332,6 +332,49 @@ bool RepositoryLinkStore::update(const Link& link, AppError* error)
     //    R-1 window: a concurrent flush can no longer revert this
     //    disable/soft-delete. The cross-process race remains accepted (D12).
     std::lock_guard<std::mutex> write_lock(m_write_mutex_);
+
+    // Preserve the stored redirect statistics: a metadata update must never
+    // change them. The counters are owned exclusively by recordRedirect and
+    // the write-behind flusher; the `link` handed to update carries a view
+    // whose stats may already include the not-yet-persisted overlay
+    // (merge-on-load in findBySlug). Writing that merged value back while the
+    // pending delta still exists would double-count it on the next read and
+    // again on the next flush. Overwrite the record's stats attribute with
+    // whatever the store currently holds (GetById returns the record in every
+    // lifecycle state, including soft-deleted, so restore/update of a deleted
+    // record keeps its counters), discarding the incoming stats, so an update
+    // is a no-op for statistics. The flusher writes stats through the
+    // repository directly (not this method), so it is unaffected.
+    //
+    // If the re-read finds NO record (F5 hardening): the link vanished between
+    // the caller's read and this write, so there is nothing to preserve and the
+    // overlay-merged stats carried by `link` must NOT be persisted (that would
+    // both resurrect a deleted record's counters and double-count the still
+    // pending delta on the next read). Invalidate the stale view and surface
+    // the store's own result WITHOUT calling UpdateLink: no backend error means
+    // a concurrent delete (the store's not_found); a backend error means a
+    // transient failure (the storage failure).
+    ::RepoError stats_read_error = ::RepoError::none;
+    std::optional<::LinkRecord> current =
+        m_repo_->GetById(link.id, &stats_read_error);
+    if (!current.has_value()) {
+        m_l1_->erase(link.slug);
+        best_effort_cache_delete(m_cache_.get(), link.slug);
+        if (stats_read_error != ::RepoError::none) {
+            map_repo_error(stats_read_error, error);
+        }
+        else {
+            map_repo_error(::RepoError::not_found, error);
+        }
+        return false;
+    }
+
+    Link::Stats stored;
+    if (const auto existing = get_stats_attribute(current->attributes)) {
+        stored = *existing;
+    }
+    set_stats_attribute(&record.attributes, stored);
+
     ::RepoError repo_error = ::RepoError::none;
     const bool ok = m_repo_->UpdateLink(record, &repo_error);
 
@@ -396,20 +439,73 @@ bool RepositoryLinkStore::recordRedirect(const Link& served, AppError* error)
     return true;
 }
 
+void RepositoryLinkStore::mergeLiveStats(std::vector<LinkView>& views) const
+{
+    // Snapshot only the deltas for this page's slugs under the stats lock, then
+    // release the lock before applying them. The lock is thus held for O(page)
+    // map lookups, never across the whole merge, so a concurrent recordRedirect
+    // (which also takes m_stats_mutex_) is not blocked for the duration of a
+    // large page. Reading m_pending_ exactly once means a delta is neither lost
+    // nor double-applied: a redirect recorded after the snapshot simply lands
+    // in m_pending_ and is reflected on the next mergeLiveStats call.
+    std::unordered_map<std::string, StatsDelta> snapshot;
+    {
+        std::lock_guard<std::mutex> lock(m_stats_mutex_);
+        if (m_pending_.empty()) {
+            return;
+        }
+        for (const LinkView& view : views) {
+            const auto it = m_pending_.find(view.slug);
+            if (it != m_pending_.end()) {
+                snapshot.emplace(view.slug, it->second);
+            }
+        }
+    }
+    if (snapshot.empty()) {
+        return;
+    }
+
+    for (LinkView& view : views) {
+        const auto it = snapshot.find(view.slug);
+        if (it == snapshot.end()) {
+            continue;
+        }
+        const StatsDelta& delta = it->second;
+        view.stats.total_redirects += delta.redirects;
+        view.stats.redirects_24h += delta.redirects;
+        view.stats.redirects_7d += delta.redirects;
+        if (delta.last_accessed_at.has_value()) {
+            view.stats.last_accessed_at =
+                formatTimestamp(*delta.last_accessed_at);
+        }
+    }
+}
+
+void RepositoryLinkStore::readPageWithLiveStats(
+    const std::function<void()>& read_page, std::vector<LinkView>& views) const
+{
+    // Only management-page reads take this lock; redirect requests do not
+    // acquire it and cannot be delayed by a repository flush.
+    std::lock_guard<std::mutex> flush_lock(m_flush_mutex_);
+    read_page();
+    mergeLiveStats(views);
+}
+
 void RepositoryLinkStore::merge_pending_stats(const std::string& slug,
                                               Link* link) const
 {
     std::lock_guard<std::mutex> lock(m_stats_mutex_);
-    const auto it = m_pending_.find(slug);
-    if (it == m_pending_.end()) {
-        return;
+    const auto pending = m_pending_.find(slug);
+    if (pending != m_pending_.end()) {
+        link->stats.total_redirects += pending->second.redirects;
+        link->stats.redirects_24h += pending->second.redirects;
+        link->stats.redirects_7d += pending->second.redirects;
     }
-    const StatsDelta& delta = it->second;
-    link->stats.total_redirects += delta.redirects;
-    link->stats.redirects_24h += delta.redirects;
-    link->stats.redirects_7d += delta.redirects;
-    if (delta.last_accessed_at.has_value()) {
-        link->stats.last_accessed_at = formatTimestamp(*delta.last_accessed_at);
+    if (pending != m_pending_.end()
+        && pending->second.last_accessed_at.has_value())
+    {
+        link->stats.last_accessed_at =
+            formatTimestamp(*pending->second.last_accessed_at);
     }
 }
 
@@ -436,6 +532,10 @@ void RepositoryLinkStore::flush_stats()
 void RepositoryLinkStore::drain_pending(
     std::optional<std::chrono::steady_clock::time_point> deadline)
 {
+    // Keep a page read and its live overlay on one side of the persistence
+    // transition. The redirect path never takes this management/read lock.
+    std::lock_guard<std::mutex> flush_lock(m_flush_mutex_);
+
     // 1. Swap pending out under the stats lock; new deltas accumulate in a
     //    fresh map while we persist, and the lock is never held across I/O.
     std::unordered_map<std::string, StatsDelta> pending;

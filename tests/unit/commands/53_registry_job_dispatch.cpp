@@ -119,9 +119,9 @@ CommandDescriptor make_gated_job_descriptor(std::string name,
     d.args = {path};
 
     d.job_factory =
-        [probe, gate_future](const CommandContext&,
-                             const ArgsView& view)
-        -> std::variant<JobBody, CommandError>
+        [probe, gate_future](
+            const CommandContext&,
+            const ArgsView& view) -> std::variant<JobBody, CommandError>
     {
         probe.factory_calls->fetch_add(1);
         // Deep-copy the arg into the body so it holds no request-owned memory.
@@ -227,17 +227,18 @@ bool wait_running(const JobRunner& runner, const std::string& id)
 BOOST_AUTO_TEST_CASE(job_command_returns_queued_job_and_no_result)
 {
     ManualClock clock = make_clock();
-    auto runner = std::make_shared<JobRunner>(clock, JobRunnerOptions {1, 1, 16});
+    auto runner =
+        std::make_shared<JobRunner>(clock, JobRunnerOptions {1, 1, 16});
 
     CommandRegistry registry;
     registry.set_job_submitter(runner);
     GatedProbe probe;
-    registry.add(make_gated_job_descriptor("link.export", Permission::read,
-                                           probe));
+    registry.add(
+        make_gated_job_descriptor("link.export", Permission::read, probe));
 
-    const CommandResponse resp = registry.execute(
-        caller_with(ControlSet::User),
-        request_for("link.export", R"({"path":"marker-1"})"));
+    const CommandResponse resp =
+        registry.execute(caller_with(ControlSet::User),
+                         request_for("link.export", R"({"path":"marker-1"})"));
 
     BOOST_TEST(resp.ok == true);
     BOOST_REQUIRE(resp.job.has_value());
@@ -265,17 +266,18 @@ BOOST_AUTO_TEST_CASE(job_command_returns_queued_job_and_no_result)
 BOOST_AUTO_TEST_CASE(accepted_job_reaches_succeeded_with_result)
 {
     ManualClock clock = make_clock();
-    auto runner = std::make_shared<JobRunner>(clock, JobRunnerOptions {1, 4, 16});
+    auto runner =
+        std::make_shared<JobRunner>(clock, JobRunnerOptions {1, 4, 16});
 
     CommandRegistry registry;
     registry.set_job_submitter(runner);
     GatedProbe probe;
-    registry.add(make_gated_job_descriptor("link.export", Permission::read,
-                                           probe));
+    registry.add(
+        make_gated_job_descriptor("link.export", Permission::read, probe));
 
-    const CommandResponse resp = registry.execute(
-        caller_with(ControlSet::User),
-        request_for("link.export", R"({"path":"payload-A"})"));
+    const CommandResponse resp =
+        registry.execute(caller_with(ControlSet::User),
+                         request_for("link.export", R"({"path":"payload-A"})"));
     BOOST_REQUIRE(resp.job.has_value());
 
     probe.gate->set_value();
@@ -301,17 +303,18 @@ BOOST_AUTO_TEST_CASE(accepted_job_reaches_succeeded_with_result)
 BOOST_AUTO_TEST_CASE(user_write_job_is_not_authorized_and_factory_not_invoked)
 {
     ManualClock clock = make_clock();
-    auto runner = std::make_shared<JobRunner>(clock, JobRunnerOptions {1, 4, 16});
+    auto runner =
+        std::make_shared<JobRunner>(clock, JobRunnerOptions {1, 4, 16});
 
     CommandRegistry registry;
     registry.set_job_submitter(runner);
     GatedProbe probe;
-    registry.add(make_gated_job_descriptor("link.import", Permission::write,
-                                           probe));
+    registry.add(
+        make_gated_job_descriptor("link.import", Permission::write, probe));
 
-    const CommandResponse resp = registry.execute(
-        caller_with(ControlSet::User),
-        request_for("link.import", R"({"path":"x"})"));
+    const CommandResponse resp =
+        registry.execute(caller_with(ControlSet::User),
+                         request_for("link.import", R"({"path":"x"})"));
 
     BOOST_TEST(resp.ok == false);
     BOOST_TEST((resp.error.code == CommandErrorCode::not_authorized));
@@ -327,17 +330,18 @@ BOOST_AUTO_TEST_CASE(user_write_job_is_not_authorized_and_factory_not_invoked)
 BOOST_AUTO_TEST_CASE(invalid_args_is_invalid_field_and_factory_not_invoked)
 {
     ManualClock clock = make_clock();
-    auto runner = std::make_shared<JobRunner>(clock, JobRunnerOptions {1, 4, 16});
+    auto runner =
+        std::make_shared<JobRunner>(clock, JobRunnerOptions {1, 4, 16});
 
     CommandRegistry registry;
     registry.set_job_submitter(runner);
     GatedProbe probe;
-    registry.add(make_gated_job_descriptor("link.export", Permission::read,
-                                           probe));
+    registry.add(
+        make_gated_job_descriptor("link.export", Permission::read, probe));
 
-    const CommandResponse resp = registry.execute(
-        caller_with(ControlSet::User),
-        request_for("link.export", R"({"bogus":"x"})"));
+    const CommandResponse resp =
+        registry.execute(caller_with(ControlSet::User),
+                         request_for("link.export", R"({"bogus":"x"})"));
 
     BOOST_TEST(resp.ok == false);
     BOOST_TEST((resp.error.code == CommandErrorCode::invalid_field));
@@ -354,7 +358,8 @@ BOOST_AUTO_TEST_CASE(invalid_args_is_invalid_field_and_factory_not_invoked)
 BOOST_AUTO_TEST_CASE(factory_error_propagates_and_nothing_is_queued)
 {
     ManualClock clock = make_clock();
-    auto runner = std::make_shared<JobRunner>(clock, JobRunnerOptions {1, 4, 16});
+    auto runner =
+        std::make_shared<JobRunner>(clock, JobRunnerOptions {1, 4, 16});
 
     CommandRegistry registry;
     registry.set_job_submitter(runner);
@@ -365,17 +370,17 @@ BOOST_AUTO_TEST_CASE(factory_error_propagates_and_nothing_is_queued)
     d.summary = "a failing factory";
     d.kind = ExecutionKind::job;
     std::atomic<int> factory_calls {0};
-    d.job_factory =
-        [&factory_calls](const CommandContext&, const ArgsView&)
-        -> std::variant<JobBody, CommandError>
+    d.job_factory = [&factory_calls](
+                        const CommandContext&,
+                        const ArgsView&) -> std::variant<JobBody, CommandError>
     {
         factory_calls.fetch_add(1);
         return make_error(CommandErrorCode::invalid_url, "factory failed");
     };
     registry.add(std::move(d));
 
-    const CommandResponse resp = registry.execute(
-        caller_with(ControlSet::User), request_for("link.export"));
+    const CommandResponse resp = registry.execute(caller_with(ControlSet::User),
+                                                  request_for("link.export"));
 
     BOOST_TEST(resp.ok == false);
     BOOST_TEST((resp.error.code == CommandErrorCode::invalid_url));
@@ -393,12 +398,12 @@ BOOST_AUTO_TEST_CASE(no_submitter_yields_unsupported_and_factory_not_invoked)
 {
     CommandRegistry registry;  // no set_job_submitter
     GatedProbe probe;
-    registry.add(make_gated_job_descriptor("link.export", Permission::read,
-                                           probe));
+    registry.add(
+        make_gated_job_descriptor("link.export", Permission::read, probe));
 
-    const CommandResponse resp = registry.execute(
-        caller_with(ControlSet::User),
-        request_for("link.export", R"({"path":"x"})"));
+    const CommandResponse resp =
+        registry.execute(caller_with(ControlSet::User),
+                         request_for("link.export", R"({"path":"x"})"));
 
     BOOST_TEST(resp.ok == false);
     BOOST_TEST((resp.error.code == CommandErrorCode::unsupported));
@@ -416,27 +421,28 @@ BOOST_AUTO_TEST_CASE(no_submitter_yields_unsupported_and_factory_not_invoked)
 BOOST_AUTO_TEST_CASE(full_queue_yields_busy_and_list_is_unchanged)
 {
     ManualClock clock = make_clock();
-    auto runner = std::make_shared<JobRunner>(clock, JobRunnerOptions {1, 1, 16});
+    auto runner =
+        std::make_shared<JobRunner>(clock, JobRunnerOptions {1, 1, 16});
 
     CommandRegistry registry;
     registry.set_job_submitter(runner);
     GatedProbe probe;
-    registry.add(make_gated_job_descriptor("link.export", Permission::read,
-                                           probe));
+    registry.add(
+        make_gated_job_descriptor("link.export", Permission::read, probe));
 
     CallerContext caller = caller_with(ControlSet::User);
-    const CommandResponse a = registry.execute(
-        caller, request_for("link.export", R"({"path":"a"})"));
+    const CommandResponse a =
+        registry.execute(caller, request_for("link.export", R"({"path":"a"})"));
     BOOST_REQUIRE(a.job.has_value());
     BOOST_REQUIRE(wait_running(*runner, a.job->id));  // worker now busy
 
-    const CommandResponse b = registry.execute(
-        caller, request_for("link.export", R"({"path":"b"})"));
+    const CommandResponse b =
+        registry.execute(caller, request_for("link.export", R"({"path":"b"})"));
     BOOST_REQUIRE(b.job.has_value());  // fills the one queue slot
     BOOST_TEST(runner->list(std::nullopt, 0, 100).total == 2u);
 
-    const CommandResponse c = registry.execute(
-        caller, request_for("link.export", R"({"path":"c"})"));
+    const CommandResponse c =
+        registry.execute(caller, request_for("link.export", R"({"path":"c"})"));
     BOOST_TEST(c.ok == false);
     BOOST_TEST((c.error.code == CommandErrorCode::busy));
     BOOST_TEST(c.job.has_value() == false);
@@ -457,7 +463,8 @@ BOOST_AUTO_TEST_CASE(full_queue_yields_busy_and_list_is_unchanged)
 BOOST_AUTO_TEST_CASE(async_on_non_capable_sync_command_is_unsupported)
 {
     ManualClock clock = make_clock();
-    auto runner = std::make_shared<JobRunner>(clock, JobRunnerOptions {1, 4, 16});
+    auto runner =
+        std::make_shared<JobRunner>(clock, JobRunnerOptions {1, 4, 16});
 
     CommandRegistry registry;
     registry.set_job_submitter(runner);
@@ -494,7 +501,8 @@ BOOST_AUTO_TEST_CASE(async_on_non_capable_sync_command_is_unsupported)
 BOOST_AUTO_TEST_CASE(async_on_async_capable_command_runs_via_runner)
 {
     ManualClock clock = make_clock();
-    auto runner = std::make_shared<JobRunner>(clock, JobRunnerOptions {1, 4, 16});
+    auto runner =
+        std::make_shared<JobRunner>(clock, JobRunnerOptions {1, 4, 16});
 
     CommandRegistry registry;
     registry.set_job_submitter(runner);
@@ -536,21 +544,22 @@ BOOST_AUTO_TEST_CASE(async_on_async_capable_command_runs_via_runner)
 
 // Type: unit (self-contained body / T-12, T-87).
 // Scenario: the request buffer is destroyed immediately after execute, then the
-//   gated body is released; it still reports the original argument value, so the
-//   factory deep-copied every value into the body.
+//   gated body is released; it still reports the original argument value, so
+//   the factory deep-copied every value into the body.
 // Boundaries: body outlives the request-owned args buffer.
 // On failure first check: did the factory start capturing the ArgsView or the
 //   request by reference instead of copying the decoded value?
 BOOST_AUTO_TEST_CASE(body_is_self_contained_after_request_destroyed)
 {
     ManualClock clock = make_clock();
-    auto runner = std::make_shared<JobRunner>(clock, JobRunnerOptions {1, 4, 16});
+    auto runner =
+        std::make_shared<JobRunner>(clock, JobRunnerOptions {1, 4, 16});
 
     CommandRegistry registry;
     registry.set_job_submitter(runner);
     GatedProbe probe;
-    registry.add(make_gated_job_descriptor("link.export", Permission::read,
-                                           probe));
+    registry.add(
+        make_gated_job_descriptor("link.export", Permission::read, probe));
 
     std::string job_id;
     {
@@ -583,17 +592,18 @@ BOOST_AUTO_TEST_CASE(body_is_self_contained_after_request_destroyed)
 BOOST_AUTO_TEST_CASE(cancel_running_job_ends_cancelled_with_partial_result)
 {
     ManualClock clock = make_clock();
-    auto runner = std::make_shared<JobRunner>(clock, JobRunnerOptions {1, 4, 16});
+    auto runner =
+        std::make_shared<JobRunner>(clock, JobRunnerOptions {1, 4, 16});
 
     CommandRegistry registry;
     registry.set_job_submitter(runner);
     GatedProbe probe;
-    registry.add(make_gated_job_descriptor("link.export", Permission::read,
-                                           probe));
+    registry.add(
+        make_gated_job_descriptor("link.export", Permission::read, probe));
 
-    const CommandResponse resp = registry.execute(
-        caller_with(ControlSet::User),
-        request_for("link.export", R"({"path":"half"})"));
+    const CommandResponse resp =
+        registry.execute(caller_with(ControlSet::User),
+                         request_for("link.export", R"({"path":"half"})"));
     BOOST_REQUIRE(resp.job.has_value());
     BOOST_REQUIRE(wait_running(*runner, resp.job->id));
 
@@ -620,7 +630,8 @@ BOOST_AUTO_TEST_CASE(cancel_running_job_ends_cancelled_with_partial_result)
 BOOST_AUTO_TEST_CASE(two_registries_share_one_runner)
 {
     ManualClock clock = make_clock();
-    auto runner = std::make_shared<JobRunner>(clock, JobRunnerOptions {1, 4, 16});
+    auto runner =
+        std::make_shared<JobRunner>(clock, JobRunnerOptions {1, 4, 16});
 
     CommandRegistry registry_a;
     CommandRegistry registry_b;
@@ -628,17 +639,17 @@ BOOST_AUTO_TEST_CASE(two_registries_share_one_runner)
     registry_b.set_job_submitter(runner);
     GatedProbe probe_a;
     GatedProbe probe_b;
-    registry_a.add(make_gated_job_descriptor("link.export", Permission::read,
-                                             probe_a));
-    registry_b.add(make_gated_job_descriptor("link.export", Permission::read,
-                                             probe_b));
+    registry_a.add(
+        make_gated_job_descriptor("link.export", Permission::read, probe_a));
+    registry_b.add(
+        make_gated_job_descriptor("link.export", Permission::read, probe_b));
 
-    const CommandResponse ra = registry_a.execute(
-        caller_with(ControlSet::User),
-        request_for("link.export", R"({"path":"from-a"})"));
-    const CommandResponse rb = registry_b.execute(
-        caller_with(ControlSet::User),
-        request_for("link.export", R"({"path":"from-b"})"));
+    const CommandResponse ra =
+        registry_a.execute(caller_with(ControlSet::User),
+                           request_for("link.export", R"({"path":"from-a"})"));
+    const CommandResponse rb =
+        registry_b.execute(caller_with(ControlSet::User),
+                           request_for("link.export", R"({"path":"from-b"})"));
     BOOST_REQUIRE(ra.job.has_value());
     BOOST_REQUIRE(rb.job.has_value());
     BOOST_TEST(ra.job->id != rb.job->id);
@@ -664,7 +675,8 @@ BOOST_AUTO_TEST_CASE(two_registries_share_one_runner)
 BOOST_AUTO_TEST_CASE(audit_records_job_accepted_with_id_and_no_arg_values)
 {
     ManualClock clock = make_clock();
-    auto runner = std::make_shared<JobRunner>(clock, JobRunnerOptions {1, 4, 16});
+    auto runner =
+        std::make_shared<JobRunner>(clock, JobRunnerOptions {1, 4, 16});
 
     CommandRegistry registry;
     registry.set_job_submitter(runner);
@@ -672,8 +684,8 @@ BOOST_AUTO_TEST_CASE(audit_records_job_accepted_with_id_and_no_arg_values)
     registry.set_audit_sink(alias(sink));
     GatedProbe probe;
     // A mutating (write) job so the audit line is emitted.
-    registry.add(make_gated_job_descriptor("link.import", Permission::write,
-                                           probe));
+    registry.add(
+        make_gated_job_descriptor("link.import", Permission::write, probe));
 
     const CommandResponse resp = registry.execute(
         caller_with(ControlSet::Admin),
@@ -705,21 +717,21 @@ BOOST_AUTO_TEST_CASE(audit_records_job_accepted_with_id_and_no_arg_values)
 BOOST_AUTO_TEST_CASE(dry_run_job_runs_synchronously_with_noop_context_no_job)
 {
     ManualClock clock = make_clock();
-    auto runner = std::make_shared<JobRunner>(clock, JobRunnerOptions {1, 4, 16});
+    auto runner =
+        std::make_shared<JobRunner>(clock, JobRunnerOptions {1, 4, 16});
 
     CommandRegistry registry;
     registry.set_job_submitter(runner);
     GatedProbe probe;
     // supports_dry_run requires a mutating command; use write.
-    registry.add(make_gated_job_descriptor("link.import", Permission::write,
-                                           probe, /*supports_dry_run=*/true));
+    registry.add(make_gated_job_descriptor(
+        "link.import", Permission::write, probe, /*supports_dry_run=*/true));
 
     // Pre-open the gate so the synchronous body completes without blocking the
     // request thread (a dry_run never cancels, so it cannot break out early).
     probe.gate->set_value();
 
-    CommandRequest req =
-        request_for("link.import", R"({"path":"dry-marker"})");
+    CommandRequest req = request_for("link.import", R"({"path":"dry-marker"})");
     req.options.dry_run = true;
     const CommandResponse resp =
         registry.execute(caller_with(ControlSet::Admin), req);

@@ -1,7 +1,6 @@
 #pragma once
 
 #include <ftxui/dom/elements.hpp>
-
 #include <url_shortener/tui/theme.hpp>
 
 namespace url_shortener::tui
@@ -12,12 +11,14 @@ namespace url_shortener::tui
  *
  * The one place the FTXUI-free @ref ColorId / @ref StyleSpec vocabulary is
  * bound to concrete `ftxui::Color` values and attributes, so screens style text
- * by role (`to_decorator(theme.error)`) and never name an FTXUI colour (contract
- * K2, subtask constraint "screens never name colours"). The returned decorator
- * composes, in order, @ref StyleSpec::bold, @ref StyleSpec::dim,
+ * by role (`to_decorator(theme.error)`) and never name an FTXUI colour
+ * (contract K2, subtask constraint "screens never name colours"). The returned
+ * decorator composes, in order, @ref StyleSpec::bold, @ref StyleSpec::dim,
  * @ref StyleSpec::inverted, foreground and background colour; a field left at
- * its default (false / @ref ColorId::none) contributes nothing, so an all-default
- * @ref StyleSpec yields an identity decorator that leaves the element unchanged.
+ * its default (false / @ref ColorId::none) contributes nothing, so an
+ * all-default
+ * @ref StyleSpec yields an identity decorator that leaves the element
+ * unchanged.
  *
  * @param s The semantic style to realise.
  * @return An `ftxui::Decorator` applying @p s; an identity decorator when @p s

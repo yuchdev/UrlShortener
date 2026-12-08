@@ -5,7 +5,6 @@
 #include <vector>
 
 #include <boost/test/unit_test.hpp>
-
 #include <url_shortener/tui/theme.hpp>
 
 /**
@@ -19,8 +18,8 @@
  *           same layout but differ in accent colours.
  * Boundaries: case sensitivity (`"Dark"` rejected), empty and unknown names,
  *             the colour-free invariant of the mono theme.
- * On failure first check: the constant tables in `src/tui/theme.cpp` and whether
- *           a new @ref StyleSpec role was added without being set per theme.
+ * On failure first check: the constant tables in `src/tui/theme.cpp` and
+ * whether a new @ref StyleSpec role was added without being set per theme.
  */
 
 using url_shortener::tui::ColorId;
@@ -37,8 +36,16 @@ namespace
 // them without naming each field twice.
 std::vector<StyleSpec> all_styles(const Theme& t)
 {
-    return {t.title, t.tab_active, t.tab_inactive, t.selected_row, t.header_row,
-            t.ok,    t.warning,    t.error,        t.hint,         t.disabled,
+    return {t.title,
+            t.tab_active,
+            t.tab_inactive,
+            t.selected_row,
+            t.header_row,
+            t.ok,
+            t.warning,
+            t.error,
+            t.hint,
+            t.disabled,
             t.banner};
 }
 
@@ -54,12 +61,12 @@ bool has_no_colour(const StyleSpec& s)
 // ---------------------------------------------------------------------------
 BOOST_AUTO_TEST_CASE(parse_accepts_the_three_names)
 {
-    BOOST_TEST((parse_theme_name("dark") == std::optional<ThemeName>(
-                                                 ThemeName::dark)));
-    BOOST_TEST((parse_theme_name("light") == std::optional<ThemeName>(
-                                                  ThemeName::light)));
-    BOOST_TEST((parse_theme_name("mono") == std::optional<ThemeName>(
-                                                 ThemeName::mono)));
+    BOOST_TEST((parse_theme_name("dark")
+                == std::optional<ThemeName>(ThemeName::dark)));
+    BOOST_TEST((parse_theme_name("light")
+                == std::optional<ThemeName>(ThemeName::light)));
+    BOOST_TEST((parse_theme_name("mono")
+                == std::optional<ThemeName>(ThemeName::mono)));
 }
 
 // ---------------------------------------------------------------------------
@@ -90,8 +97,7 @@ BOOST_AUTO_TEST_CASE(mono_has_no_colour_and_is_ascii_only)
 {
     const Theme& mono = theme_for(ThemeName::mono);
     BOOST_TEST(mono.ascii_only);
-    for (const StyleSpec& s : all_styles(mono))
-    {
+    for (const StyleSpec& s : all_styles(mono)) {
         BOOST_TEST(has_no_colour(s));
     }
 
@@ -100,8 +106,8 @@ BOOST_AUTO_TEST_CASE(mono_has_no_colour_and_is_ascii_only)
 }
 
 // ---------------------------------------------------------------------------
-// Accessibility: mono still signals state without colour - selection inverts and
-// error is emphasised (so "error" is not colour-only).
+// Accessibility: mono still signals state without colour - selection inverts
+// and error is emphasised (so "error" is not colour-only).
 // ---------------------------------------------------------------------------
 BOOST_AUTO_TEST_CASE(mono_signals_state_without_colour)
 {
@@ -131,8 +137,7 @@ BOOST_AUTO_TEST_CASE(dark_and_light_differ_in_accent_colours)
 // ---------------------------------------------------------------------------
 BOOST_AUTO_TEST_CASE(coloured_themes_populate_status_roles)
 {
-    for (ThemeName name : {ThemeName::dark, ThemeName::light})
-    {
+    for (ThemeName name : {ThemeName::dark, ThemeName::light}) {
         const Theme& t = theme_for(name);
         BOOST_TEST((t.ok.fg != ColorId::none));
         BOOST_TEST((t.warning.fg != ColorId::none));

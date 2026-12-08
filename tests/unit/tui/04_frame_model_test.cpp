@@ -5,7 +5,6 @@
 #include <vector>
 
 #include <boost/test/unit_test.hpp>
-
 #include <url_shortener/tui/command_client.hpp>
 #include <url_shortener/tui/frame_model.hpp>
 #include <url_shortener/tui/screen_id.hpp>
@@ -39,7 +38,8 @@ SessionInfo user_session()
 }  // namespace
 
 // ---------------------------------------------------------------------------
-// The title shows the backend label and the Admin role for a read/write session.
+// The title shows the backend label and the Admin role for a read/write
+// session.
 // ---------------------------------------------------------------------------
 BOOST_AUTO_TEST_CASE(title_for_admin)
 {
@@ -87,10 +87,8 @@ BOOST_AUTO_TEST_CASE(tabs_have_seven_plus_palette_with_active_flag)
     BOOST_TEST(tabs.back().first == "[:]Palette");
 
     int active_count = 0;
-    for (const std::pair<std::string, bool>& tab : tabs)
-    {
-        if (tab.second)
-        {
+    for (const std::pair<std::string, bool>& tab : tabs) {
+        if (tab.second) {
             ++active_count;
             BOOST_TEST(tab.first == "[3]Tables");  // ScreenId::tables
         }
@@ -125,9 +123,8 @@ BOOST_AUTO_TEST_CASE(long_backend_label_truncated_at_60_chars)
     const std::string prefix = "url_shortener -- backend: ";
     const std::string suffix = " -- user: local/Admin";
     BOOST_REQUIRE(title.size() > prefix.size() + suffix.size());
-    const std::string label =
-        title.substr(prefix.size(),
-                     title.size() - prefix.size() - suffix.size());
+    const std::string label = title.substr(
+        prefix.size(), title.size() - prefix.size() - suffix.size());
 
     BOOST_TEST(label.size() == 60u);
     BOOST_TEST(label.substr(label.size() - 3) == "...");
@@ -135,15 +132,14 @@ BOOST_AUTO_TEST_CASE(long_backend_label_truncated_at_60_chars)
 }
 
 // ---------------------------------------------------------------------------
-// T-110: a hostile backend label (ESC/CSI/OSC/DCS, C1, bidi, zero-width, 64 KiB)
-// never survives into the title; FrameModel sanitizes it before composing.
+// T-110: a hostile backend label (ESC/CSI/OSC/DCS, C1, bidi, zero-width, 64
+// KiB) never survives into the title; FrameModel sanitizes it before composing.
 // On failure first check: FrameModel::title stopped routing the label through
 // sanitize_for_terminal (frame_model.cpp safe_label).
 // ---------------------------------------------------------------------------
 BOOST_AUTO_TEST_CASE(hostile_backend_label_never_reaches_title)
 {
-    for (const auto& sample : hostile_samples())
-    {
+    for (const auto& sample : hostile_samples()) {
         FrameModel model(admin_session(), sample.raw, true, "dark");
         const std::string title = model.title();
         BOOST_TEST(!has_display_hazard(title),

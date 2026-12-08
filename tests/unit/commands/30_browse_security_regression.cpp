@@ -108,15 +108,18 @@ public:
 };
 
 // Every field of AuditRecord (see include/url_shortener/commands/audit.hpp),
-// collected for marker inspection: principal, transport, command, target and
-// outcome. If a field is ever added to AuditRecord it must be added here too.
+// collected for marker inspection: principal, transport, command, target,
+// outcome and the supplied argument NAMES. If a field is ever added to
+// AuditRecord it must be added here too.
 std::vector<std::string> audit_fields_of(const AuditRecord& record)
 {
-    return {record.principal,
-            record.transport,
-            record.command,
-            record.target,
-            record.outcome};
+    std::vector<std::string> out {record.principal,
+                                  record.transport,
+                                  record.command,
+                                  record.target,
+                                  record.outcome};
+    out.insert(out.end(), record.fields.begin(), record.fields.end());
+    return out;
 }
 
 }  // namespace
@@ -225,11 +228,14 @@ BOOST_AUTO_TEST_CASE(click_events_rows_expose_only_hashed_client_id)
     BOOST_TEST(!contains(response.result_json, R"("fingerprint":)"));
 }
 
-// Type: unit (hostile free text stays valid JSON through db.rows, T-52).
+// Type: unit (hostile free text stays valid JSON through db.rows, T-52/T-160).
 // Scenario: a click event whose user_agent carries a quote, backslash, newline
-//   and script tag lists through db.rows with the raw newline/quote escaped.
-// Boundaries: every free-text cell is routed through jsonString by the source.
-// On failure first check: did a cell bypass jsonString on the db.rows path?
+//   and script tag lists through db.rows; the newline is control-stripped (item
+//   3), and the surviving quote/backslash are jsonString-escaped.
+// Boundaries: user_agent -> StripControl, then every free-text cell is routed
+//   through jsonString by the source.
+// On failure first check: did the db.rows source stop StripControl'ing
+//   user_agent, or bypass jsonString?
 BOOST_AUTO_TEST_CASE(click_events_hostile_free_text_stays_valid_json)
 {
     LinkBackend::reset();
@@ -254,7 +260,10 @@ BOOST_AUTO_TEST_CASE(click_events_hostile_free_text_stays_valid_json)
     BOOST_REQUIRE(response.ok);
 
     BOOST_TEST(response.result_json.find('\n') == std::string::npos);
-    BOOST_TEST(contains(response.result_json, "x\\\"y\\\\z\\n"));
+    // The raw newline is control-stripped from user_agent, so no escaped `\n`
+    // survives; the quote and backslash remain jsonString-escaped.
+    BOOST_TEST(!contains(response.result_json, "\\n"));
+    BOOST_TEST(contains(response.result_json, "x\\\"y\\\\z<script>"));
 }
 
 // Type: unit (db.rows table=links never exposes soft-deleted rows, T-71).
@@ -298,8 +307,7 @@ BOOST_AUTO_TEST_CASE(db_rows_links_excludes_soft_deleted_for_every_caller)
     BOOST_REQUIRE(
         registry
             .execute(caller(ControlSet::Admin),
-                     request("link.disable",
-                             R"({"slug":"sec71-disabled"})"))
+                     request("link.disable", R"({"slug":"sec71-disabled"})"))
             .ok);
     // Expired link (past expires_at -> resolveLinkStatus == expired).
     BOOST_REQUIRE(
@@ -324,8 +332,7 @@ BOOST_AUTO_TEST_CASE(db_rows_links_excludes_soft_deleted_for_every_caller)
                      request("link.delete", R"({"slug":"sec71-deleted"})"))
             .ok);
 
-    const std::vector<ControlSet> roles = {ControlSet::User,
-                                           ControlSet::Admin};
+    const std::vector<ControlSet> roles = {ControlSet::User, ControlSet::Admin};
     for (const ControlSet role : roles) {
         const CommandResponse response = registry.execute(
             caller(role),
@@ -565,10 +572,10 @@ BOOST_AUTO_TEST_CASE(audit_record_carries_no_argument_values)
     // Distinctive markers carried only as ARGUMENT VALUES. None is ever used as
     // a slug, since the slug legitimately becomes the audit target.
     const std::vector<std::string> markers = {
-        "audit-marker",    // target host
-        "secret-path",     // target path
-        "MDVALUEMARKER",   // metadata value
-        "TAGMARKER",       // tag
+        "audit-marker",  // target host
+        "secret-path",  // target path
+        "MDVALUEMARKER",  // metadata value
+        "TAGMARKER",  // tag
         "CAMPAIGNMARKER",  // campaign name
     };
 
@@ -590,12 +597,11 @@ BOOST_AUTO_TEST_CASE(audit_record_carries_no_argument_values)
     BOOST_TEST(sink->records[0].target == ok_slug);
 
     // 2) Failing create (private target -> invalid_url): still no marker.
-    registry.execute(
-        caller(ControlSet::Admin),
-        request("link.create",
-                R"({"target_url":"http://127.0.0.1/secret-path",)"
-                R"("slug":"audit-fail-slug-30",)"
-                R"("metadata":{"mk":"MDVALUEMARKER"}})"));
+    registry.execute(caller(ControlSet::Admin),
+                     request("link.create",
+                             R"({"target_url":"http://127.0.0.1/secret-path",)"
+                             R"("slug":"audit-fail-slug-30",)"
+                             R"("metadata":{"mk":"MDVALUEMARKER"}})"));
 
     // 3) dry_run create: still no marker.
     registry.execute(

@@ -23,8 +23,8 @@ using namespace url_shortener;
 BOOST_AUTO_TEST_CASE(expiry_evaluation_logic)
 {
     BOOST_TEST(!isExpired(std::nullopt));
-    BOOST_TEST(isExpired(std::optional<std::string>{"2000-01-01T00:00:00Z"}));
-    BOOST_TEST(!isExpired(std::optional<std::string>{"2099-01-01T00:00:00Z"}));
+    BOOST_TEST(isExpired(std::optional<std::string> {"2000-01-01T00:00:00Z"}));
+    BOOST_TEST(!isExpired(std::optional<std::string> {"2099-01-01T00:00:00Z"}));
 }
 
 /**
@@ -64,13 +64,13 @@ BOOST_AUTO_TEST_CASE(timestamp_clock_range)
         BOOST_TEST(formatTimestamp(*old) == "1700-01-01T00:00:00Z");
     }
 
-#if defined(_WIN32)
+#    if defined(_WIN32)
     BOOST_TEST(!parseRfc3339Zulu("1969-12-31T23:59:59Z").has_value());
-#else
+#    else
     const auto before_epoch = parseRfc3339Zulu("1969-12-31T23:59:59Z");
     BOOST_REQUIRE(before_epoch.has_value());
     BOOST_TEST(formatTimestamp(*before_epoch) == "1969-12-31T23:59:59Z");
-#endif
+#    endif
 
     const auto clock_max = std::chrono::duration<long double>(
                                std::chrono::system_clock::duration::max())
@@ -133,7 +133,8 @@ BOOST_AUTO_TEST_CASE(parse_rfc3339_zulu_strict_grammar)
     BOOST_TEST(parseRfc3339Zulu("2026-01-02T03:04:05.5Z").has_value());
     BOOST_TEST(parseRfc3339Zulu("2026-01-02T03:04:05.123456789Z").has_value());
     // Too many fractional digits, or a lone dot, are rejected.
-    BOOST_TEST(!parseRfc3339Zulu("2026-01-02T03:04:05.1234567890Z").has_value());
+    BOOST_TEST(
+        !parseRfc3339Zulu("2026-01-02T03:04:05.1234567890Z").has_value());
     BOOST_TEST(!parseRfc3339Zulu("2026-01-02T03:04:05.Z").has_value());
 
     // Lowercase separators are rejected.

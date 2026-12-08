@@ -4,7 +4,6 @@
 #include <vector>
 
 #include <boost/test/unit_test.hpp>
-
 #include <url_shortener/tui/help_model.hpp>
 #include <url_shortener/tui/keymap.hpp>
 
@@ -29,7 +28,8 @@ namespace
 
 std::vector<KeyHint> global()
 {
-    return {KeyHint {"F1", "help"}, KeyHint {"q", "back"},
+    return {KeyHint {"F1", "help"},
+            KeyHint {"q", "back"},
             KeyHint {"Ctrl-C", "quit"}};
 }
 
@@ -40,8 +40,8 @@ std::vector<KeyHint> global()
 // ---------------------------------------------------------------------------
 BOOST_AUTO_TEST_CASE(global_entries_precede_screen_entries)
 {
-    HelpModel model(global(), {KeyHint {"j/k", "move"},
-                               KeyHint {"Enter", "open"}});
+    HelpModel model(global(),
+                    {KeyHint {"j/k", "move"}, KeyHint {"Enter", "open"}});
     const std::vector<HelpEntry> entries = model.entries();
 
     BOOST_REQUIRE_EQUAL(entries.size(), 5u);
@@ -58,17 +58,16 @@ BOOST_AUTO_TEST_CASE(global_entries_precede_screen_entries)
 // ---------------------------------------------------------------------------
 BOOST_AUTO_TEST_CASE(exact_duplicates_are_removed)
 {
-    HelpModel model(global(), {KeyHint {"q", "back"},  // duplicate of global
-                               KeyHint {"r", "refresh"}});
+    HelpModel model(global(),
+                    {KeyHint {"q", "back"},  // duplicate of global
+                     KeyHint {"r", "refresh"}});
     const std::vector<HelpEntry> entries = model.entries();
 
     BOOST_REQUIRE_EQUAL(entries.size(), 4u);
     // The duplicate "q back" appears once (from the global list) only.
     int q_back = 0;
-    for (const HelpEntry& e : entries)
-    {
-        if (e.keys == "q" && e.label == "back")
-        {
+    for (const HelpEntry& e : entries) {
+        if (e.keys == "q" && e.label == "back") {
             ++q_back;
         }
     }

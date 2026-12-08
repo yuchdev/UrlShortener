@@ -176,6 +176,39 @@ BOOST_AUTO_TEST_CASE(prefixed_redirect_reports_terminal_link_states)
                  "link_expired");
 }
 
+BOOST_AUTO_TEST_CASE(
+    prefixed_redirect_rejects_control_byte_target_without_location)
+{
+    // Defense-in-depth regression (CWE-113 / CWE-93): a target_url carrying a
+    // CR/LF pair may have been persisted before the validator rejected such
+    // bytes. The repository seed bypasses CreateLink, mimicking that legacy
+    // row. The active link must resolve to a 500 internal_error with no
+    // Location header that would split the response.
+    Link link;
+    link.id = url_shortener::generateId();
+    link.slug = "prcrlf0001";
+    link.target_url = "https://example.com/\r\nSet-Cookie: x=1";
+    link.created_at = url_shortener::currentTimestamp();
+    link.updated_at = link.created_at;
+    link.redirect_type = RedirectType::temporary;
+    BOOST_REQUIRE(url_shortener::linkRepository().create(link));
+    url_shortener::linkCache().erase(link.slug);
+
+    const auto res = dispatch(make_request(bhttp::verb::get, "/r/prcrlf0001"));
+
+    expect_error(res, 500, "internal_error");
+    const std::string location(res[bhttp::field::location]);
+    BOOST_TEST(location.empty());
+    BOOST_TEST(location.find('\r') == std::string::npos);
+    BOOST_TEST(location.find('\n') == std::string::npos);
+
+    // The structurally unusable link must not be counted as a successful
+    // redirect.
+    const auto stored = url_shortener::linkRepository().getBySlug("prcrlf0001");
+    BOOST_REQUIRE(stored.has_value());
+    BOOST_TEST(stored->stats.total_redirects == 0U);
+}
+
 BOOST_AUTO_TEST_CASE(prefixed_redirect_analytics_can_be_disabled)
 {
     auto config = test_config();

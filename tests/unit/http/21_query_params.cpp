@@ -9,12 +9,11 @@
  *  test is 22.
  */
 #define BOOST_TEST_MODULE QueryParams
-#include <boost/test/unit_test.hpp>
-
 #include <optional>
 #include <string>
 #include <vector>
 
+#include <boost/test/unit_test.hpp>
 #include <url_shortener/http/query_params.hpp>
 
 using url_shortener::http::parse_query_string;
@@ -147,7 +146,8 @@ BOOST_AUTO_TEST_CASE(empty_name_rejected)
 }
 
 // Type: unit (duplicates preserved in order).
-// Scenario: repeated names are returned in order; detecting them is the caller's
+// Scenario: repeated names are returned in order; detecting them is the
+// caller's
 //   job, not the parser's.
 // Boundaries: the parser never collapses or rejects duplicates.
 // On failure first check: did the parser start de-duplicating?

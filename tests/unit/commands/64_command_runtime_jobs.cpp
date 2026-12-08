@@ -140,7 +140,8 @@ BOOST_AUTO_TEST_CASE(process_wide_runner_shared_and_job_visible_across_runtimes)
     seed_link(runtime_a, "jobs64-across");
 
     const CommandResponse accepted = runtime_a.registry->execute(
-        caller(ControlSet::Admin), request("link.export", R"({"format":"csv"})"));
+        caller(ControlSet::Admin),
+        request("link.export", R"({"format":"csv"})"));
     BOOST_REQUIRE(accepted.job.has_value());
     const std::string job_id = accepted.job->id;
 
@@ -150,7 +151,8 @@ BOOST_AUTO_TEST_CASE(process_wide_runner_shared_and_job_visible_across_runtimes)
     BOOST_REQUIRE(terminal.has_value());
     BOOST_TEST((terminal->state == JobState::succeeded));
 
-    // The job is visible through runtime B's registry (same process-wide store).
+    // The job is visible through runtime B's registry (same process-wide
+    // store).
     const CommandResponse got = runtime_b.registry->execute(
         caller(ControlSet::Admin),
         request("job.get", R"({"id":")" + job_id + R"("})"));
@@ -166,7 +168,8 @@ BOOST_AUTO_TEST_CASE(process_wide_runner_shared_and_job_visible_across_runtimes)
 //   the ownership link.export's page source holds), the runtime is destroyed,
 //   the gate opens, and the job still lists the seeded links and finishes
 //   succeeded with the expected row count. Run under ASan where available.
-// Boundaries: the lister holds the LinkCommandService by a raw reference, so the
+// Boundaries: the lister holds the LinkCommandService by a raw reference, so
+// the
 //   body must keep the service shared-alive or it dereferences freed memory.
 // On failure first check: did the export page-source capture drop the service
 //   shared_ptr (list_page_from), re-introducing the use-after-free?
@@ -250,12 +253,25 @@ BOOST_AUTO_TEST_CASE(runtime_registers_job_commands_and_jobs_table)
     const CommandResponse listed = runtime.registry->execute(
         caller(ControlSet::User), request("command.list", "{}"));
     BOOST_REQUIRE(listed.ok);
-    for (const char* name :
-         {"link.create", "link.get", "link.update", "link.delete",
-          "link.enable", "link.disable", "link.restore", "link.preview",
-          "link.stats", "link.list", "db.tables", "db.rows", "system.info",
-          "command.list", "job.get", "job.list", "job.cancel", "link.import",
-          "link.export"})
+    for (const char* name : {"link.create",
+                             "link.get",
+                             "link.update",
+                             "link.delete",
+                             "link.enable",
+                             "link.disable",
+                             "link.restore",
+                             "link.preview",
+                             "link.stats",
+                             "link.list",
+                             "db.tables",
+                             "db.rows",
+                             "system.info",
+                             "command.list",
+                             "job.get",
+                             "job.list",
+                             "job.cancel",
+                             "link.import",
+                             "link.export"})
     {
         BOOST_TEST(contains(listed.result_json,
                             std::string(R"("name":")") + name + R"(")"));
@@ -265,7 +281,8 @@ BOOST_AUTO_TEST_CASE(runtime_registers_job_commands_and_jobs_table)
         caller(ControlSet::User), request("db.tables", "{}"));
     BOOST_REQUIRE(tables.ok);
     BOOST_TEST(contains(tables.result_json, R"("name":"links","rows":)"));
-    BOOST_TEST(contains(tables.result_json, R"("name":"click_events","rows":)"));
+    BOOST_TEST(
+        contains(tables.result_json, R"("name":"click_events","rows":)"));
     BOOST_TEST(contains(tables.result_json, R"("name":"jobs","rows":)"));
 
     reset_process_job_runtime_for_tests();
@@ -275,8 +292,9 @@ BOOST_AUTO_TEST_CASE(runtime_registers_job_commands_and_jobs_table)
 // Scenario: with a recording sink, a link.import submission records exactly one
 //   job_accepted record whose target is the job id; the following job.get
 //   records nothing (it is a non-mutating read).
-// Boundaries: only mutating commands audit; a job audits acceptance, not result.
-// On failure first check: did the registry stop auditing job acceptance, or
+// Boundaries: only mutating commands audit; a job audits acceptance, not
+// result. On failure first check: did the registry stop auditing job
+// acceptance, or
 //   start auditing job.get?
 BOOST_AUTO_TEST_CASE(import_submission_audits_job_accepted_only)
 {
@@ -339,24 +357,22 @@ BOOST_AUTO_TEST_CASE(file_paths_default_deny_unless_opted_in)
             request("link.import",
                     R"({"format":"csv","path":"/tmp/jobs64.csv"})"));
         BOOST_TEST(!import_denied.ok);
-        BOOST_TEST(
-            (import_denied.error.code == CommandErrorCode::unsupported));
+        BOOST_TEST((import_denied.error.code == CommandErrorCode::unsupported));
 
         const CommandResponse export_denied = denied.registry->execute(
             caller(ControlSet::Admin, transport),
             request("link.export",
                     R"({"format":"csv","path":"/tmp/jobs64out.csv"})"));
         BOOST_TEST(!export_denied.ok);
-        BOOST_TEST(
-            (export_denied.error.code == CommandErrorCode::unsupported));
+        BOOST_TEST((export_denied.error.code == CommandErrorCode::unsupported));
     }
 
-    // Opt in: the factory runs, so a `path` is no longer refused as unsupported.
-    // (It may still fail for a path reason, but never `unsupported`.)
+    // Opt in: the factory runs, so a `path` is no longer refused as
+    // unsupported. (It may still fail for a path reason, but never
+    // `unsupported`.)
     CommandRuntimeOptions opts;
     opts.file_paths.allow_paths = true;
-    const CommandRuntime allowed =
-        build_command_runtime(server, backend, opts);
+    const CommandRuntime allowed = build_command_runtime(server, backend, opts);
     const CommandResponse import_allowed = allowed.registry->execute(
         caller(ControlSet::Admin, "rest"),
         request("link.import",
@@ -367,7 +383,8 @@ BOOST_AUTO_TEST_CASE(file_paths_default_deny_unless_opted_in)
 }
 
 // Type: unit (a `root` jail rejects an out-of-root path as invalid_field).
-// Scenario: with allow_paths and a `root` set, link.import with a `path` outside
+// Scenario: with allow_paths and a `root` set, link.import with a `path`
+// outside
 //   the root is `invalid_field` (not `unsupported`): the capability is granted
 //   but the jail rule fails (05.0/07).
 // Boundaries: the root jail is a separate rule from the capability gate.
@@ -383,8 +400,7 @@ BOOST_AUTO_TEST_CASE(file_paths_root_confines_path)
     CommandRuntimeOptions opts;
     opts.file_paths.allow_paths = true;
     opts.file_paths.root = "/var/lib/urlshortener-jobs64-root";
-    const CommandRuntime runtime =
-        build_command_runtime(server, backend, opts);
+    const CommandRuntime runtime = build_command_runtime(server, backend, opts);
 
     const CommandResponse outside = runtime.registry->execute(
         caller(ControlSet::Admin, "cli"),
@@ -488,7 +504,8 @@ BOOST_AUTO_TEST_CASE(shutdown_of_never_created_runner_is_true_noop)
 }
 
 // Type: unit (settings are frozen once the runner is built).
-// Scenario: after the runner exists, configure_process_job_runtime returns false
+// Scenario: after the runner exists, configure_process_job_runtime returns
+// false
 //   and changes nothing (the bounds are fixed at construction).
 // Boundaries: configuration is a before-first-use operation.
 // On failure first check: did configure stop guarding against a late re-tune?

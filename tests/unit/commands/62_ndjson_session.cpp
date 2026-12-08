@@ -87,7 +87,8 @@ void add_test_commands(CommandRegistry& registry)
     // {"ok":true}. The escaping proves an arg value with a newline never leaks
     // a raw newline onto the wire.
     CommandDescriptor echo = sync_command(
-        "test.echo", Permission::read,
+        "test.echo",
+        Permission::read,
         [](CommandContext&, const ArgsView& args) -> CommandResult
         {
             CommandResult result;
@@ -110,21 +111,23 @@ void add_test_commands(CommandRegistry& registry)
 
     // test.write: a write-gated command, used to prove a User caller is mapped
     // to not_authorized inside execute (no throw into the session).
-    registry.add(sync_command(
-        "test.write", Permission::write,
-        [](CommandContext&, const ArgsView&) -> CommandResult
-        {
-            CommandResult result;
-            result.result_json = R"({"ok":true})";
-            return result;
-        }));
+    registry.add(
+        sync_command("test.write",
+                     Permission::write,
+                     [](CommandContext&, const ArgsView&) -> CommandResult
+                     {
+                         CommandResult result;
+                         result.result_json = R"({"ok":true})";
+                         return result;
+                     }));
 
     // test.boom: a handler that throws, to prove the escape is mapped to
     // internal and the loop continues.
-    registry.add(sync_command(
-        "test.boom", Permission::read,
-        [](CommandContext&, const ArgsView&) -> CommandResult
-        { throw std::runtime_error("boom"); }));
+    registry.add(
+        sync_command("test.boom",
+                     Permission::read,
+                     [](CommandContext&, const ArgsView&) -> CommandResult
+                     { throw std::runtime_error("boom"); }));
 
     // test.job: a job-kind command; with a submitter installed it returns a job
     // envelope immediately.
@@ -133,12 +136,9 @@ void add_test_commands(CommandRegistry& registry)
     job.summary = "a test job command";
     job.permission = Permission::read;
     job.kind = ExecutionKind::job;
-    job.job_factory =
-        [](const CommandContext&,
-           const ArgsView&) -> std::variant<JobBody, CommandError>
-    {
-        return JobBody {[](IJobContext&) { return JobOutcome {}; }};
-    };
+    job.job_factory = [](const CommandContext&,
+                         const ArgsView&) -> std::variant<JobBody, CommandError>
+    { return JobBody {[](IJobContext&) { return JobOutcome {}; }}; };
     registry.add(std::move(job));
 
     registry.set_job_submitter(std::make_shared<AcceptingSubmitter>());
@@ -200,7 +200,10 @@ CallerContext admin_caller()
 class capped_ostreambuf final : public std::streambuf
 {
 public:
-    explicit capped_ostreambuf(std::size_t max_lines) : max_lines_(max_lines) {}
+    explicit capped_ostreambuf(std::size_t max_lines)
+        : max_lines_(max_lines)
+    {
+    }
 
     std::string data;
     std::size_t lines = 0;
@@ -225,8 +228,8 @@ protected:
     std::streamsize xsputn(const char* s, std::streamsize n) override
     {
         for (std::streamsize i = 0; i < n; ++i) {
-            if (overflow(traits_type::to_int_type(s[i]))
-                == traits_type::eof()) {
+            if (overflow(traits_type::to_int_type(s[i])) == traits_type::eof())
+            {
                 return i;
             }
         }
@@ -243,16 +246,19 @@ private:
 // Scenario: three valid requests with distinct client ids produce three
 //   response lines in order, each echoing its request id, loop ends at eof.
 // Boundaries: one response per content line, strict order.
-// On failure first check: resolve_echo_id and the single-response-per-line loop.
+// On failure first check: resolve_echo_id and the single-response-per-line
+// loop.
 
 BOOST_AUTO_TEST_CASE(three_requests_three_ordered_responses)
 {
     CommandRegistry registry;
     add_test_commands(registry);
-    const std::string input =
-        R"({"v":1,"id":"a","command":"test.echo"})" "\n"
-        R"({"v":1,"id":"b","command":"test.echo"})" "\n"
-        R"({"v":1,"id":"c","command":"test.echo"})" "\n";
+    const std::string input = R"({"v":1,"id":"a","command":"test.echo"})"
+                              "\n"
+                              R"({"v":1,"id":"b","command":"test.echo"})"
+                              "\n"
+                              R"({"v":1,"id":"c","command":"test.echo"})"
+                              "\n";
 
     const session_run run = run_session(registry, admin_caller(), input);
 
@@ -280,8 +286,10 @@ BOOST_AUTO_TEST_CASE(requests_without_id_get_session_srv_ids)
 {
     CommandRegistry registry;
     add_test_commands(registry);
-    const std::string input = R"({"v":1,"command":"test.echo"})" "\n"
-                              R"({"v":1,"command":"test.echo"})" "\n";
+    const std::string input = R"({"v":1,"command":"test.echo"})"
+                              "\n"
+                              R"({"v":1,"command":"test.echo"})"
+                              "\n";
 
     const session_run run = run_session(registry, admin_caller(), input);
 
@@ -293,7 +301,8 @@ BOOST_AUTO_TEST_CASE(requests_without_id_get_session_srv_ids)
 
 // Type: unit (malformed line between valid lines).
 // Scenario: a malformed JSON line between two valid requests yields a middle
-//   invalid_envelope line and the loop continues; the third request is answered.
+//   invalid_envelope line and the loop continues; the third request is
+//   answered.
 // Boundaries: a parse failure never ends the session.
 // On failure first check: the read_result::line parse-failure branch.
 
@@ -301,10 +310,12 @@ BOOST_AUTO_TEST_CASE(malformed_line_does_not_end_session)
 {
     CommandRegistry registry;
     add_test_commands(registry);
-    const std::string input =
-        R"({"v":1,"id":"first","command":"test.echo"})" "\n"
-        "{not json" "\n"
-        R"({"v":1,"id":"third","command":"test.echo"})" "\n";
+    const std::string input = R"({"v":1,"id":"first","command":"test.echo"})"
+                              "\n"
+                              "{not json"
+                              "\n"
+                              R"({"v":1,"id":"third","command":"test.echo"})"
+                              "\n";
 
     const session_run run = run_session(registry, admin_caller(), input);
 
@@ -315,8 +326,8 @@ BOOST_AUTO_TEST_CASE(malformed_line_does_not_end_session)
     const parse_response_result middle = parse_response(lines[1]);
     BOOST_REQUIRE(middle.response.has_value());
     BOOST_TEST(middle.response->ok == false);
-    BOOST_TEST((middle.response->error.code
-                == CommandErrorCode::invalid_envelope));
+    BOOST_TEST(
+        (middle.response->error.code == CommandErrorCode::invalid_envelope));
     BOOST_TEST(parse_response(lines[2]).response->ok == true);
     BOOST_TEST(parse_response(lines[2]).response->id == "third");
 }
@@ -331,7 +342,8 @@ BOOST_AUTO_TEST_CASE(invalid_envelope_echoes_recovered_id)
 {
     CommandRegistry registry;
     add_test_commands(registry);
-    const std::string input = R"({"v":1,"id":"c-7"})" "\n";
+    const std::string input = R"({"v":1,"id":"c-7"})"
+                              "\n";
 
     const session_run run = run_session(registry, admin_caller(), input);
 
@@ -340,8 +352,8 @@ BOOST_AUTO_TEST_CASE(invalid_envelope_echoes_recovered_id)
     const parse_response_result parsed = parse_response(lines[0]);
     BOOST_REQUIRE(parsed.response.has_value());
     BOOST_TEST(parsed.response->ok == false);
-    BOOST_TEST((parsed.response->error.code
-                == CommandErrorCode::invalid_envelope));
+    BOOST_TEST(
+        (parsed.response->error.code == CommandErrorCode::invalid_envelope));
     BOOST_TEST(parsed.response->id == "c-7");
 }
 
@@ -355,10 +367,12 @@ BOOST_AUTO_TEST_CASE(bad_version_is_invalid_envelope)
 {
     CommandRegistry registry;
     add_test_commands(registry);
-    const std::string input =
-        R"({"v":2,"id":"a","command":"test.echo"})" "\n"
-        R"({"v":"x","id":"b","command":"test.echo"})" "\n"
-        R"({"id":"c","command":"test.echo"})" "\n";
+    const std::string input = R"({"v":2,"id":"a","command":"test.echo"})"
+                              "\n"
+                              R"({"v":"x","id":"b","command":"test.echo"})"
+                              "\n"
+                              R"({"id":"c","command":"test.echo"})"
+                              "\n";
 
     const session_run run = run_session(registry, admin_caller(), input);
 
@@ -384,8 +398,10 @@ BOOST_AUTO_TEST_CASE(unknown_command_and_unknown_arg)
     CommandRegistry registry;
     add_test_commands(registry);
     const std::string input =
-        R"({"v":1,"id":"a","command":"test.nope"})" "\n"
-        R"({"v":1,"id":"b","command":"test.echo","args":{"bogus":1}})" "\n";
+        R"({"v":1,"id":"a","command":"test.nope"})"
+        "\n"
+        R"({"v":1,"id":"b","command":"test.echo","args":{"bogus":1}})"
+        "\n";
 
     const session_run run = run_session(registry, admin_caller(), input);
 
@@ -407,8 +423,7 @@ BOOST_AUTO_TEST_CASE(too_long_line_then_next_served)
 {
     CommandRegistry registry;
     add_test_commands(registry);
-    const std::string input =
-        std::string(200, 'x') + "\n"
+    const std::string input = std::string(200, 'x') + "\n"
         + R"({"v":1,"id":"after","command":"test.echo"})" + "\n";
 
     const session_run run = run_session(registry, admin_caller(), input, 64);
@@ -417,8 +432,8 @@ BOOST_AUTO_TEST_CASE(too_long_line_then_next_served)
     BOOST_REQUIRE(lines.size() == 2U);
     const parse_response_result first = parse_response(lines[0]);
     BOOST_TEST(first.response->ok == false);
-    BOOST_TEST((first.response->error.code
-                == CommandErrorCode::invalid_envelope));
+    BOOST_TEST(
+        (first.response->error.code == CommandErrorCode::invalid_envelope));
     BOOST_TEST(first.response->id == "srv-1");
     BOOST_TEST(parse_response(lines[1]).response->id == "after");
 }
@@ -433,8 +448,7 @@ BOOST_AUTO_TEST_CASE(nul_byte_line_is_invalid_envelope)
 {
     CommandRegistry registry;
     add_test_commands(registry);
-    const std::string input =
-        std::string("ab\0cd", 5) + "\n"
+    const std::string input = std::string("ab\0cd", 5) + "\n"
         + R"({"v":1,"id":"after","command":"test.echo"})" + "\n";
 
     const session_run run = run_session(registry, admin_caller(), input);
@@ -475,9 +489,10 @@ BOOST_AUTO_TEST_CASE(crlf_input_lf_output)
 {
     CommandRegistry registry;
     add_test_commands(registry);
-    const std::string input =
-        R"({"v":1,"id":"a","command":"test.echo"})" "\r\n"
-        R"({"v":1,"id":"b","command":"test.echo"})" "\r\n";
+    const std::string input = R"({"v":1,"id":"a","command":"test.echo"})"
+                              "\r\n"
+                              R"({"v":1,"id":"b","command":"test.echo"})"
+                              "\r\n";
 
     const session_run run = run_session(registry, admin_caller(), input);
 
@@ -518,9 +533,10 @@ BOOST_AUTO_TEST_CASE(handler_exception_is_internal_and_continues)
 {
     CommandRegistry registry;
     add_test_commands(registry);
-    const std::string input =
-        R"({"v":1,"id":"a","command":"test.boom"})" "\n"
-        R"({"v":1,"id":"b","command":"test.echo"})" "\n";
+    const std::string input = R"({"v":1,"id":"a","command":"test.boom"})"
+                              "\n"
+                              R"({"v":1,"id":"b","command":"test.echo"})"
+                              "\n";
 
     const session_run run = run_session(registry, admin_caller(), input);
 
@@ -544,7 +560,8 @@ BOOST_AUTO_TEST_CASE(user_on_write_command_is_not_authorized)
     CallerContext user;
     user.control_set = ControlSet::User;
     user.transport = "test";
-    const std::string input = R"({"v":1,"id":"a","command":"test.write"})" "\n";
+    const std::string input = R"({"v":1,"id":"a","command":"test.write"})"
+                              "\n";
 
     const session_run run = run_session(registry, user, input);
 
@@ -564,7 +581,8 @@ BOOST_AUTO_TEST_CASE(job_command_returns_job_envelope)
 {
     CommandRegistry registry;
     add_test_commands(registry);
-    const std::string input = R"({"v":1,"id":"a","command":"test.job"})" "\n";
+    const std::string input = R"({"v":1,"id":"a","command":"test.job"})"
+                              "\n";
 
     const session_run run = run_session(registry, admin_caller(), input);
 
@@ -581,7 +599,8 @@ BOOST_AUTO_TEST_CASE(job_command_returns_job_envelope)
 // Scenario: an output stream that fails after two responses makes serve return
 //   output_failed with exactly two responses counted, leaving input unread.
 // Boundaries: output_failed terminal, counter not advanced on the failed write.
-// On failure first check: write_response stream-state check and the return path.
+// On failure first check: write_response stream-state check and the return
+// path.
 
 BOOST_AUTO_TEST_CASE(output_failure_returns_output_failed)
 {
@@ -613,7 +632,8 @@ BOOST_AUTO_TEST_CASE(badbit_input_returns_input_failed)
 {
     CommandRegistry registry;
     add_test_commands(registry);
-    std::istringstream in(R"({"v":1,"id":"a","command":"test.echo"})" "\n");
+    std::istringstream in(R"({"v":1,"id":"a","command":"test.echo"})"
+                          "\n");
     in.setstate(std::ios::badbit);
     std::ostringstream out;
     NdjsonSession session(in, out, 65536);
@@ -628,15 +648,16 @@ BOOST_AUTO_TEST_CASE(badbit_input_returns_input_failed)
 // Type: unit (final line without newline).
 // Scenario: a last request lacking a trailing newline is still answered.
 // Boundaries: last-line-without-terminator framing.
-// On failure first check: reader's no-trailing-newline branch reaching the loop.
+// On failure first check: reader's no-trailing-newline branch reaching the
+// loop.
 
 BOOST_AUTO_TEST_CASE(last_line_without_newline_is_answered)
 {
     CommandRegistry registry;
     add_test_commands(registry);
-    const std::string input =
-        R"({"v":1,"id":"a","command":"test.echo"})" "\n"
-        R"({"v":1,"id":"b","command":"test.echo"})";
+    const std::string input = R"({"v":1,"id":"a","command":"test.echo"})"
+                              "\n"
+                              R"({"v":1,"id":"b","command":"test.echo"})";
 
     const session_run run = run_session(registry, admin_caller(), input);
 
@@ -735,32 +756,37 @@ BOOST_AUTO_TEST_CASE(randomized_property_one_response_per_content_line)
 
                 for (std::size_t i = 0; i < n; ++i) {
                     switch (static_cast<line_kind>(pick(rng))) {
-                    case line_kind::valid_with_id: {
-                        const std::string id = "c-" + std::to_string(next_k++);
-                        input += R"({"v":1,"id":")" + id
-                                 + R"(","command":"test.echo"})";
-                        expected_ids.push_back(id);
-                        break;
-                    }
-                    case line_kind::valid_no_id:
-                        input += R"({"v":1,"command":"test.echo"})";
-                        expected_ids.push_back("srv-" + std::to_string(++srv));
-                        break;
-                    case line_kind::malformed:
-                        input += malformed_samples[rng() % 6];
-                        expected_ids.push_back("srv-" + std::to_string(++srv));
-                        break;
-                    case line_kind::too_long:
-                        input += std::string(max_line_bytes + 32, 'x');
-                        expected_ids.push_back("srv-" + std::to_string(++srv));
-                        break;
-                    case line_kind::nul:
-                        input += std::string("ab\0cd", 5);
-                        expected_ids.push_back("srv-" + std::to_string(++srv));
-                        break;
-                    case line_kind::blank:
-                        input += blank_samples[rng() % 4];
-                        break;  // whitespace-only: skipped, no response
+                        case line_kind::valid_with_id: {
+                            const std::string id =
+                                "c-" + std::to_string(next_k++);
+                            input += R"({"v":1,"id":")" + id
+                                + R"(","command":"test.echo"})";
+                            expected_ids.push_back(id);
+                            break;
+                        }
+                        case line_kind::valid_no_id:
+                            input += R"({"v":1,"command":"test.echo"})";
+                            expected_ids.push_back("srv-"
+                                                   + std::to_string(++srv));
+                            break;
+                        case line_kind::malformed:
+                            input += malformed_samples[rng() % 6];
+                            expected_ids.push_back("srv-"
+                                                   + std::to_string(++srv));
+                            break;
+                        case line_kind::too_long:
+                            input += std::string(max_line_bytes + 32, 'x');
+                            expected_ids.push_back("srv-"
+                                                   + std::to_string(++srv));
+                            break;
+                        case line_kind::nul:
+                            input += std::string("ab\0cd", 5);
+                            expected_ids.push_back("srv-"
+                                                   + std::to_string(++srv));
+                            break;
+                        case line_kind::blank:
+                            input += blank_samples[rng() % 4];
+                            break;  // whitespace-only: skipped, no response
                     }
                     input += '\n';
                 }

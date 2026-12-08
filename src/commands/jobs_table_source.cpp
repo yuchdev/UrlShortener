@@ -6,18 +6,16 @@
  * The column list is a literal constant here (contract C6 / threat model T-94):
  * only `id, command, state, done, total, error_code, created_at, finished_at`
  * are ever emitted. A reviewer can see from this file alone that no job
- * argument, `args_digest`, `result_json` or failure *message* can be returned --
- * the source reads the metadata-only @ref url_shortener::commands::JobSummary
- * (via `JobRunner::list_summaries`), which structurally carries neither
- * `args_digest` nor `result_json`. Reading summaries rather than whole records
- * also means a `db.rows table=jobs` request never copies a record's up-to-~1 MiB
- * `result_json` under the store mutex (threat model T-109 / CWE-400). Every cell
- * value is `jsonString`-escaped and no Beast, SOCI or driver header appears in
- * the matching public header (`core/utils.hpp`, which pulls in Beast, is
- * included only from this `.cpp`).
+ * argument, `args_digest`, `result_json` or failure *message* can be returned
+ * -- the source reads the metadata-only @ref
+ * url_shortener::commands::JobSummary (via `JobRunner::list_summaries`), which
+ * structurally carries neither `args_digest` nor `result_json`. Reading
+ * summaries rather than whole records also means a `db.rows table=jobs` request
+ * never copies a record's up-to-~1 MiB `result_json` under the store mutex
+ * (threat model T-109 / CWE-400). Every cell value is `jsonString`-escaped and
+ * no Beast, SOCI or driver header appears in the matching public header
+ * (`core/utils.hpp`, which pulls in Beast, is included only from this `.cpp`).
  */
-#include <url_shortener/commands/jobs_table_source.hpp>
-
 #include <algorithm>
 #include <cctype>
 #include <cstddef>
@@ -32,6 +30,7 @@
 #include <url_shortener/app/table_source.hpp>
 #include <url_shortener/commands/job_runner.hpp>
 #include <url_shortener/commands/job_types.hpp>
+#include <url_shortener/commands/jobs_table_source.hpp>
 #include <url_shortener/core/utils.hpp>
 
 namespace url_shortener
@@ -76,15 +75,14 @@ TableColumn make_column(std::string name,
 std::string to_lower_ascii(std::string value)
 {
     for (char& ch : value) {
-        ch = static_cast<char>(
-            std::tolower(static_cast<unsigned char>(ch)));
+        ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
     }
     return value;
 }
 
 /**
- * @brief Tests whether a job summary matches a case-insensitive free-text filter
- * on its `id` or `command`.
+ * @brief Tests whether a job summary matches a case-insensitive free-text
+ * filter on its `id` or `command`.
  *
  * Mirrors the two searchable columns (`id`, `command`); no other field is ever
  * consulted, so a `q` can never probe `args`, `args_digest`, `result_json` or a
@@ -110,7 +108,8 @@ bool matches_query(const JobSummary& record, const std::string& needle_lower)
  * instant.
  * @param record The job summary whose finish time is the key.
  * @return `record.finished_at` when present, otherwise
- * `system_clock::time_point::min()` (a non-terminal job orders first ascending).
+ * `system_clock::time_point::min()` (a non-terminal job orders first
+ * ascending).
  */
 std::chrono::system_clock::time_point finished_key(const JobSummary& record)
 {
@@ -201,13 +200,13 @@ std::string serialize_job_row(const JobSummary& record)
  *
  * The column list is a literal constant built once in the constructor, never
  * derived from a record, so the columns that exist are exactly the columns
- * `db.rows` may expose. Rows are flat scalar objects whose keys equal the column
- * names; `args`, `args_digest`, `result_json` and any failure *message* are
- * never projected. `writable()` is `false` (there is no typed write command for
- * jobs and no write path through `db.*`).
+ * `db.rows` may expose. Rows are flat scalar objects whose keys equal the
+ * column names; `args`, `args_digest`, `result_json` and any failure *message*
+ * are never projected. `writable()` is `false` (there is no typed write command
+ * for jobs and no write path through `db.*`).
  *
- * Thread-safety follows the backing @ref JobRunner, whose `list_summaries` takes
- * a metadata-only snapshot under the store's own lock (never copying any
+ * Thread-safety follows the backing @ref JobRunner, whose `list_summaries`
+ * takes a metadata-only snapshot under the store's own lock (never copying any
  * `result_json`, threat model T-109 / CWE-400); the source holds no mutable
  * state after construction.
  */
@@ -217,16 +216,17 @@ public:
     /**
      * @brief Builds the source over a runner.
      *
-     * Ownership: @p runner is borrowed, not owned. The reference is captured for
-     * this source's whole lifetime, so @p runner must outlive this object (the
-     * process-wide runner wired in at composition time, subtask 20, does).
+     * Ownership: @p runner is borrowed, not owned. The reference is captured
+     * for this source's whole lifetime, so @p runner must outlive this object
+     * (the process-wide runner wired in at composition time, subtask 20, does).
      *
      * @param runner The job runner every count and page is read from.
      */
-    explicit JobsTableSource(const JobRunner& runner) : m_runner_(runner)
+    explicit JobsTableSource(const JobRunner& runner)
+        : m_runner_(runner)
     {
-        // Literal, fixed column list (contract C6 / T-94): no args, args_digest,
-        // result or failure message column can ever exist here.
+        // Literal, fixed column list (contract C6 / T-94): no args,
+        // args_digest, result or failure message column can ever exist here.
         m_columns_ = {
             make_column("id", "string", true, true),
             make_column("command", "string", true, true),
@@ -303,10 +303,10 @@ public:
         // JobRunner::list_summaries call. SIZE_MAX as the limit returns every
         // record (newest first); active jobs are preserved, so this count can
         // exceed max_retained_jobs. Using the metadata-only listing means the
-        // store copies only the small JobSummary fields under its lock and never
-        // the up-to-~1 MiB result_json per record (threat model T-109 /
-        // CWE-400): browsing jobs can no longer transiently copy hundreds of MiB
-        // or stall workers on the store mutex.
+        // store copies only the small JobSummary fields under its lock and
+        // never the up-to-~1 MiB result_json per record (threat model T-109 /
+        // CWE-400): browsing jobs can no longer transiently copy hundreds of
+        // MiB or stall workers on the store mutex.
         JobSummaryPage snapshot = m_runner_.list_summaries(
             std::nullopt, 0, std::numeric_limits<std::size_t>::max());
         std::vector<JobSummary> records = std::move(snapshot.items);
@@ -330,7 +330,8 @@ public:
             const std::string& column = *query.sort;
             const bool descending = query.descending;
             std::stable_sort(
-                records.begin(), records.end(),
+                records.begin(),
+                records.end(),
                 [&column, descending](const JobSummary& a, const JobSummary& b)
                 {
                     return descending ? less_by_column(column, b, a)
@@ -365,8 +366,9 @@ private:
     ///< (see the constructor's ownership note).
     const JobRunner& m_runner_;
 
-    ///< The fixed `jobs` column list, built once in the constructor and returned
-    ///< by @ref columns; never derived from a record (contract C6 / T-94).
+    ///< The fixed `jobs` column list, built once in the constructor and
+    ///< returned by @ref columns; never derived from a record (contract C6 /
+    ///< T-94).
     std::vector<TableColumn> m_columns_;
 };
 

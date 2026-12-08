@@ -345,7 +345,8 @@ class CoverageGateCatalogParsingTest(unittest.TestCase):
         # command in their shared heading, so they are only attributed via the
         # inline backticked command before Errors:.
         self.assertEqual(
-            documented["link.disable"], {"not_found", "storage_failure"})
+            documented["link.disable"],
+            {"not_found", "slug_conflict", "storage_failure"})
         self.assertEqual(
             documented["link.restore"], {"not_found", "storage_failure"})
 

@@ -235,9 +235,9 @@ public:
                  std::size_t limit) const;
 
     /**
-     * @brief Returns a newest-first page of @ref JobSummary metadata, optionally
-     * filtered by state, without copying any record's `result_json` (delegates
-     * to @ref JobStore::list_summaries).
+     * @brief Returns a newest-first page of @ref JobSummary metadata,
+     * optionally filtered by state, without copying any record's `result_json`
+     * (delegates to @ref JobStore::list_summaries).
      *
      * The resource-safe listing for the paging/browse surfaces (`job.list`
      * items, the `jobs` `db.*` table): a single such request can touch every

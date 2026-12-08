@@ -27,8 +27,8 @@ enum class read_result
     too_long,
 
     ///< The line contained a NUL byte and is refused before any JSON parsing
-    ///< (framing table, threat model T-104); the physical line was consumed. The
-    ///< out-parameter is left empty.
+    ///< (framing table, threat model T-104); the physical line was consumed.
+    ///< The out-parameter is left empty.
     invalid,
 
     ///< The stream was exhausted with no pending partial line. The
@@ -46,18 +46,18 @@ enum class read_result
  * Wraps the shared @ref read_bounded_line primitive (subtask 07) with the
  * stream-oriented framing the NDJSON wire requires and nothing more: a hard
  * per-line size cap, tolerant line endings (`\n`, a preceding `\r` stripped, a
- * final line without a terminator), a first-line UTF-8 BOM rule, silent skipping
- * of blank/whitespace-only lines, and a NUL-byte rejection. It performs no JSON
- * parsing; the envelope parser downstream validates content.
+ * final line without a terminator), a first-line UTF-8 BOM rule, silent
+ * skipping of blank/whitespace-only lines, and a NUL-byte rejection. It
+ * performs no JSON parsing; the envelope parser downstream validates content.
  *
  * The framing is deliberately identical for every NDJSON transport (stdio now,
  * IPC later, constraint C2): the reader is not parameterized per transport.
  * Peak memory is bounded by `max_line_bytes` plus the stream's own buffer
- * regardless of input length - an arbitrarily long physical line is consumed and
- * dropped, never buffered (threat model T-103).
+ * regardless of input length - an arbitrarily long physical line is consumed
+ * and dropped, never buffered (threat model T-103).
  *
- * Not thread-safe: a single session owns one reader and calls @ref next from one
- * thread.
+ * Not thread-safe: a single session owns one reader and calls @ref next from
+ * one thread.
  */
 class NdjsonLineReader
 {
@@ -66,8 +66,8 @@ public:
      * @brief Binds a reader to a byte stream and a per-line byte cap.
      *
      * @param in The source stream, read forward one physical line per @ref next
-     * call. Treated as untrusted and never logged. The reference is captured and
-     * must outlive this reader (lifetime owned by the caller / session).
+     * call. Treated as untrusted and never logged. The reference is captured
+     * and must outlive this reader (lifetime owned by the caller / session).
      * @param max_line_bytes The maximum number of bytes a single logical line
      * may contribute before it is reported as @ref read_result::too_long;
      * callers pass `ServerConfig::max_request_body_bytes` (default 65536).
@@ -79,30 +79,32 @@ public:
      *
      * Loops over blank and whitespace-only physical lines (counting each toward
      * @ref line_number) so a caller only ever sees a content line or a verdict.
-     * On the first physical line a leading UTF-8 BOM is stripped; on later lines
-     * it is kept. A line containing a NUL byte is reported @ref
+     * On the first physical line a leading UTF-8 BOM is stripped; on later
+     * lines it is kept. A line containing a NUL byte is reported @ref
      * read_result::invalid and never returned as content.
      *
      * @param line Cleared on entry; filled with the content line's bytes only
-     * when the return value is @ref read_result::line. Left empty for every other
-     * result.
+     * when the return value is @ref read_result::line. Left empty for every
+     * other result.
      * @return @ref read_result::line on a content line; @ref
      * read_result::too_long when the physical line exceeded `max_line_bytes`
-     * (consumed and dropped); @ref read_result::invalid when the line held a NUL
-     * byte (consumed); @ref read_result::eof when the stream is exhausted; @ref
-     * read_result::io_error on a hard stream error that is not end of stream.
+     * (consumed and dropped); @ref read_result::invalid when the line held a
+     * NUL byte (consumed); @ref read_result::eof when the stream is exhausted;
+     * @ref read_result::io_error on a hard stream error that is not end of
+     * stream.
      */
     read_result next(std::string& line);
 
     /**
      * @brief The number of physical lines consumed from the stream so far.
      *
-     * Counts every physical line, including blank lines skipped by @ref next and
-     * lines reported as @ref read_result::too_long or @ref read_result::invalid,
-     * so a diagnostic can cite the real 1-based position of a line.
+     * Counts every physical line, including blank lines skipped by @ref next
+     * and lines reported as @ref read_result::too_long or @ref
+     * read_result::invalid, so a diagnostic can cite the real 1-based position
+     * of a line.
      *
-     * @return `0` before the first read; otherwise the 1-based index of the most
-     * recently consumed physical line.
+     * @return `0` before the first read; otherwise the 1-based index of the
+     * most recently consumed physical line.
      */
     std::size_t line_number() const noexcept;
 

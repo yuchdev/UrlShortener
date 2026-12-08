@@ -3,7 +3,6 @@
 #include <vector>
 
 #include <boost/test/unit_test.hpp>
-
 #include <url_shortener/app/link_backend.hpp>
 #include <url_shortener/commands/command_registry.hpp>
 #include <url_shortener/commands/envelope.hpp>
@@ -56,8 +55,9 @@ CommandRequest request(std::string command, std::string args_json)
 
 }  // namespace
 
-// Type: unit (ICommandClient::required_permission forwards to the registry, C8).
-// Scenario: with the real production registry (build_command_runtime) behind an
+// Type: unit (ICommandClient::required_permission forwards to the registry,
+// C8). Scenario: with the real production registry (build_command_runtime)
+// behind an
 //   InProcessClient, required_permission() returns exactly
 //   permission_name(registry.resolve_permission(request)) for every raising
 //   case -- link.list status=active/all/deleted and link.export with/without a

@@ -8,7 +8,6 @@
 #include <string>
 
 #include <boost/test/unit_test.hpp>
-
 #include <url_shortener/app/link_command_service.hpp>
 #include <url_shortener/core/utils.hpp>
 
@@ -26,7 +25,7 @@ LinkView makeView()
     view.slug = "my-slug";
     view.created_at = "2025-01-01T00:00:00Z";
     view.short_url = "http://sho.rt/my-slug";  // must not leak into the body
-    view.tags = {"ignored"};                    // must not leak into the body
+    view.tags = {"ignored"};  // must not leak into the body
     return view;
 }
 
@@ -34,9 +33,10 @@ LinkView makeView()
 
 // Type: unit (byte-exact field order, C3).
 // Scenario: a view with a null last_accessed_at serializes to the exact six-key
-//   lifetime body in the pinned order, with last_accessed_at as JSON null and no
-//   short_url/tags keys.
-// Boundaries: full-string equality, not substring; the key order is load-bearing
+//   lifetime body in the pinned order, with last_accessed_at as JSON null and
+//   no short_url/tags keys.
+// Boundaries: full-string equality, not substring; the key order is
+// load-bearing
 //   for REST parity.
 // On failure first check: did a field get added, reordered, or did
 //   last_accessed_at stop emitting bare null?
@@ -100,7 +100,8 @@ BOOST_AUTO_TEST_CASE(slug_is_escaped_via_json_string)
 }
 
 // Type: unit (counter boundaries 0 and UINT64_MAX).
-// Scenario: counters at their extreme values serialize as exact unsigned decimal
+// Scenario: counters at their extreme values serialize as exact unsigned
+// decimal
 //   with no overflow or sign.
 // Boundaries: UINT64_MAX (18446744073709551615) must print in full; a zero
 //   counter prints as 0.

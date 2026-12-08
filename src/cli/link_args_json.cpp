@@ -9,8 +9,6 @@
  * second `args_builder` (its documented safe use). No validation beyond
  * choosing JSON types happens here (contract C1).
  */
-#include <url_shortener/cli/link_args_json.hpp>
-
 #include <map>
 #include <optional>
 #include <string>
@@ -18,6 +16,7 @@
 
 #include <url_shortener/app/link_command_service.hpp>
 #include <url_shortener/cli/cli_parser.hpp>
+#include <url_shortener/cli/link_args_json.hpp>
 #include <url_shortener/commands/args_builder.hpp>
 #include <url_shortener/core/types.hpp>
 #include <url_shortener/core/utils.hpp>
@@ -133,7 +132,8 @@ std::string update_args_json(const app::UpdateLinkCommand& command)
         // (clear the expiry); inner value => set it.
         if (*command.expires_at) {
             builder.add_string("expires_at", **command.expires_at);
-        } else {
+        }
+        else {
             builder.add_null("expires_at");
         }
     }
@@ -147,8 +147,10 @@ std::string update_args_json(const app::UpdateLinkCommand& command)
     if (command.campaign) {
         // Same tri-state as expires_at: inner empty clears the campaign.
         if (*command.campaign) {
-            builder.add_raw("campaign", campaign_object_json(**command.campaign));
-        } else {
+            builder.add_raw("campaign",
+                            campaign_object_json(**command.campaign));
+        }
+        else {
             builder.add_null("campaign");
         }
     }
@@ -175,24 +177,24 @@ std::string stats_args_json(const app::GetLinkStatsQuery& query)
 std::string_view command_name_for(LinkCliVerb verb)
 {
     switch (verb) {
-    case LinkCliVerb::create:
-        return "link.create";
-    case LinkCliVerb::get:
-        return "link.get";
-    case LinkCliVerb::update:
-        return "link.update";
-    case LinkCliVerb::del:
-        return "link.delete";
-    case LinkCliVerb::enable:
-        return "link.enable";
-    case LinkCliVerb::disable:
-        return "link.disable";
-    case LinkCliVerb::restore:
-        return "link.restore";
-    case LinkCliVerb::preview:
-        return "link.preview";
-    case LinkCliVerb::stats:
-        return "link.stats";
+        case LinkCliVerb::create:
+            return "link.create";
+        case LinkCliVerb::get:
+            return "link.get";
+        case LinkCliVerb::update:
+            return "link.update";
+        case LinkCliVerb::del:
+            return "link.delete";
+        case LinkCliVerb::enable:
+            return "link.enable";
+        case LinkCliVerb::disable:
+            return "link.disable";
+        case LinkCliVerb::restore:
+            return "link.restore";
+        case LinkCliVerb::preview:
+            return "link.preview";
+        case LinkCliVerb::stats:
+            return "link.stats";
     }
     // UNREACHABLE: LinkCliVerb is a closed enum exhaustively handled above; the
     // no-default switch makes a new enumerator a compile-time prompt. Returning

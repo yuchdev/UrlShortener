@@ -1,0 +1,18 @@
+/*
+ * Tailwind CSS v4 entry point. Compiled at build time into a single
+ * same-origin stylesheet under /admin/assets/ (CSP: style-src 'self').
+ * Do not add remote @import/url() references (fonts, images) here.
+ */
+@import 'tailwindcss';
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  body {
+    @apply bg-slate-50 text-slate-900 antialiased;
+  }
+}

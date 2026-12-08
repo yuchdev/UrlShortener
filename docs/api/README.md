@@ -29,6 +29,8 @@ IDs, compatibility markers, placeholders, and documentation grouping.
 | POST | `/api/v1/jobs/{id}/cancel` | `post_api_v1_jobs_id_cancel` | Commands | - | - | - | Request cancellation of a job by id (gated by --command-api-enabled). |
 | POST | `/api/v1/short-urls` | `post_api_v1_short_urls` | Compatibility | - | Compatibility JSON object containing url and optional code fields. | compatibility alias | Compatibility alias for creating a short link. |
 | GET | `/api/v1/short-urls/{slug}` | `get_api_v1_short_urls_slug` | Compatibility | - | - | compatibility alias | Compatibility alias for fetching a link by slug. |
+| POST | `/api/v1/tracking/fingerprint` | `post_api_v1_tracking_fingerprint` | Tracking | - | JSON object with a slug and provider fingerprint payload; size-bounded, validated, and enqueued without a database read. | - | Public, unauthenticated fingerprint tracking ingest; available only when tracking is enabled with the admin console. |
+| POST | `/api/v1/tracking/redirect-beacon` | `post_api_v1_tracking_redirect_beacon` | Tracking | - | JSON object with a slug for a late sendBeacon()/fetch(keepalive) POST; size-bounded, validated, and enqueued. | - | Public, unauthenticated redirect-beacon tracking ingest; available only when tracking is enabled with the admin console. |
 | GET | `/r/{slug}` | `get_r_slug` | Redirects | - | - | - | Prefixed redirect to a link's target URL. |
 | GET | `/{slug}` | `get_slug` | Redirects | - | - | - | Root redirect to a link's target URL. |
 | GET | `/{path}` | `get_path` | Fallback | - | - | - | Fallback URI store read for arbitrary application paths. |

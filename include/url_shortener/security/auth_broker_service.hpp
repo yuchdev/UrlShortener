@@ -168,6 +168,37 @@ public:
     IntrospectResult introspectToken(const std::string& rawToken);
 
     /**
+     * @brief Validates the session for `rawToken` **without** bumping
+     * `last_used_at`, exposing the pre-bump activity timestamp.
+     *
+     * Identical validation to @ref introspectToken (session must be active,
+     * unexpired, unrevoked, and owned by a still-active user), but performs a
+     * pure read: the returned `IntrospectResult::session->lastUsedAt` is the
+     * value stored before the call, which an idle-timeout consumer needs to
+     * compute `now - lastUsedAt` (threat model 0002-01.0 T-130; @ref
+     * introspectToken rewrites `last_used_at = now` and so defeats any idle
+     * check). The caller records activity explicitly via @ref touchSession
+     * after its idle check passes. Writes an audit entry regardless of outcome.
+     * @param rawToken The raw (unhashed) session token to validate.
+     * @return `IntrospectResult` with `active == true`, `user`, and `session`
+     * (carrying the pre-bump `lastUsedAt`) populated when the token maps to a
+     * valid active session owned by an active user; `active == false` with
+     * both fields null otherwise.
+     */
+    IntrospectResult introspectTokenNoBump(const std::string& rawToken);
+
+    /**
+     * @brief Records activity on the session for `rawToken` by setting its
+     * `last_used_at` to the current time.
+     *
+     * Called by the admin middleware after an idle check against the pre-bump
+     * value (@ref introspectTokenNoBump) has passed. A no-op if no session
+     * with that token hash exists. Does not write an audit entry.
+     * @param rawToken The raw (unhashed) session token whose activity to bump.
+     */
+    void touchSession(const std::string& rawToken);
+
+    /**
      * @brief Revokes the session associated with `rawToken`, if any.
      *
      * Hashes the raw token and sets `revoked_at` on the matching

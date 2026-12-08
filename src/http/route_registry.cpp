@@ -20,6 +20,7 @@ constexpr char shortener_api_prefix[] = "/api/v1/links";
 constexpr char shortener_api_compat_prefix[] = "/api/v1/short-urls";
 constexpr char shortener_api_commands_prefix[] = "/api/v1/commands";
 constexpr char shortener_api_jobs_prefix[] = "/api/v1/jobs";
+constexpr char shortener_api_tracking_prefix[] = "/api/v1/tracking";
 constexpr char short_redirect_prefix[] = "/r/";
 
 bool startsWith(const std::string& value, const std::string& prefix)
@@ -39,6 +40,9 @@ std::string tagFor(const std::string& label, const std::string& path)
         || startsWith(path, shortener_api_jobs_prefix))
     {
         return "Commands";
+    }
+    if (startsWith(path, shortener_api_tracking_prefix)) {
+        return "Tracking";
     }
     if (startsWith(path, shortener_api_prefix)) {
         return "Links";
@@ -174,6 +178,15 @@ std::string requestBodyFor(const std::string& method, const std::string& path)
     if (method == "POST" && path == "/") {
         return "Raw URI-store value to associate with the root path.";
     }
+    if (method == "POST" && path == "/api/v1/tracking/fingerprint") {
+        return "JSON object with a slug and provider fingerprint payload; "
+               "size-bounded, validated, and enqueued without a database read.";
+    }
+    if (method == "POST" && path == "/api/v1/tracking/redirect-beacon") {
+        return "JSON object with a slug for a late "
+               "sendBeacon()/fetch(keepalive) "
+               "POST; size-bounded, validated, and enqueued.";
+    }
     return {};
 }
 
@@ -220,6 +233,17 @@ std::vector<RouteResponseDoc> responsesFor(const std::string& method,
                 {403, "Not authorized."},
                 {404, "Command API disabled or unknown job."},
                 {415, "Content-Type must be application/json."}};
+    }
+    if (path == "/api/v1/tracking/fingerprint"
+        || path == "/api/v1/tracking/redirect-beacon")
+    {
+        return {{204,
+                 "Accepted for best-effort processing (also returned when "
+                 "dropped on overflow or by the GPC/DNT backstop)."},
+                {400, "Invalid slug grammar, provider, or timestamp."},
+                {413, "Request body exceeds the tracking body cap."},
+                {415, "Content-Type must be application/json."},
+                {429, "Per-peer rate limit exceeded."}};
     }
     if (path == "/r/{slug}" || path == "/{slug}") {
         return {{301, "Permanent redirect."},
@@ -287,6 +311,9 @@ std::string routeLabelForTarget(const std::string& target)
         || startsWith(target, shortener_api_jobs_prefix))
     {
         return "api_commands";
+    }
+    if (startsWith(target, shortener_api_tracking_prefix)) {
+        return "api_tracking";
     }
     if (startsWith(target, shortener_api_prefix)
         || startsWith(target, shortener_api_compat_prefix))
@@ -417,6 +444,22 @@ const std::vector<RouteDescriptor>& registeredRoutes()
               "api_links",
               "Compatibility alias for fetching a link by slug.",
               true),
+
+        // Public tracking ingest (/api/v1/tracking); registered only when
+        // fingerprint tracking is enabled together with the admin console (ADR
+        // 0004 §10; Task 06.0 subtask 03). With tracking off these routes are
+        // not wired at all and a POST answers like an unmatched route.
+        route("POST",
+              "/api/v1/tracking/fingerprint",
+              "api_tracking",
+              "Public, unauthenticated fingerprint tracking ingest; available "
+              "only when tracking is enabled with the admin console."),
+        route(
+            "POST",
+            "/api/v1/tracking/redirect-beacon",
+            "api_tracking",
+            "Public, unauthenticated redirect-beacon tracking ingest; "
+            "available only when tracking is enabled with the admin console."),
 
         // Redirect endpoints.
         route("GET",

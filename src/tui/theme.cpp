@@ -67,30 +67,26 @@ const Theme k_mono = {
 
 const Theme& theme_for(ThemeName name)
 {
-    switch (name)
-    {
-    case ThemeName::light:
-        return k_light;
-    case ThemeName::mono:
-        return k_mono;
-    case ThemeName::dark:
-    default:
-        return k_dark;
+    switch (name) {
+        case ThemeName::light:
+            return k_light;
+        case ThemeName::mono:
+            return k_mono;
+        case ThemeName::dark:
+        default:
+            return k_dark;
     }
 }
 
 std::optional<ThemeName> parse_theme_name(const std::string& s)
 {
-    if (s == "dark")
-    {
+    if (s == "dark") {
         return ThemeName::dark;
     }
-    if (s == "light")
-    {
+    if (s == "light") {
         return ThemeName::light;
     }
-    if (s == "mono")
-    {
+    if (s == "mono") {
         return ThemeName::mono;
     }
     return std::nullopt;

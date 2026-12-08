@@ -8,21 +8,21 @@
  *   Subtask 15 re-points the nine `link <verb>` commands from direct
  *   `LinkCommandService` calls to one `commands::CommandRegistry::execute`, so
  *   CLI sugar, `cmd`, REST and the TUI run the same descriptor/handler. These
- *   tests drive `DispatchLinkCommand` directly, capture std::cout AND std::cerr,
- *   and assert the contract C4 observables are unchanged: one serializer line on
- *   stdout for success, a `"<verb> failed: <detail>"` line on stderr for
- *   failure, empty stdout on every failure, and the shared-table exit code. They
- *   also pin decision log D14: a successful mutating verb must leave stderr
- *   completely empty (no `command_audit` line leaks from the runtime's audit
- *   sink), and prove the CLI sugar and `cmd` produce the same `result` for the
- *   same link.
+ *   tests drive `DispatchLinkCommand` directly, capture std::cout AND
+ * std::cerr, and assert the contract C4 observables are unchanged: one
+ * serializer line on stdout for success, a `"<verb> failed: <detail>"` line on
+ * stderr for failure, empty stdout on every failure, and the shared-table exit
+ * code. They also pin decision log D14: a successful mutating verb must leave
+ * stderr completely empty (no `command_audit` line leaks from the runtime's
+ * audit sink), and prove the CLI sugar and `cmd` produce the same `result` for
+ * the same link.
  *
  * Boundaries:
  *   - Success per verb equals the shared REST serializer's output; mutating
  *     verbs (create/update/delete/enable/disable/restore) leave stderr empty.
  *   - Failure classes: not_found -> 1, invalid_url/invalid_slug/reserved_slug/
- *     invalid stats input -> 2, slug_conflict -> 3, storage_failure -> 4; stdout
- *     stays empty on all of them.
+ *     invalid stats input -> 2, slug_conflict -> 3, storage_failure -> 4;
+ * stdout stays empty on all of them.
  *   - `ExitCodeForAppError` maps every `AppErrorCode` through the one shared
  *     error table (01.0/02).
  *
@@ -30,16 +30,14 @@
  *   - That `DispatchLinkCommand` initializes one-shot logging as *disabled*
  *     before executing (D14) so the audit sink never writes to stderr.
  *   - That the fallback runtime and the legacy factory bind to the SAME
- *     process-wide `LinkBackend::store()`, so a create then a read in one process
- *     observe the same link (every case shares that singleton; reused slugs
+ *     process-wide `LinkBackend::store()`, so a create then a read in one
+ * process observe the same link (every case shares that singleton; reused slugs
  *     collide, so each case uses a unique slug).
  *   - That `link_command_dispatch.cpp` includes nothing under http/ and never
- *     constructs an `HttpServer`/`io_context` (architecture invariant; this test
- *     binary links the common library and references none of them).
+ *     constructs an `HttpServer`/`io_context` (architecture invariant; this
+ * test binary links the common library and references none of them).
  */
 #define BOOST_TEST_MODULE LinkDispatchViaRegistry
-#include <boost/test/unit_test.hpp>
-
 #include <memory>
 #include <optional>
 #include <ostream>
@@ -47,6 +45,7 @@
 #include <streambuf>
 #include <string>
 
+#include <boost/test/unit_test.hpp>
 #include <url_shortener/app/app_error.hpp>
 #include <url_shortener/app/link_backend.hpp>
 #include <url_shortener/app/link_command_service.hpp>
@@ -67,7 +66,8 @@ class StreamCapture
 {
 public:
     explicit StreamCapture(std::ostream& stream)
-        : m_stream_(stream), m_previous_(stream.rdbuf(m_buffer_.rdbuf()))
+        : m_stream_(stream)
+        , m_previous_(stream.rdbuf(m_buffer_.rdbuf()))
     {
     }
 
@@ -130,7 +130,7 @@ LinkCliCommand makeUpdateDisable(const std::string& slug)
     return command;
 }
 
-template <typename Dto>
+template<typename Dto>
 LinkCliCommand makeLifecycle(LinkCliVerb verb, const std::string& slug)
 {
     Dto payload;
@@ -141,8 +141,10 @@ LinkCliCommand makeLifecycle(LinkCliVerb verb, const std::string& slug)
     return command;
 }
 
-LinkCliCommand makeStats(const std::string& slug, const std::string& from,
-                         const std::string& to, const std::string& bucket)
+LinkCliCommand makeStats(const std::string& slug,
+                         const std::string& from,
+                         const std::string& to,
+                         const std::string& bucket)
 {
     app::GetLinkStatsQuery payload;
     payload.slug = slug;
@@ -239,10 +241,10 @@ BOOST_AUTO_TEST_CASE(create_success_one_line_empty_stderr)
     {
         StreamCapture out(std::cout);
         StreamCapture err(std::cerr);
-        BOOST_CHECK_EQUAL(url_shortener::cli::DispatchLinkCommand(
-                              makeCreate("reg_create", "https://e.com/a"),
-                              config),
-                          0);
+        BOOST_CHECK_EQUAL(
+            url_shortener::cli::DispatchLinkCommand(
+                makeCreate("reg_create", "https://e.com/a"), config),
+            0);
         out_text = out.str();
         err_text = err.str();
     }
@@ -344,12 +346,11 @@ BOOST_AUTO_TEST_CASE(enable_disable_success_empty_stderr)
         {
             StreamCapture out(std::cout);
             StreamCapture err(std::cerr);
-            BOOST_CHECK_EQUAL(
-                url_shortener::cli::DispatchLinkCommand(
-                    makeLifecycle<app::SetLinkEnabledCommand>(verb,
-                                                              "reg_toggle"),
-                    config),
-                0);
+            BOOST_CHECK_EQUAL(url_shortener::cli::DispatchLinkCommand(
+                                  makeLifecycle<app::SetLinkEnabledCommand>(
+                                      verb, "reg_toggle"),
+                                  config),
+                              0);
             out_text = out.str();
             err_text = err.str();
         }
@@ -369,12 +370,11 @@ BOOST_AUTO_TEST_CASE(delete_success_one_line_empty_stderr)
     {
         StreamCapture out(std::cout);
         StreamCapture err(std::cerr);
-        BOOST_CHECK_EQUAL(
-            url_shortener::cli::DispatchLinkCommand(
-                makeLifecycle<app::DeleteLinkCommand>(LinkCliVerb::del,
-                                                      "reg_delete"),
-                config),
-            0);
+        BOOST_CHECK_EQUAL(url_shortener::cli::DispatchLinkCommand(
+                              makeLifecycle<app::DeleteLinkCommand>(
+                                  LinkCliVerb::del, "reg_delete"),
+                              config),
+                          0);
         out_text = out.str();
         err_text = err.str();
     }
@@ -396,12 +396,11 @@ BOOST_AUTO_TEST_CASE(restore_success_matches_and_empty_stderr)
     {
         StreamCapture out(std::cout);
         StreamCapture err(std::cerr);
-        BOOST_REQUIRE_EQUAL(
-            url_shortener::cli::DispatchLinkCommand(
-                makeLifecycle<app::DeleteLinkCommand>(LinkCliVerb::del,
-                                                      "reg_restore"),
-                config),
-            0);
+        BOOST_REQUIRE_EQUAL(url_shortener::cli::DispatchLinkCommand(
+                                makeLifecycle<app::DeleteLinkCommand>(
+                                    LinkCliVerb::del, "reg_restore"),
+                                config),
+                            0);
     }
 
     std::string out_text;
@@ -409,12 +408,11 @@ BOOST_AUTO_TEST_CASE(restore_success_matches_and_empty_stderr)
     {
         StreamCapture out(std::cout);
         StreamCapture err(std::cerr);
-        BOOST_CHECK_EQUAL(
-            url_shortener::cli::DispatchLinkCommand(
-                makeLifecycle<app::RestoreLinkCommand>(LinkCliVerb::restore,
-                                                       "reg_restore"),
-                config),
-            0);
+        BOOST_CHECK_EQUAL(url_shortener::cli::DispatchLinkCommand(
+                              makeLifecycle<app::RestoreLinkCommand>(
+                                  LinkCliVerb::restore, "reg_restore"),
+                              config),
+                          0);
         out_text = out.str();
         err_text = err.str();
     }
@@ -534,9 +532,10 @@ BOOST_AUTO_TEST_CASE(create_duplicate_slug_exit3_empty_stdout)
     {
         StreamCapture out(std::cout);
         StreamCapture err(std::cerr);
-        BOOST_CHECK_EQUAL(url_shortener::cli::DispatchLinkCommand(
-                              makeCreate("reg_dupe", "https://e.com/b"), config),
-                          3);
+        BOOST_CHECK_EQUAL(
+            url_shortener::cli::DispatchLinkCommand(
+                makeCreate("reg_dupe", "https://e.com/b"), config),
+            3);
         out_text = out.str();
     }
     BOOST_CHECK(out_text.empty());
@@ -560,8 +559,8 @@ BOOST_AUTO_TEST_CASE(lifecycle_and_read_unknown_slug_exit1)
     };
 
     check_exit1(makeUpdateDisable("reg_none"));
-    check_exit1(makeLifecycle<app::DeleteLinkCommand>(LinkCliVerb::del,
-                                                      "reg_none"));
+    check_exit1(
+        makeLifecycle<app::DeleteLinkCommand>(LinkCliVerb::del, "reg_none"));
     check_exit1(makeLifecycle<app::SetLinkEnabledCommand>(LinkCliVerb::enable,
                                                           "reg_none"));
     check_exit1(makeLifecycle<app::SetLinkEnabledCommand>(LinkCliVerb::disable,
@@ -606,13 +605,13 @@ BOOST_AUTO_TEST_CASE(stats_invalid_timestamp_and_bucket_exit2)
             err_text = err.str();
         }
         BOOST_CHECK(out_text.empty());
-        BOOST_CHECK_EQUAL(
-            err_text, "stats failed: " + expected.error.detail + "\n");
+        BOOST_CHECK_EQUAL(err_text,
+                          "stats failed: " + expected.error.detail + "\n");
         BOOST_CHECK_EQUAL(
             url_shortener::cli::ExitCodeForAppError(expected.error.code), 2);
     };
 
-    expect_failure("not-an-epoch", "1800000000", "day");   // invalid timestamp
+    expect_failure("not-an-epoch", "1800000000", "day");  // invalid timestamp
     expect_failure("1700000000", "1800000000", "minute");  // invalid bucket
 }
 
@@ -635,9 +634,10 @@ BOOST_AUTO_TEST_CASE(storage_failure_exit4_empty_stdout)
     {
         StreamCapture out(std::cout);
         StreamCapture err(std::cerr);
-        BOOST_CHECK_EQUAL(url_shortener::cli::DispatchLinkCommand(
-                              makeCreate("reg_fail", "https://e.com/a"), config),
-                          4);
+        BOOST_CHECK_EQUAL(
+            url_shortener::cli::DispatchLinkCommand(
+                makeCreate("reg_fail", "https://e.com/a"), config),
+            4);
         out_text = out.str();
     }
     BOOST_CHECK(out_text.empty());
@@ -677,8 +677,9 @@ BOOST_AUTO_TEST_CASE(cmd_and_link_get_produce_same_result)
         sugar_out = out.str();
     }
 
-    // `cmd link.get --raw` prints only the envelope's `result` (the same handler
-    // output), so the two transports must be byte-identical for the same link.
+    // `cmd link.get --raw` prints only the envelope's `result` (the same
+    // handler output), so the two transports must be byte-identical for the
+    // same link.
     CmdCliCommand cmd;
     cmd.command = "link.get";
     cmd.json_args = "{\"slug\":\"reg_parity\"}";
@@ -687,10 +688,9 @@ BOOST_AUTO_TEST_CASE(cmd_and_link_get_produce_same_result)
     std::istringstream in;
     std::ostringstream cmd_out;
     std::ostringstream cmd_err;
-    BOOST_CHECK_EQUAL(
-        url_shortener::cli::DispatchCmdCommand(cmd, config, in, cmd_out,
-                                               cmd_err),
-        0);
+    BOOST_CHECK_EQUAL(url_shortener::cli::DispatchCmdCommand(
+                          cmd, config, in, cmd_out, cmd_err),
+                      0);
     BOOST_CHECK_EQUAL(sugar_out, cmd_out.str());
 }
 
@@ -705,9 +705,10 @@ BOOST_AUTO_TEST_CASE(base_domain_flows_into_short_url)
     {
         StreamCapture out(std::cout);
         StreamCapture err(std::cerr);
-        BOOST_CHECK_EQUAL(url_shortener::cli::DispatchLinkCommand(
-                              makeCreate("reg_base", "https://e.com/a"), config),
-                          0);
+        BOOST_CHECK_EQUAL(
+            url_shortener::cli::DispatchLinkCommand(
+                makeCreate("reg_base", "https://e.com/a"), config),
+            0);
         out_text = out.str();
     }
     BOOST_CHECK(out_text.find("http://custom.example") != std::string::npos);

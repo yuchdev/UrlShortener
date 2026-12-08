@@ -162,6 +162,15 @@ BOOST_AUTO_TEST_CASE(forbidden_auth_table_names_rejected)
         "service_clients",
         "auth_audit_log",
         "user_credentials",
+        "admin_audit_log",
+        // The six identity/tracking tables (Task 05.0, T-176): never browsable
+        // through db.rows (HMAC join keys / re-identifiable PII).
+        "visitor_profile",
+        "fingerprint",
+        "fingerprint_signal",
+        "fingerprint_regeneration_event",
+        "ip_address",
+        "tracking_event",
     };
 
     for (const std::string& name : forbidden) {

@@ -416,6 +416,85 @@ std::string derive_audit_outcome(const CommandResponse& response, bool dry_run)
 }
 
 /**
+ * @brief Derives the sorted, de-duplicated, capped list of supplied top-level
+ * argument NAMES for a mutating command's audit record (ruling a, finding 1).
+ *
+ * Values-free by construction: it scans @p args_json with the one sanctioned
+ * scanner and reads only the member KEYS - never a value. The addressing
+ * arguments `slug`/`id` are excluded (they are already the audit `target`);
+ * every remaining key must match the `[a-z][a-z0-9_]*` argument-name grammar
+ * (so a hostile key cannot reach the record), and the result is sorted,
+ * de-duplicated and bounded in both count and total byte length (CWE-770/
+ * T-144). It runs for every outcome (success, denial, validation failure), so
+ * it does not depend on the validated argument view, which a denial or a parse
+ * failure never produces.
+ *
+ * @param args_json The request's raw `args` object text (untrusted; only its
+ * keys are read, never a value).
+ * @return The capped, sorted field names; empty when the args are malformed or
+ * carry no non-addressing argument.
+ */
+std::vector<std::string> audit_field_names(std::string_view args_json)
+{
+    // Cap the recorded set so a hostile caller cannot bloat a row / log line.
+    constexpr std::size_t k_max_names = 32;
+    constexpr std::size_t k_max_total_bytes = 256;
+
+    const auto is_audit_field_name = [](const std::string& name)
+    {
+        if (name.empty() || name.front() < 'a' || name.front() > 'z') {
+            return false;
+        }
+        for (char c : name) {
+            const bool ok =
+                (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_';
+            if (!ok) {
+                return false;
+            }
+        }
+        return true;
+    };
+
+    std::vector<std::string> names;
+    const scan_result scan = scan_object(args_json);
+    if (!scan.ok) {
+        return names;  // malformed args carry no field names
+    }
+    for (const json_member& member : scan.members) {
+        if (member.key == "slug" || member.key == "id"
+            || member.key == "username")
+        {
+            // Addressing argument: already captured as the target. `username`
+            // addresses `user.*` (T-203), joining `slug`/`id` so a user row's
+            // metadata_json records only the non-addressing field NAMES
+            // (e.g. `["password","role"]`), never the username and never a
+            // value.
+            continue;
+        }
+        if (!is_audit_field_name(member.key)) {
+            continue;  // never let a hostile key reach the record
+        }
+        names.push_back(member.key);
+    }
+    std::sort(names.begin(), names.end());
+    names.erase(std::unique(names.begin(), names.end()), names.end());
+
+    // Bound count and total length; drop the overflow deterministically.
+    std::vector<std::string> capped;
+    std::size_t total = 0;
+    for (std::string& name : names) {
+        if (capped.size() >= k_max_names
+            || total + name.size() > k_max_total_bytes)
+        {
+            break;
+        }
+        total += name.size();
+        capped.push_back(std::move(name));
+    }
+    return capped;
+}
+
+/**
  * @brief Checks that every `default_value` in an argument list (including
  * nested `object` fields) is exactly one well-formed JSON value.
  *
@@ -475,10 +554,24 @@ bool CommandRegistry::is_valid_descriptor(const CommandDescriptor& descriptor,
     }
 
     std::set<std::string_view> seen_arg_names;
+    bool has_secret_arg = false;
     for (const ArgSpec& arg : descriptor.args) {
         if (!seen_arg_names.insert(arg.name).second) {
             return fail("duplicate arg name");
         }
+        if (arg.secret) {
+            has_secret_arg = true;
+        }
+    }
+
+    // A secret argument value must never reach `args_digest`/`JobRunner` state
+    // (threat model T-188), so it is forbidden on a job or async-capable
+    // descriptor. `user.*` are all `sync`, so this is a registration guard
+    // rail, not a runtime path.
+    if (has_secret_arg
+        && (descriptor.kind == ExecutionKind::job || descriptor.async_capable))
+    {
+        return fail("secret arg on job/async descriptor");
     }
 
     // command.list embeds each default verbatim; a malformed token would turn
@@ -559,7 +652,8 @@ void CommandRegistry::set_audit_sink(std::shared_ptr<IAuditSink> sink)
 void CommandRegistry::emit_audit(const CommandDescriptor& descriptor,
                                  const CallerContext& caller,
                                  std::string outcome,
-                                 std::string target) const
+                                 std::string target,
+                                 std::vector<std::string> fields) const
 {
     if (!m_audit) {
         return;
@@ -576,6 +670,9 @@ void CommandRegistry::emit_audit(const CommandDescriptor& descriptor,
     }
     record.target = std::move(target);
     record.outcome = std::move(outcome);
+    // The supplied argument NAMES (never values), already sorted/capped by
+    // audit_field_names; lets a reviewer tell a disable from a tag edit (C6).
+    record.fields = std::move(fields);
 
     // The sink is noexcept by contract; wrap anyway so a throwing fake can
     // never alter the response (threat model T-14).
@@ -742,7 +839,8 @@ CommandResponse CommandRegistry::execute(const CallerContext& caller,
             emit_audit(*descriptor,
                        caller,
                        derive_audit_outcome(response, audit_dry_run),
-                       std::move(target));
+                       std::move(target),
+                       audit_field_names(request.args_json));
         } catch (...) {
             // Audit is best-effort under allocation failure; the response
             // stands.

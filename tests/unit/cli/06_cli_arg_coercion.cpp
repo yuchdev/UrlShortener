@@ -6,19 +6,22 @@
  * Scenario: the coercer turns the shell-friendly repeated `--arg name=value`
  * form into the typed `args` JSON object a command expects, using only the
  * command's `ArgSpec` list as the schema; it chooses the JSON *type* and never
- * validates domain rules (the registry does). Every produced object is re-scanned
- * with the 01.0 `scan_object` to prove it is text the real ingress parser accepts.
+ * validates domain rules (the registry does). Every produced object is
+ * re-scanned with the 01.0 `scan_object` to prove it is text the real ingress
+ * parser accepts.
  *
- * Boundaries: integer tokens follow the shared REST rule `^[0-9]{1,18}$` (leading
- * zeros stripped, base 10, never octal, no sign); booleans accept only
- * `true`/`false`; `string_list` repeats a name and is kept literal; dotted names
- * build `string_map`/`object` members; a `nullable` arg with `null` clears;
- * unknown names and wrong-typed scalars fall back to JSON strings so the registry
- * reports them. Error strings are fixed and never echo the supplied value.
+ * Boundaries: integer tokens follow the shared REST rule `^[0-9]{1,18}$`
+ * (leading zeros stripped, base 10, never octal, no sign); booleans accept only
+ * `true`/`false`; `string_list` repeats a name and is kept literal; dotted
+ * names build `string_map`/`object` members; a `nullable` arg with `null`
+ * clears; unknown names and wrong-typed scalars fall back to JSON strings so
+ * the registry reports them. Error strings are fixed and never echo the
+ * supplied value.
  *
  * On failure first check: whether `coerce_args` grouped the pairs by name in
- * first-seen order and whether the chosen JSON type matches the arg's `ArgType`;
- * a `scan_object` rejection means the emitted text is malformed JSON.
+ * first-seen order and whether the chosen JSON type matches the arg's
+ * `ArgType`; a `scan_object` rejection means the emitted text is malformed
+ * JSON.
  *
  * Milestone 0006, Task 04.0, subtask 11 (threat model T-77/T-78).
  */
@@ -28,7 +31,6 @@
 #include <vector>
 
 #include <boost/test/unit_test.hpp>
-
 #include <url_shortener/cli/arg_coercion.hpp>
 #include <url_shortener/commands/arg_spec.hpp>
 #include <url_shortener/commands/error_codes.hpp>
@@ -55,7 +57,7 @@ namespace
 /// Builds a one-entry pair list for a single `--arg name=value`.
 std::vector<arg_pair> one(std::string name, std::string value)
 {
-    return {arg_pair{std::move(name), std::move(value)}};
+    return {arg_pair {std::move(name), std::move(value)}};
 }
 
 /// Coerces @p pairs against @p specs, requiring success, and returns the text.
@@ -67,9 +69,8 @@ std::string coerce_ok(const std::vector<ArgSpec>& specs,
     const bool ok = coerce_args(specs, pairs, &json, &error);
     BOOST_REQUIRE_MESSAGE(ok, "coerce_args failed unexpectedly: " << error);
     scan_result scan = scan_object(json);
-    BOOST_REQUIRE_MESSAGE(scan.ok,
-                          "scan_object rejected '" << json << "': "
-                                                   << scan.error);
+    BOOST_REQUIRE_MESSAGE(
+        scan.ok, "scan_object rejected '" << json << "': " << scan.error);
     return json;
 }
 
@@ -122,8 +123,8 @@ ArgSpec scalar_spec(std::string name, ArgType type, bool nullable = false)
 std::vector<ArgSpec> link_create_specs()
 {
     ArgSpec campaign = scalar_spec("campaign", ArgType::object, true);
-    for (const char* f :
-         {"name", "source", "medium", "term", "content", "id"}) {
+    for (const char* f : {"name", "source", "medium", "term", "content", "id"})
+    {
         campaign.fields.push_back(scalar_spec(f, ArgType::string));
     }
     return {scalar_spec("target_url", ArgType::string),
@@ -159,7 +160,8 @@ BOOST_AUTO_TEST_CASE(split_at_first_equals)
     BOOST_CHECK_EQUAL(out.value, "");
 }
 
-// Type: unit (invalid input). A token lacking '=' -> the caller maps to bad_pair.
+// Type: unit (invalid input). A token lacking '=' -> the caller maps to
+// bad_pair.
 BOOST_AUTO_TEST_CASE(split_rejects_missing_equals_and_empty_name)
 {
     arg_pair out;
@@ -180,8 +182,8 @@ BOOST_AUTO_TEST_CASE(scalar_valid_values_per_type)
     const std::string s = coerce_ok(specs, one("slug", "a"));
     BOOST_CHECK_EQUAL(raw_of(s, "slug"), "\"a\"");
 
-    const std::string i = coerce_ok({scalar_spec("limit", ArgType::integer)},
-                                    one("limit", "10"));
+    const std::string i =
+        coerce_ok({scalar_spec("limit", ArgType::integer)}, one("limit", "10"));
     BOOST_CHECK(kind_of(i, "limit") == json_kind::number);
     BOOST_CHECK_EQUAL(raw_of(i, "limit"), "10");
 
@@ -215,7 +217,8 @@ BOOST_AUTO_TEST_CASE(integer_edge_cases)
 
     // Rejected -> emitted as JSON string so the registry reports wrong_type.
     for (const char* bad :
-         {"-1", "+1", "1.5", "1234567890123456789", "", "12a", " 5"}) {
+         {"-1", "+1", "1.5", "1234567890123456789", "", "12a", " 5"})
+    {
         const std::string json = coerce_ok(specs, one("n", bad));
         BOOST_CHECK_MESSAGE(kind_of(json, "n") == json_kind::string,
                             "expected string fallback for '" << bad << "'");
@@ -233,9 +236,9 @@ BOOST_AUTO_TEST_CASE(boolean_edge_cases)
     BOOST_CHECK(kind_of(coerce_ok(specs, one("b", "false")), "b")
                 == json_kind::boolean);
     for (const char* bad : {"True", "FALSE", "1", "0", "yes"}) {
-        BOOST_CHECK_MESSAGE(kind_of(coerce_ok(specs, one("b", bad)), "b")
-                                == json_kind::string,
-                            "expected string fallback for '" << bad << "'");
+        BOOST_CHECK_MESSAGE(
+            kind_of(coerce_ok(specs, one("b", bad)), "b") == json_kind::string,
+            "expected string fallback for '" << bad << "'");
     }
 }
 
@@ -246,10 +249,11 @@ BOOST_AUTO_TEST_CASE(boolean_edge_cases)
 // Type: unit (normal). Repeating the name builds a JSON array in order.
 BOOST_AUTO_TEST_CASE(string_list_repeated_single_and_literal)
 {
-    const std::vector<ArgSpec> specs = {scalar_spec("tags", ArgType::string_list)};
+    const std::vector<ArgSpec> specs = {
+        scalar_spec("tags", ArgType::string_list)};
 
     const std::string many =
-        coerce_ok(specs, {arg_pair{"tags", "a"}, arg_pair{"tags", "b"}});
+        coerce_ok(specs, {arg_pair {"tags", "a"}, arg_pair {"tags", "b"}});
     BOOST_CHECK_EQUAL(raw_of(many, "tags"), "[\"a\",\"b\"]");
 
     BOOST_CHECK_EQUAL(raw_of(coerce_ok(specs, one("tags", "x")), "tags"),
@@ -273,9 +277,9 @@ BOOST_AUTO_TEST_CASE(dotted_map_and_object)
 {
     const auto specs = link_create_specs();
 
-    const std::string m =
-        coerce_ok(specs, {arg_pair{"metadata.utm", "email"},
-                          arg_pair{"metadata.src", "newsletter"}});
+    const std::string m = coerce_ok(specs,
+                                    {arg_pair {"metadata.utm", "email"},
+                                     arg_pair {"metadata.src", "newsletter"}});
     // std::map sorts keys, so src precedes utm.
     BOOST_CHECK_EQUAL(raw_of(m, "metadata"),
                       "{\"src\":\"newsletter\",\"utm\":\"email\"}");
@@ -288,10 +292,10 @@ BOOST_AUTO_TEST_CASE(dotted_map_and_object)
 BOOST_AUTO_TEST_CASE(dotted_duplicate_and_empty_key)
 {
     const auto specs = link_create_specs();
-    BOOST_CHECK_EQUAL(
-        coerce_err(specs, {arg_pair{"metadata.k", "1"}, arg_pair{"metadata.k",
-                                                                  "2"}}),
-        "map_entry_duplicate");
+    BOOST_CHECK_EQUAL(coerce_err(specs,
+                                 {arg_pair {"metadata.k", "1"},
+                                  arg_pair {"metadata.k", "2"}}),
+                      "map_entry_duplicate");
     BOOST_CHECK_EQUAL(coerce_err(specs, one("metadata.", "v")),
                       "map_entry_empty");
 }
@@ -315,8 +319,9 @@ BOOST_AUTO_TEST_CASE(null_value_by_nullability)
 {
     const std::vector<ArgSpec> nullable = {
         scalar_spec("campaign", ArgType::object, /*nullable=*/true)};
-    BOOST_CHECK(kind_of(coerce_ok(nullable, one("campaign", "null")), "campaign")
-                == json_kind::null);
+    BOOST_CHECK(
+        kind_of(coerce_ok(nullable, one("campaign", "null")), "campaign")
+        == json_kind::null);
 
     const std::vector<ArgSpec> plain = {scalar_spec("slug", ArgType::string)};
     BOOST_CHECK(kind_of(coerce_ok(plain, one("slug", "null")), "slug")
@@ -331,7 +336,8 @@ BOOST_AUTO_TEST_CASE(null_value_by_nullability)
 BOOST_AUTO_TEST_CASE(value_bytes_round_trip)
 {
     const std::vector<ArgSpec> specs = {scalar_spec("slug", ArgType::string)};
-    const std::string payload = "a=\"b\\c\n\xC3\xA9";  // =, quote, backslash, NL, UTF-8
+    const std::string payload =
+        "a=\"b\\c\n\xC3\xA9";  // =, quote, backslash, NL, UTF-8
     const std::string json = coerce_ok(specs, one("slug", payload));
     const std::string raw = raw_of(json, "slug");
     auto decoded = decode_json_string(raw);
@@ -353,12 +359,13 @@ BOOST_AUTO_TEST_CASE(bad_names_rejected)
     }
 }
 
-// Type: unit (invalid input). A repeated non-list scalar name -> duplicate_name.
+// Type: unit (invalid input). A repeated non-list scalar name ->
+// duplicate_name.
 BOOST_AUTO_TEST_CASE(duplicate_scalar_name_rejected)
 {
     const std::vector<ArgSpec> specs = {scalar_spec("slug", ArgType::string)};
     BOOST_CHECK_EQUAL(
-        coerce_err(specs, {arg_pair{"slug", "a"}, arg_pair{"slug", "b"}}),
+        coerce_err(specs, {arg_pair {"slug", "a"}, arg_pair {"slug", "b"}}),
         "duplicate_name");
 }
 
@@ -370,7 +377,7 @@ BOOST_AUTO_TEST_CASE(duplicate_scalar_name_rejected)
 BOOST_AUTO_TEST_CASE(empty_specs_emit_strings)
 {
     const std::string json =
-        coerce_ok({}, {arg_pair{"limit", "10"}, arg_pair{"enabled", "true"}});
+        coerce_ok({}, {arg_pair {"limit", "10"}, arg_pair {"enabled", "true"}});
     BOOST_CHECK(kind_of(json, "limit") == json_kind::string);
     BOOST_CHECK(kind_of(json, "enabled") == json_kind::string);
 }
@@ -416,16 +423,19 @@ BOOST_AUTO_TEST_CASE(link_create_coercion_validates)
 {
     const auto specs = link_create_specs();
     const std::vector<arg_pair> pairs = {
-        arg_pair{"target_url", "https://a.example"}, arg_pair{"slug", "a"},
-        arg_pair{"tags", "x"},                       arg_pair{"tags", "y"},
-        arg_pair{"metadata.k", "v"},                 arg_pair{"campaign.name", "n"}};
+        arg_pair {"target_url", "https://a.example"},
+        arg_pair {"slug", "a"},
+        arg_pair {"tags", "x"},
+        arg_pair {"tags", "y"},
+        arg_pair {"metadata.k", "v"},
+        arg_pair {"campaign.name", "n"}};
 
     const std::string json = coerce_ok(specs, pairs);
     ArgsView view;
     CommandError error;
     const bool ok = validate_args(specs, json, &view, &error);
-    BOOST_REQUIRE_MESSAGE(ok, "validate_args rejected coerced link.create: "
-                                  << error.message);
+    BOOST_REQUIRE_MESSAGE(
+        ok, "validate_args rejected coerced link.create: " << error.message);
     BOOST_CHECK_EQUAL(view.get_string("target_url").value_or(""),
                       "https://a.example");
     auto tags = view.get_string_list("tags");

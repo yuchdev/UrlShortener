@@ -369,6 +369,7 @@ set(URL_SHORTENER_SOURCES
       tests/unit/app/47_click_events_table_source.cpp
       tests/unit/app/48_system_info.cpp
       tests/unit/app/60_link_command_service_replace_target.cpp
+      tests/unit/app/61_stats_overlay_regression.cpp
   )
 
   set(CLI_UNIT_SOURCES
@@ -384,6 +385,8 @@ set(URL_SHORTENER_SOURCES
       tests/unit/cli/10_link_dispatch_via_registry.cpp
       tests/unit/cli/11_cli_parser_command_api_flags.cpp
       tests/unit/cli/12_dispatch_null_runtime.cpp
+      tests/unit/cli/13_cli_parser_http_bind_address.cpp
+      tests/unit/cli/14_cli_parser_admin_audit_retention.cpp
       tests/unit/cli/20_cli_parser_serve_stdio.cpp
       tests/unit/cli/21_serve_stdio_dispatch.cpp
       tests/unit/cli/30_cli_parser_tui_mode.cpp
@@ -438,6 +441,7 @@ set(URL_SHORTENER_SOURCES
       ${CMAKE_CURRENT_SOURCE_DIR}/src/security/auth_audit_log_repository.cpp
       ${CMAKE_CURRENT_SOURCE_DIR}/src/security/first_admin_bootstrap.cpp
       ${CMAKE_CURRENT_SOURCE_DIR}/src/security/user_management_service.cpp
+      ${CMAKE_CURRENT_SOURCE_DIR}/src/security/username_grammar.cpp
       ${CMAKE_CURRENT_SOURCE_DIR}/src/security/auth_broker_service.cpp
   )
 
@@ -449,6 +453,157 @@ set(URL_SHORTENER_SOURCES
       tests/unit/security/05_first_admin_bootstrap_test.cpp
       tests/unit/security/06_user_management_service_test.cpp
       tests/unit/security/07_auth_broker_service_test.cpp
+  )
+
+  # ---- Admin console (Milestone 0002 Task 01.0; label "unit"/"integration")
+  # Admin listener + session-auth tests. Target names follow
+  # register_labeled_cpp_tests: admin__<stem> (e.g. admin__01_admin_csrf_test).
+  set(ADMIN_UNIT_SOURCES
+      tests/unit/admin/01_admin_csrf_test.cpp
+      tests/unit/admin/02_admin_session_middleware_test.cpp
+      tests/unit/admin/03_admin_static_assets_test.cpp
+      tests/unit/admin/04_persistent_audit_sink_test.cpp
+      tests/unit/admin/05_first_admin_cli_test.cpp
+      tests/unit/admin/06_admin_transport_audit_test.cpp
+      tests/unit/admin/07_admin_auth_store_test.cpp
+      tests/unit/admin/08_admin_public_isolation_test.cpp
+      tests/unit/admin/09_admin_no_listener_in_local_modes_test.cpp
+      tests/unit/admin/10_page_request_test.cpp
+      tests/unit/admin/11_time_range_test.cpp
+      tests/unit/admin/12_admin_filter_parser_test.cpp
+      tests/unit/admin/13_admin_query_translator_test.cpp
+      tests/unit/admin/14_page_request_boundaries_test.cpp
+      tests/unit/admin/15_query_translator_offset_sort_test.cpp
+      tests/unit/admin/16_admin_filter_boundaries_test.cpp
+      tests/unit/admin/17_admin_hostname_filter_test.cpp
+      tests/unit/admin/18_admin_list_route_generic_test.cpp
+      tests/unit/admin/19_admin_object_route_test.cpp
+      tests/unit/admin/20_admin_analytics_service_test.cpp
+      tests/unit/admin/21_analytics_overview_boundaries_test.cpp
+      tests/unit/admin/22_admin_list_route_registration_test.cpp
+      tests/unit/admin/23_admin_analytics_service_guards_test.cpp
+      tests/unit/admin/24_admin_template_route_test.cpp
+      tests/unit/admin/25_admin_mutation_route_test.cpp
+      tests/unit/admin/26_admin_link_analytics_service_test.cpp
+      tests/unit/admin/27_admin_exact_route_method_test.cpp
+      tests/unit/admin/28_admin_hostile_slug_corpus_test.cpp
+      tests/unit/admin/29_admin_mutation_budget_semantics_test.cpp
+      tests/unit/admin/30_admin_links_no_n_plus_one_test.cpp
+      tests/unit/admin/31_identity_hasher_test.cpp
+      tests/unit/admin/32_identity_rate_budget_test.cpp
+      tests/unit/admin/33_visitor_commands_test.cpp
+      tests/unit/admin/34_identity_schema_retention_test.cpp
+      tests/unit/admin/35_login_body_decode_test.cpp
+      tests/unit/admin/36_csrf_denied_audit_user_test.cpp
+      tests/unit/admin/37_fingerprint_commands_test.cpp
+      tests/unit/admin/38_ip_commands_test.cpp
+      tests/unit/admin/39_tracking_queue_semantics_test.cpp
+      tests/unit/admin/40_tracking_ingest_worker_test.cpp
+      tests/unit/admin/41_tracking_availability_conjunct_test.cpp
+      tests/unit/admin/42_tracking_gating_startup_test.cpp
+      tests/unit/admin/43_tracking_identity_hashing_test.cpp
+      tests/unit/admin/44_tracking_string_hardening_test.cpp
+      tests/unit/admin/45_tracking_log_pii_scan_test.cpp
+      tests/unit/admin/46_audit_seq_index_test.cpp
+      tests/unit/admin/47_tracking_worker_rate_bound_test.cpp
+      tests/unit/admin/48_fingerprint_risk_reasons_test.cpp
+      tests/unit/admin/49_tracking_distinct_counts_test.cpp
+      tests/unit/admin/70_user_commands_test.cpp
+      tests/unit/admin/71_secret_arg_test.cpp
+      tests/unit/admin/72_user_registry_isolation_test.cpp
+      tests/unit/admin/73_username_token_test.cpp
+      tests/unit/admin/74_last_admin_concurrency_test.cpp
+      tests/unit/admin/75_session_revocation_test.cpp
+      tests/unit/admin/76_audit_list_command_test.cpp
+      tests/unit/admin/77_audit_route_test.cpp
+      tests/unit/admin/78_audit_retention_job_test.cpp
+      tests/unit/admin/79_audit_repository_concurrency_test.cpp
+      tests/unit/admin/80_masking_service_test.cpp
+      tests/unit/admin/81_privacy_policy_test.cpp
+      tests/unit/admin/82_export_policy_test.cpp
+      tests/unit/admin/83_export_formatter_test.cpp
+      tests/unit/admin/84_export_job_registry_test.cpp
+      tests/unit/admin/90_admin_io_backoff_test.cpp
+      tests/unit/admin/91_admin_route_registry_coverage_test.cpp
+  )
+
+  set(ADMIN_INTEGRATION_SOURCES
+      tests/integration/admin/01_admin_auth_api_test.cpp
+      tests/integration/admin/02_admin_listener_threading_test.cpp
+      tests/integration/admin/03_admin_auth_flow_test.cpp
+      tests/integration/admin/04_admin_url_pairs_list_test.cpp
+      tests/integration/admin/05_admin_url_pairs_concurrency_test.cpp
+      tests/integration/admin/06_admin_url_pairs_query_behavior_test.cpp
+      tests/integration/admin/07_admin_url_pairs_authz_audit_test.cpp
+      tests/integration/admin/08_admin_url_pairs_sql_injection_test.cpp
+      tests/integration/admin/09_admin_list_route_declarative_test.cpp
+      tests/integration/admin/10_admin_list_rate_limit_test.cpp
+      tests/integration/admin/11_analytics_overview_api_test.cpp
+      tests/integration/admin/12_analytics_overview_empty_db_test.cpp
+      tests/integration/admin/13_analytics_overview_validation_test.cpp
+      tests/integration/admin/14_analytics_overview_registry_audit_concurrency_test.cpp
+      tests/integration/admin/15_http_bind_address_loopback_test.cpp
+      tests/integration/admin/16_admin_url_pairs_detail_update_test.cpp
+      tests/integration/admin/17_admin_disable_stops_redirect_test.cpp
+      tests/integration/admin/18_admin_url_pairs_mutation_concurrency_test.cpp
+      tests/integration/admin/19_http_bind_address_v6only_test.cpp
+      tests/integration/admin/20_admin_link_analytics_api_test.cpp
+      tests/integration/admin/21_admin_url_pairs_mutation_hardening_test.cpp
+      tests/integration/admin/22_admin_link_analytics_hardening_test.cpp
+      tests/integration/admin/23_visitor_profiles_api_test.cpp
+      tests/integration/admin/24_login_escaped_password_test.cpp
+      tests/integration/admin/25_fingerprints_ips_api_test.cpp
+      tests/integration/admin/26_tracking_write_lights_up_reads_test.cpp
+      tests/integration/admin/27_tracking_flood_vs_admin_login_test.cpp
+      tests/integration/admin/28_identity_db_file_mode_test.cpp
+      tests/integration/admin/29_identity_analytics_counts_test.cpp
+      tests/integration/admin/30_admin_db_lock_contained_test.cpp
+      tests/integration/admin/80_export_api_test.cpp
+      tests/integration/admin/81_readonly_cannot_export_raw_events_test.cpp
+      tests/integration/admin/82_export_audit_log_test.cpp
+      tests/integration/admin/83_export_result_authz_test.cpp
+      tests/integration/admin/84_export_events_projection_test.cpp
+      tests/integration/admin/85_export_store_contention_test.cpp
+      tests/integration/admin/86_settings_secret_scan_test.cpp
+      tests/integration/admin/87_export_transport_isolation_test.cpp
+      tests/integration/admin/88_export_rate_budget_test.cpp
+      tests/integration/admin/89_export_analytics_parity_test.cpp
+  )
+
+  # Public tracking ingest handler integration tests (Task 06.0 subtask 03/05).
+  # Spec stems 02 (rate-limit) / 04 (gpc-dnt) / 05 (indistinguishable) collide
+  # with the as-built 02 (body-limit streaming), so they take the next free
+  # stems: rate-limit -> 04, gpc-dnt -> 05, indistinguishable -> 06.
+  set(TRACKING_INTEGRATION_SOURCES
+      tests/integration/tracking/01_tracking_api_test.cpp
+      tests/integration/tracking/02_tracking_body_limit_streaming_test.cpp
+      tests/integration/tracking/03_redirect_tracking_isolation_test.cpp
+      tests/integration/tracking/04_tracking_rate_limit_test.cpp
+      tests/integration/tracking/05_tracking_gpc_dnt_drop_test.cpp
+      tests/integration/tracking/06_tracking_response_indistinguishable_test.cpp
+  )
+
+  # Admin repository contract suites (ADR 0004 §12): run against the in-memory
+  # and SQL (SQLite + Postgres) adapters. Target names: admin__<stem>.
+  set(ADMIN_CONTRACT_SOURCES
+      tests/contract/admin/01_admin_audit_repository_contract.cpp
+      tests/contract/admin/02_admin_analytics_repository_contract.cpp
+      tests/contract/admin/03_identity_repository_contract.cpp
+      tests/contract/admin/04_tracking_event_write_contract.cpp
+  )
+
+  # ---- Fingerprint module unit tests (Task 06.0 subtasks 01-02; label "unit").
+  # Registered by a dedicated loop in CMakeLists.txt (not register_labeled_cpp_tests)
+  # so each test also compiles the test-only FixtureFingerprintProClient support
+  # TU and receives the fixtures dir as a compile definition. Target names:
+  # fingerprint__<stem>.
+  set(FINGERPRINT_UNIT_SOURCES
+      tests/unit/fingerprint/01_fingerprint_normalizer_test.cpp
+      tests/unit/fingerprint/02_suspicion_analyzer_test.cpp
+      tests/unit/fingerprint/03_risk_score_test.cpp
+      tests/unit/fingerprint/04_fingerprint_config_flags_test.cpp
+      tests/unit/fingerprint/05_fixture_lint_test.cpp
+      tests/unit/fingerprint/06_fingerprint_pro_no_egress_test.cpp
   )
 
   set(COMMANDS_UNIT_SOURCES
@@ -506,8 +661,31 @@ set(URL_SHORTENER_SOURCES
       tests/unit/commands/78_path_argument_policy_test.cpp
   )
 
+  # ---- Fingerprint provider / normalizer / suspicion analyzer (Task 06.0
+  # subtasks 01-02). Compiled into url_shortener_common.
+  set(FINGERPRINT_SOURCES
+      ${CMAKE_CURRENT_SOURCE_DIR}/src/fingerprint/fingerprint_envelope.cpp
+      ${CMAKE_CURRENT_SOURCE_DIR}/src/fingerprint/fingerprint_normalizer.cpp
+      ${CMAKE_CURRENT_SOURCE_DIR}/src/fingerprint/providers/fingerprint_pro_provider.cpp
+      ${CMAKE_CURRENT_SOURCE_DIR}/src/fingerprint/providers/thumbmark_provider.cpp
+      ${CMAKE_CURRENT_SOURCE_DIR}/src/fingerprint/providers/noop_fingerprint_provider.cpp
+      ${CMAKE_CURRENT_SOURCE_DIR}/src/fingerprint/suspicion_analyzer.cpp
+      ${CMAKE_CURRENT_SOURCE_DIR}/src/fingerprint/risk_score.cpp
+  )
+
+  # ---- Public tracking ingest + off-io_context write pipeline (Task 06.0
+  # subtasks 03/06). Compiled into url_shortener_common.
+  set(TRACKING_SOURCES
+      ${CMAKE_CURRENT_SOURCE_DIR}/src/tracking/bounded_tracking_queue.cpp
+      ${CMAKE_CURRENT_SOURCE_DIR}/src/tracking/tracking_ingest_service.cpp
+      ${CMAKE_CURRENT_SOURCE_DIR}/src/tracking/tracking_handlers.cpp
+      ${CMAKE_CURRENT_SOURCE_DIR}/src/tracking/tracking_ingest_worker.cpp
+  )
+
   set(COMMON_CPP_SOURCES
       ${SECURITY_SOURCES}
+      ${FINGERPRINT_SOURCES}
+      ${TRACKING_SOURCES}
       ${CMAKE_CURRENT_SOURCE_DIR}/src/commands/json_scan.cpp
       ${CMAKE_CURRENT_SOURCE_DIR}/src/commands/args_builder.cpp
       ${CMAKE_CURRENT_SOURCE_DIR}/src/commands/error_codes.cpp
@@ -565,14 +743,63 @@ set(URL_SHORTENER_SOURCES
       ${CMAKE_CURRENT_SOURCE_DIR}/src/http/handlers/redirect_handlers.cpp
       ${CMAKE_CURRENT_SOURCE_DIR}/src/http/handlers/fallback_handlers.cpp
       ${CMAKE_CURRENT_SOURCE_DIR}/src/http/command_bridge.cpp
+      ${CMAKE_CURRENT_SOURCE_DIR}/src/http/admin_http_server.cpp
+      ${CMAKE_CURRENT_SOURCE_DIR}/src/admin/http/admin_csrf.cpp
+      ${CMAKE_CURRENT_SOURCE_DIR}/src/admin/http/admin_route_registry.cpp
+      ${CMAKE_CURRENT_SOURCE_DIR}/src/admin/http/admin_session_middleware.cpp
+      ${CMAKE_CURRENT_SOURCE_DIR}/src/admin/http/admin_static_assets.cpp
+      ${CMAKE_CURRENT_SOURCE_DIR}/src/admin/http/admin_auth_endpoints.cpp
+      ${CMAKE_CURRENT_SOURCE_DIR}/src/admin/http/admin_router_builder.cpp
+      ${CMAKE_CURRENT_SOURCE_DIR}/src/admin/service/admin_auth_service.cpp
+      ${CMAKE_CURRENT_SOURCE_DIR}/src/admin/service/admin_auth_store.cpp
+      ${CMAKE_CURRENT_SOURCE_DIR}/src/admin/service/persistent_audit_sink.cpp
+      ${CMAKE_CURRENT_SOURCE_DIR}/src/admin/service/admin_analytics_service.cpp
+      ${CMAKE_CURRENT_SOURCE_DIR}/src/admin/service/masking_service.cpp
+      ${CMAKE_CURRENT_SOURCE_DIR}/src/admin/service/privacy_policy.cpp
+      ${CMAKE_CURRENT_SOURCE_DIR}/src/admin/service/export_policy.cpp
+      ${CMAKE_CURRENT_SOURCE_DIR}/src/admin/service/export_formatter.cpp
+      ${CMAKE_CURRENT_SOURCE_DIR}/src/admin/service/admin_audit_retention_job.cpp
+      ${CMAKE_CURRENT_SOURCE_DIR}/src/admin/service/identity_retention_job.cpp
+      ${CMAKE_CURRENT_SOURCE_DIR}/src/admin/commands/admin_command_registration.cpp
+      ${CMAKE_CURRENT_SOURCE_DIR}/src/admin/commands/analytics_commands.cpp
+      ${CMAKE_CURRENT_SOURCE_DIR}/src/admin/commands/audit_commands.cpp
+      ${CMAKE_CURRENT_SOURCE_DIR}/src/admin/commands/export_commands.cpp
+      ${CMAKE_CURRENT_SOURCE_DIR}/src/admin/commands/identity_commands.cpp
+      ${CMAKE_CURRENT_SOURCE_DIR}/src/admin/commands/user_commands.cpp
+      ${CMAKE_CURRENT_SOURCE_DIR}/src/admin/query/sort_spec.cpp
+      ${CMAKE_CURRENT_SOURCE_DIR}/src/admin/query/admin_query_internal.cpp
+      ${CMAKE_CURRENT_SOURCE_DIR}/src/admin/query/page_request.cpp
+      ${CMAKE_CURRENT_SOURCE_DIR}/src/admin/query/page_response.cpp
+      ${CMAKE_CURRENT_SOURCE_DIR}/src/admin/query/time_range.cpp
+      ${CMAKE_CURRENT_SOURCE_DIR}/src/admin/query/admin_filter_parser.cpp
+      ${CMAKE_CURRENT_SOURCE_DIR}/src/admin/http/admin_list_route.cpp
+      ${CMAKE_CURRENT_SOURCE_DIR}/src/admin/http/admin_query_translator.cpp
+      ${CMAKE_CURRENT_SOURCE_DIR}/src/admin/http/admin_command_endpoints.cpp
+      ${CMAKE_CURRENT_SOURCE_DIR}/src/admin/http/export_job_registry.cpp
+      ${CMAKE_CURRENT_SOURCE_DIR}/src/cli/admin_create_first_admin.cpp
       ${CMAKE_CURRENT_SOURCE_DIR}/src/core/link_service.cpp
       ${CMAKE_CURRENT_SOURCE_DIR}/src/storage/list_links_eval.cpp
+      ${CMAKE_CURRENT_SOURCE_DIR}/src/storage/identity_id.cpp
       ${CMAKE_CURRENT_SOURCE_DIR}/src/storage/inmemory/in_memory_metadata_repository.cpp
       ${CMAKE_CURRENT_SOURCE_DIR}/src/storage/inmemory/in_memory_cache_store.cpp
       ${CMAKE_CURRENT_SOURCE_DIR}/src/storage/inmemory/in_memory_analytics_sink.cpp
       ${CMAKE_CURRENT_SOURCE_DIR}/src/storage/inmemory/in_memory_rate_limiter.cpp
       ${CMAKE_CURRENT_SOURCE_DIR}/src/storage/sql/sql_metadata_repository.cpp
       ${CMAKE_CURRENT_SOURCE_DIR}/src/storage/sql/sql_metadata_row_mapper.cpp
+      ${CMAKE_CURRENT_SOURCE_DIR}/src/storage/sql/sql_admin_audit_repository.cpp
+      ${CMAKE_CURRENT_SOURCE_DIR}/src/storage/sql/sql_admin_analytics_repository.cpp
+      ${CMAKE_CURRENT_SOURCE_DIR}/src/storage/sql/sql_identity_schema.cpp
+      ${CMAKE_CURRENT_SOURCE_DIR}/src/storage/sql/sql_identity_internal.cpp
+      ${CMAKE_CURRENT_SOURCE_DIR}/src/storage/sql/sql_visitor_profile_repository.cpp
+      ${CMAKE_CURRENT_SOURCE_DIR}/src/storage/sql/sql_tracking_event_repository.cpp
+      ${CMAKE_CURRENT_SOURCE_DIR}/src/storage/sql/sql_fingerprint_repository.cpp
+      ${CMAKE_CURRENT_SOURCE_DIR}/src/storage/sql/sql_ip_address_repository.cpp
+      ${CMAKE_CURRENT_SOURCE_DIR}/src/storage/inmemory/inmemory_admin_audit_repository.cpp
+      ${CMAKE_CURRENT_SOURCE_DIR}/src/storage/inmemory/inmemory_admin_analytics_repository.cpp
+      ${CMAKE_CURRENT_SOURCE_DIR}/src/storage/inmemory/in_memory_visitor_profile_repository.cpp
+      ${CMAKE_CURRENT_SOURCE_DIR}/src/storage/inmemory/in_memory_tracking_event_repository.cpp
+      ${CMAKE_CURRENT_SOURCE_DIR}/src/storage/inmemory/in_memory_fingerprint_repository.cpp
+      ${CMAKE_CURRENT_SOURCE_DIR}/src/storage/inmemory/in_memory_ip_address_repository.cpp
       ${CMAKE_CURRENT_SOURCE_DIR}/src/storage/sqlite/sqlite_sql_dialect.cpp
       ${CMAKE_CURRENT_SOURCE_DIR}/src/storage/sqlite/sqlite_session_factory.cpp
       ${CMAKE_CURRENT_SOURCE_DIR}/src/storage/sqlite/sqlite_error_mapper.cpp
@@ -588,6 +815,7 @@ set(URL_SHORTENER_SOURCES
       ${CMAKE_CURRENT_SOURCE_DIR}/src/analytics/click_event.cpp
       ${CMAKE_CURRENT_SOURCE_DIR}/src/analytics/click_event_sanitizer.cpp
       ${CMAKE_CURRENT_SOURCE_DIR}/src/analytics/client_id_hasher.cpp
+      ${CMAKE_CURRENT_SOURCE_DIR}/src/analytics/identity_hasher.cpp
       ${CMAKE_CURRENT_SOURCE_DIR}/src/analytics/click_event_builder.cpp
       ${CMAKE_CURRENT_SOURCE_DIR}/src/analytics/aggregate_query.cpp
       ${CMAKE_CURRENT_SOURCE_DIR}/src/analytics/aggregate_stats.cpp
@@ -818,6 +1046,13 @@ set(URL_SHORTENER_SOURCES
           18_cli_link_preview
           19_cmd_serve_stdio_no_listener
           30_serve_stdio
+          31_admin_login_flow
+          32_admin_url_pairs_list
+          33_admin_analytics_overview
+          34_admin_url_pair_management
+          35_admin_readonly_user
+          36_tracking_enabled
+          37_exports_privacy
       )
 
   # ---- Terminal UI sources (Task 06.0, optional behind URLSHORTENER_ENABLE_TUI)

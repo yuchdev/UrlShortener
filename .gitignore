@@ -4,6 +4,7 @@
 build/
 build_test/
 !tests/integration/build/
+!web/tracker/build/
 cmake/open-cpp-coverage.cmake
 cmake-build/
 cmake-build-*/

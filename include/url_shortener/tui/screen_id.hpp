@@ -78,13 +78,20 @@ inline constexpr std::size_t k_screen_id_count = 14;
 inline const std::array<ScreenId, k_screen_id_count>& all_screen_ids()
 {
     static const std::array<ScreenId, k_screen_id_count> ids = {
-        ScreenId::dashboard,     ScreenId::links,
-        ScreenId::link_detail,   ScreenId::link_form,
-        ScreenId::tables,        ScreenId::row_json,
-        ScreenId::import_export, ScreenId::jobs,
-        ScreenId::job_detail,    ScreenId::analytics,
-        ScreenId::settings,      ScreenId::palette,
-        ScreenId::generic_form,  ScreenId::confirm};
+        ScreenId::dashboard,
+        ScreenId::links,
+        ScreenId::link_detail,
+        ScreenId::link_form,
+        ScreenId::tables,
+        ScreenId::row_json,
+        ScreenId::import_export,
+        ScreenId::jobs,
+        ScreenId::job_detail,
+        ScreenId::analytics,
+        ScreenId::settings,
+        ScreenId::palette,
+        ScreenId::generic_form,
+        ScreenId::confirm};
     return ids;
 }
 
@@ -101,22 +108,35 @@ inline const std::array<ScreenId, k_screen_id_count>& all_screen_ids()
  */
 inline std::string to_string(ScreenId id)
 {
-    switch (id)
-    {
-    case ScreenId::dashboard: return "dashboard";
-    case ScreenId::links: return "links";
-    case ScreenId::link_detail: return "link_detail";
-    case ScreenId::link_form: return "link_form";
-    case ScreenId::tables: return "tables";
-    case ScreenId::row_json: return "row_json";
-    case ScreenId::import_export: return "import_export";
-    case ScreenId::jobs: return "jobs";
-    case ScreenId::job_detail: return "job_detail";
-    case ScreenId::analytics: return "analytics";
-    case ScreenId::settings: return "settings";
-    case ScreenId::palette: return "palette";
-    case ScreenId::generic_form: return "generic_form";
-    case ScreenId::confirm: return "confirm";
+    switch (id) {
+        case ScreenId::dashboard:
+            return "dashboard";
+        case ScreenId::links:
+            return "links";
+        case ScreenId::link_detail:
+            return "link_detail";
+        case ScreenId::link_form:
+            return "link_form";
+        case ScreenId::tables:
+            return "tables";
+        case ScreenId::row_json:
+            return "row_json";
+        case ScreenId::import_export:
+            return "import_export";
+        case ScreenId::jobs:
+            return "jobs";
+        case ScreenId::job_detail:
+            return "job_detail";
+        case ScreenId::analytics:
+            return "analytics";
+        case ScreenId::settings:
+            return "settings";
+        case ScreenId::palette:
+            return "palette";
+        case ScreenId::generic_form:
+            return "generic_form";
+        case ScreenId::confirm:
+            return "confirm";
     }
     return "unknown";
 }

@@ -6,9 +6,7 @@
 #include <vector>
 
 #include <boost/test/unit_test.hpp>
-
 #include <ftxui/component/event.hpp>
-
 #include <url_shortener/app/system_info.hpp>
 #include <url_shortener/commands/envelope.hpp>
 #include <url_shortener/commands/error_codes.hpp>
@@ -118,9 +116,8 @@ std::string render_settings(commands::CommandResponse response,
 // ---------------------------------------------------------------------------
 BOOST_AUTO_TEST_CASE(complete_render_matches_golden)
 {
-    const std::string actual =
-        render_settings(ok_response(sample_info(), /*read_only=*/false),
-                        tui::ThemeName::dark);
+    const std::string actual = render_settings(
+        ok_response(sample_info(), /*read_only=*/false), tui::ThemeName::dark);
     assert_matches_golden(actual, "d13_settings_80x24.txt");
 }
 
@@ -130,9 +127,8 @@ BOOST_AUTO_TEST_CASE(complete_render_matches_golden)
 // ---------------------------------------------------------------------------
 BOOST_AUTO_TEST_CASE(read_only_session_render_matches_golden)
 {
-    const std::string actual =
-        render_settings(ok_response(sample_info(), /*read_only=*/true),
-                        tui::ThemeName::dark);
+    const std::string actual = render_settings(
+        ok_response(sample_info(), /*read_only=*/true), tui::ThemeName::dark);
     BOOST_TEST(actual.find("Read-only session") != std::string::npos);
     BOOST_TEST(actual.find("yes") != std::string::npos);
     assert_matches_golden(actual, "d13_settings_readonly_80x24.txt");
@@ -163,14 +159,12 @@ BOOST_AUTO_TEST_CASE(unavailable_render_matches_golden)
 // ---------------------------------------------------------------------------
 BOOST_AUTO_TEST_CASE(mono_render_is_ascii_and_matches_golden)
 {
-    const std::string actual =
-        render_settings(ok_response(sample_info(), /*read_only=*/false),
-                        tui::ThemeName::mono);
-    for (unsigned char byte : actual)
-    {
-        BOOST_TEST(byte <= 0x7Eu,
-                   "non-ASCII byte in the mono grid: "
-                       << static_cast<int>(byte));
+    const std::string actual = render_settings(
+        ok_response(sample_info(), /*read_only=*/false), tui::ThemeName::mono);
+    for (unsigned char byte : actual) {
+        BOOST_TEST(
+            byte <= 0x7Eu,
+            "non-ASCII byte in the mono grid: " << static_cast<int>(byte));
     }
     assert_matches_golden(actual, "d13_settings_mono_80x24.txt");
 }
@@ -206,8 +200,7 @@ BOOST_AUTO_TEST_CASE(refresh_issues_exactly_one_system_info_call)
     const std::vector<commands::CommandRequest> requests =
         client.recorded_requests();
     BOOST_REQUIRE_EQUAL(requests.size(), 2u);
-    for (const commands::CommandRequest& request : requests)
-    {
+    for (const commands::CommandRequest& request : requests) {
         BOOST_TEST(request.command == "system.info");
         BOOST_TEST(request.args_json == "{}");
     }
@@ -221,8 +214,7 @@ BOOST_AUTO_TEST_CASE(refresh_issues_exactly_one_system_info_call)
 // ---------------------------------------------------------------------------
 BOOST_AUTO_TEST_CASE(hostile_server_strings_never_reach_grid)
 {
-    for (const auto& sample : hostile_samples())
-    {
+    for (const auto& sample : hostile_samples()) {
         app::SystemInfo info = sample_info();
         info.shortener.base_domain = sample.raw;
         info.version = sample.raw;
@@ -235,11 +227,10 @@ BOOST_AUTO_TEST_CASE(hostile_server_strings_never_reach_grid)
                 render_settings(ok_response(info, false), theme);
             BOOST_TEST(grid.find('\x1b') == std::string::npos,
                        "ESC reached the grid for sample: " << sample.name);
-            for (const std::string& line : tui::testing::split_lines(grid))
-            {
-                BOOST_TEST(!has_display_hazard(line),
-                           "display hazard in a cell for sample: "
-                               << sample.name);
+            for (const std::string& line : tui::testing::split_lines(grid)) {
+                BOOST_TEST(
+                    !has_display_hazard(line),
+                    "display hazard in a cell for sample: " << sample.name);
             }
         }
     }

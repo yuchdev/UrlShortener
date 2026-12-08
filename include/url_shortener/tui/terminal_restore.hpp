@@ -20,8 +20,8 @@ namespace url_shortener::tui
  */
 inline constexpr char k_terminal_restore_sequence[] =
     "\x1b[?1000l\x1b[?1002l\x1b[?1003l\x1b[?1006l\x1b[?1015l"  // mouse off
-    "\x1b[?2004l"   // bracketed paste off
-    "\x1b[?25h"     // show cursor
+    "\x1b[?2004l"  // bracketed paste off
+    "\x1b[?25h"  // show cursor
     "\x1b[?1049l";  // leave alternate screen
 
 /// Marker for "leave the alternate screen" (asserted by the restore test).
@@ -39,9 +39,10 @@ inline constexpr char k_marker_disable_bracketed_paste[] = "\x1b[?2004l";
 /**
  * @brief Where @ref TerminalRestore writes its undo sequence.
  *
- * An abstraction so the production sink (a file descriptor, @ref FdTerminalSink)
- * and a test's recording sink are interchangeable, and so @ref write can be
- * async-signal-safe: the production implementation does a single `write(2)`.
+ * An abstraction so the production sink (a file descriptor, @ref
+ * FdTerminalSink) and a test's recording sink are interchangeable, and so @ref
+ * write can be async-signal-safe: the production implementation does a single
+ * `write(2)`.
  */
 class ITerminalSink
 {
@@ -278,8 +279,8 @@ private:
  * async-signal-safe escape restore, then re-raises `SIGTERM` with the default
  * disposition so the process still terminates; the destructor removes it. Off
  * POSIX it is a no-op (@ref installed is `false`). Only `SIGTERM` is installed
- * here; FTXUI owns `SIGQUIT`/`SIGHUP`/`SIGTSTP`, so this does not double-install
- * them (avoiding interference with FTXUI's deferred handling).
+ * here; FTXUI owns `SIGQUIT`/`SIGHUP`/`SIGTSTP`, so this does not
+ * double-install them (avoiding interference with FTXUI's deferred handling).
  *
  * Only one instance may be active at a time (a single process-global slot);
  * @ref App owns exactly one. Not copyable or movable.

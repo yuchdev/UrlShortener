@@ -1,4 +1,5 @@
 #define BOOST_TEST_MODULE CommandsAuditSinkTest
+#include <cstdio>
 #include <memory>
 #include <stdexcept>
 #include <string>
@@ -19,6 +20,7 @@
 using url_shortener::commands::ArgSpec;
 using url_shortener::commands::ArgsView;
 using url_shortener::commands::ArgType;
+using url_shortener::commands::audit_field_names_json;
 using url_shortener::commands::audit_fields;
 using url_shortener::commands::AuditRecord;
 using url_shortener::commands::CallerContext;
@@ -166,11 +168,17 @@ CommandRequest request_for(std::string command, std::string args_json = "{}")
     return request;
 }
 
-// Concatenates every string field of a record, for leakage assertions.
+// Concatenates every string field of a record (including the recorded field
+// NAMES), for leakage assertions.
 std::string flatten(const AuditRecord& record)
 {
-    return record.principal + '\n' + record.transport + '\n' + record.command
-        + '\n' + record.target + '\n' + record.outcome;
+    std::string flat = record.principal + '\n' + record.transport + '\n'
+        + record.command + '\n' + record.target + '\n' + record.outcome;
+    for (const std::string& name : record.fields) {
+        flat += '\n';
+        flat += name;
+    }
+    return flat;
 }
 
 }  // namespace
@@ -421,6 +429,166 @@ BOOST_AUTO_TEST_CASE(no_argument_value_leaks_into_record)
 }
 
 // ---------------------------------------------------------------------------
+// Field NAMES (finding 1 / ruling a): a mutating attempt records the sorted,
+// de-duplicated NAMES of the supplied top-level args (never values), with the
+// addressing slug/id excluded, for success, denial and validation failure.
+// ---------------------------------------------------------------------------
+
+namespace
+{
+
+// A link.update-like descriptor: required `slug`, optional
+// enabled/tags/campaign (campaign modeled as a string_map here; only the KEYS
+// matter to the audit).
+CommandDescriptor update_like_descriptor(CommandHandler handler)
+{
+    CommandDescriptor d =
+        sync_descriptor("link.update", Permission::write, std::move(handler));
+    ArgSpec slug;
+    slug.name = "slug";
+    slug.type = ArgType::string;
+    slug.required = true;
+    ArgSpec enabled;
+    enabled.name = "enabled";
+    enabled.type = ArgType::boolean;
+    ArgSpec tags;
+    tags.name = "tags";
+    tags.type = ArgType::string_list;
+    ArgSpec campaign;
+    campaign.name = "campaign";
+    campaign.type = ArgType::string_map;
+    d.args = {slug, enabled, tags, campaign};
+    return d;
+}
+
+}  // namespace
+
+BOOST_AUTO_TEST_CASE(records_supplied_field_names_for_disable)
+{
+    HandlerRecorder recorder;
+    CapturingAuditSink sink;
+    CommandRegistry registry;
+    registry.set_audit_sink(alias(sink));
+    registry.add(update_like_descriptor(recorder.handler()));
+
+    const CommandResponse r = registry.execute(
+        test_caller(ControlSet::Admin),
+        request_for("link.update", R"({"slug":"s1","enabled":false})"));
+
+    BOOST_TEST(r.ok == true);
+    BOOST_REQUIRE(sink.records.size() == 1u);
+    BOOST_REQUIRE(sink.records[0].fields.size() == 1u);
+    BOOST_TEST(sink.records[0].fields[0] == "enabled");
+}
+
+BOOST_AUTO_TEST_CASE(records_sorted_field_names_and_no_values)
+{
+    HandlerRecorder recorder;
+    CapturingAuditSink sink;
+    CommandRegistry registry;
+    registry.set_audit_sink(alias(sink));
+    registry.add(update_like_descriptor(recorder.handler()));
+
+    const CommandResponse r = registry.execute(
+        test_caller(ControlSet::Admin),
+        request_for(
+            "link.update",
+            R"({"slug":"s1","tags":["TAGVALUEMARKER"],"campaign":{"name":"CAMPVALUEMARKER"}})"));
+    BOOST_TEST(r.ok == true);
+    BOOST_REQUIRE(sink.records.size() == 1u);
+    // Sorted, slug excluded.
+    BOOST_REQUIRE(sink.records[0].fields.size() == 2u);
+    BOOST_TEST(sink.records[0].fields[0] == "campaign");
+    BOOST_TEST(sink.records[0].fields[1] == "tags");
+    // No argument VALUE marker appears in any record field (C6).
+    const std::string flat = flatten(sink.records[0]);
+    BOOST_TEST(flat.find("TAGVALUEMARKER") == std::string::npos);
+    BOOST_TEST(flat.find("CAMPVALUEMARKER") == std::string::npos);
+}
+
+BOOST_AUTO_TEST_CASE(denial_and_validation_failure_carry_field_names)
+{
+    HandlerRecorder recorder;
+    CapturingAuditSink sink;
+    CommandRegistry registry;
+    registry.set_audit_sink(alias(sink));
+    registry.add(update_like_descriptor(recorder.handler()));
+
+    // Denied (read-only User): the attempt still records the supplied names.
+    const CommandResponse denied = registry.execute(
+        test_caller(ControlSet::User),
+        request_for("link.update", R"({"slug":"s1","enabled":false})"));
+    BOOST_TEST(denied.ok == false);
+    BOOST_REQUIRE(sink.records.size() == 1u);
+    BOOST_TEST(sink.records[0].outcome == "not_authorized");
+    BOOST_REQUIRE(sink.records[0].fields.size() == 1u);
+    BOOST_TEST(sink.records[0].fields[0] == "enabled");
+
+    // Validation failure (missing required slug): names still recorded.
+    const CommandResponse invalid =
+        registry.execute(test_caller(ControlSet::Admin),
+                         request_for("link.update", R"({"tags":["x"]})"));
+    BOOST_TEST(invalid.ok == false);
+    BOOST_REQUIRE(sink.records.size() == 2u);
+    BOOST_TEST(sink.records[1].outcome == "invalid_field");
+    BOOST_REQUIRE(sink.records[1].fields.size() == 1u);
+    BOOST_TEST(sink.records[1].fields[0] == "tags");
+}
+
+BOOST_AUTO_TEST_CASE(empty_args_record_no_field_names)
+{
+    HandlerRecorder recorder;
+    CapturingAuditSink sink;
+    CommandRegistry registry;
+    registry.set_audit_sink(alias(sink));
+    // No required args: `{}` validates and audits with an empty field set.
+    registry.add(
+        sync_descriptor("link.delete", Permission::write, recorder.handler()));
+
+    const CommandResponse r = registry.execute(
+        test_caller(ControlSet::Admin), request_for("link.delete", R"({})"));
+    BOOST_TEST(r.ok == true);
+    BOOST_REQUIRE(sink.records.size() == 1u);
+    BOOST_TEST(sink.records[0].fields.empty());
+}
+
+BOOST_AUTO_TEST_CASE(field_names_are_count_capped)
+{
+    HandlerRecorder recorder;
+    CapturingAuditSink sink;
+    CommandRegistry registry;
+    registry.set_audit_sink(alias(sink));
+    registry.add(
+        sync_descriptor("link.delete", Permission::write, recorder.handler()));
+
+    // 40 distinct short names -> capped at 32 by the registry.
+    std::string args = "{";
+    for (int i = 0; i < 40; ++i) {
+        if (i != 0) {
+            args += ",";
+        }
+        char key[8];
+        std::snprintf(key, sizeof(key), "f%02d", i);
+        args += "\"";
+        args += key;
+        args += "\":1";
+    }
+    args += "}";
+
+    registry.execute(test_caller(ControlSet::Admin),
+                     request_for("link.delete", args));
+    BOOST_REQUIRE(sink.records.size() == 1u);
+    BOOST_TEST(sink.records[0].fields.size() == 32u);
+}
+
+BOOST_AUTO_TEST_CASE(audit_field_names_json_shape)
+{
+    BOOST_TEST(audit_field_names_json({}) == "[]");
+    BOOST_TEST(audit_field_names_json({"campaign", "tags"})
+               == R"(["campaign","tags"])");
+}
+
+// ---------------------------------------------------------------------------
 // audit_fields: fixed keys, 300-char principal truncated to <=128, newline and
 // ESC control characters sanitized to '?'.
 // ---------------------------------------------------------------------------
@@ -436,7 +604,7 @@ BOOST_AUTO_TEST_CASE(audit_fields_keys_truncation_and_control_chars)
 
     const std::vector<LogField> fields = audit_fields(record);
 
-    BOOST_REQUIRE(fields.size() == 6u);
+    BOOST_REQUIRE(fields.size() == 7u);
     BOOST_TEST(fields[0].key == "event");
     BOOST_TEST(fields[0].value == "command_audit");
     BOOST_TEST(fields[1].key == "principal");
@@ -444,6 +612,10 @@ BOOST_AUTO_TEST_CASE(audit_fields_keys_truncation_and_control_chars)
     BOOST_TEST(fields[3].key == "command");
     BOOST_TEST(fields[4].key == "target");
     BOOST_TEST(fields[5].key == "outcome");
+    // The structured line carries the supplied argument NAMES under a `fields`
+    // key, as a JSON array, so the logger sink and the persistent sink agree.
+    BOOST_TEST(fields[6].key == "fields");
+    BOOST_TEST(fields[6].value == "[]");
 
     BOOST_TEST(fields[1].value.size() <= 128u);
     BOOST_TEST(fields[2].value.find('\n') == std::string::npos);

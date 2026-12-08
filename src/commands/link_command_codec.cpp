@@ -1,9 +1,8 @@
-#include <url_shortener/commands/link_command_codec.hpp>
-
 #include <string>
 #include <utility>
 
 #include <url_shortener/app/link_command_service.hpp>
+#include <url_shortener/commands/link_command_codec.hpp>
 
 namespace url_shortener::commands
 {

@@ -5,14 +5,12 @@
 #include <vector>
 
 #include <boost/test/unit_test.hpp>
-
 #include <ftxui/dom/elements.hpp>
 #include <ftxui/screen/color.hpp>
 
-#include "url_shortener/tui/ftxui_smoke.hpp"
-
 #include "golden.hpp"
 #include "render_helpers.hpp"
+#include "url_shortener/tui/ftxui_smoke.hpp"
 
 using url_shortener::tui::render_smoke_element;
 using url_shortener::tui::testing::assert_matches_golden;

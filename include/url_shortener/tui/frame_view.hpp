@@ -3,7 +3,6 @@
 #include <vector>
 
 #include <ftxui/dom/elements.hpp>
-
 #include <url_shortener/tui/frame_model.hpp>
 #include <url_shortener/tui/keymap.hpp>
 #include <url_shortener/tui/screen_id.hpp>

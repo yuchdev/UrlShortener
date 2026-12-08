@@ -1,6 +1,6 @@
-#include "url_shortener/tui/ftxui_poster.hpp"
-
 #include <utility>
+
+#include "url_shortener/tui/ftxui_poster.hpp"
 
 #include <ftxui/component/event.hpp>
 #include <ftxui/component/task.hpp>
@@ -8,7 +8,8 @@
 namespace url_shortener::tui
 {
 
-FtxuiPoster::FtxuiPoster(ftxui::ScreenInteractive& screen) : m_screen_(screen)
+FtxuiPoster::FtxuiPoster(ftxui::ScreenInteractive& screen)
+    : m_screen_(screen)
 {
 }
 

@@ -1,6 +1,6 @@
-#include "url_shortener/observability/log_fields.hpp"
-
 #include <string>
+
+#include "url_shortener/observability/log_fields.hpp"
 
 namespace url_shortener::observability
 {
@@ -17,7 +17,7 @@ std::string SanitizeField(const std::string& value,
 
     std::string out;
     out.reserve(value.size() < cfg.max_field_length ? value.size()
-                                                     : cfg.max_field_length);
+                                                    : cfg.max_field_length);
 
     for (const char raw : value) {
         const auto byte = static_cast<unsigned char>(raw);

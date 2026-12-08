@@ -70,7 +70,12 @@ BOOST_AUTO_TEST_CASE(defaults_map_to_inmemory_backends)
         "\"generated_slug_length\":7,\"default_redirect_type\":\"temporary\","
         "\"default_expiry_seconds\":null,\"allow_private_targets\":false,"
         "\"analytics_enabled\":true,\"max_request_body_bytes\":65536,"
-        "\"max_request_target_length\":2048,\"request_id_max_length\":64}}";
+        "\"max_request_target_length\":2048,\"request_id_max_length\":64},"
+        "\"privacy\":{\"identity_retention_days\":90,"
+        "\"audit_retention_days\":365,"
+        "\"coarse_ip_granularity\":\"ipv4_24_ipv6_48\","
+        "\"fingerprint_provider\":\"noop\",\"tracking_enabled\":false,"
+        "\"masking\":\"coarse\"}}";
     BOOST_TEST(serializeSystemInfoJson(info, false) == expected);
 }
 
@@ -335,7 +340,8 @@ BOOST_AUTO_TEST_CASE(process_snapshot_default_set_and_concurrent)
     // Two readers while one writer republishes: no torn read, no crash.
     std::atomic<bool> stop {false};
     std::atomic<bool> reader_ok {true};
-    auto reader = [&]() {
+    auto reader = [&]()
+    {
         while (!stop.load()) {
             const std::string json =
                 serializeSystemInfoJson(process_system_info(), false);
@@ -346,12 +352,14 @@ BOOST_AUTO_TEST_CASE(process_snapshot_default_set_and_concurrent)
     };
     std::thread r1(reader);
     std::thread r2(reader);
-    std::thread writer([&]() {
-        for (int i = 0; i < 1000; ++i) {
-            set_process_system_info(published);
-        }
-        stop.store(true);
-    });
+    std::thread writer(
+        [&]()
+        {
+            for (int i = 0; i < 1000; ++i) {
+                set_process_system_info(published);
+            }
+            stop.store(true);
+        });
     writer.join();
     r1.join();
     r2.join();

@@ -11,8 +11,9 @@
  *
  * Like `link_command_dispatch.hpp`, this header is deliberately decoupled from
  * the HTTP server: it forward declares the only two types it needs and pulls in
- * nothing under `url_shortener/http/`, no Boost.Asio/Beast, and never starts the
- * network server or touches `uri.txt`/`UriMapSingleton` (milestone contract C5).
+ * nothing under `url_shortener/http/`, no Boost.Asio/Beast, and never starts
+ * the network server or touches `uri.txt`/`UriMapSingleton` (milestone contract
+ * C5).
  */
 #pragma once
 

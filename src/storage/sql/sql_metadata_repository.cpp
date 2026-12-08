@@ -1,15 +1,17 @@
 #include "url_shortener/storage/sql/sql_metadata_repository.hpp"
 
-SqlMetadataRepository::SqlMetadataRepository(std::shared_ptr<ISqlSessionFactory> session_factory,
-                                             std::shared_ptr<SqlDialect> dialect,
-                                             std::shared_ptr<SqlMetadataRowMapper> mapper)
-    : session_factory_(std::move(session_factory)),
-      dialect_(std::move(dialect)),
-      mapper_(std::move(mapper))
+SqlMetadataRepository::SqlMetadataRepository(
+    std::shared_ptr<ISqlSessionFactory> session_factory,
+    std::shared_ptr<SqlDialect> dialect,
+    std::shared_ptr<SqlMetadataRowMapper> mapper)
+    : session_factory_(std::move(session_factory))
+    , dialect_(std::move(dialect))
+    , mapper_(std::move(mapper))
 {
 }
 
-bool SqlMetadataRepository::EnsureBootstrapped(ISqlSession& session, RepoError* error) const
+bool SqlMetadataRepository::EnsureBootstrapped(ISqlSession& session,
+                                               RepoError* error) const
 {
     std::lock_guard<std::mutex> lock(bootstrap_mutex_);
     if (bootstrapped_) {
@@ -31,10 +33,11 @@ bool SqlMetadataRepository::EnsureBootstrapped(ISqlSession& session, RepoError* 
     return true;
 }
 
-bool SqlMetadataRepository::CreateLink(const CreateLinkRequest& request,
-                                       const std::string& id,
-                                       const std::chrono::system_clock::time_point& now,
-                                       RepoError* error)
+bool SqlMetadataRepository::CreateLink(
+    const CreateLinkRequest& request,
+    const std::string& id,
+    const std::chrono::system_clock::time_point& now,
+    RepoError* error)
 {
     if (!request.isValid()) {
         if (error != nullptr) {
@@ -49,11 +52,12 @@ bool SqlMetadataRepository::CreateLink(const CreateLinkRequest& request,
     if (!EnsureBootstrapped(*session, error)) {
         return false;
     }
-    return session->InsertLink(dialect_->InsertSql(), mapper_->ToCreateRow(request, id, now), error);
+    return session->InsertLink(
+        dialect_->InsertSql(), mapper_->ToCreateRow(request, id, now), error);
 }
 
-std::optional<LinkRecord> SqlMetadataRepository::GetByShortCode(const std::string& short_code,
-                                                                RepoError* error) const
+std::optional<LinkRecord> SqlMetadataRepository::GetByShortCode(
+    const std::string& short_code, RepoError* error) const
 {
     auto session = session_factory_->Create(error);
     if (!session) {
@@ -62,7 +66,8 @@ std::optional<LinkRecord> SqlMetadataRepository::GetByShortCode(const std::strin
     if (!EnsureBootstrapped(*session, error)) {
         return std::nullopt;
     }
-    auto row = session->SelectByShortCode(dialect_->SelectByShortCodeSql(), short_code, error);
+    auto row = session->SelectByShortCode(
+        dialect_->SelectByShortCodeSql(), short_code, error);
     if (!row.has_value()) {
         return std::nullopt;
     }
@@ -90,7 +95,8 @@ std::optional<LinkRecord> SqlMetadataRepository::GetById(const std::string& id,
     // caller's `error` untouched (port contract: absent is not a backend
     // error). Only a real backend failure is propagated.
     RepoError lookup_error = RepoError::none;
-    auto row = session->SelectById(dialect_->SelectByIdSql(), id, &lookup_error);
+    auto row =
+        session->SelectById(dialect_->SelectByIdSql(), id, &lookup_error);
     if (!row.has_value()) {
         if (lookup_error != RepoError::not_found && error != nullptr) {
             *error = lookup_error;
@@ -104,7 +110,8 @@ std::optional<LinkRecord> SqlMetadataRepository::GetById(const std::string& id,
     return out;
 }
 
-bool SqlMetadataRepository::UpdateLink(const LinkRecord& record, RepoError* error)
+bool SqlMetadataRepository::UpdateLink(const LinkRecord& record,
+                                       RepoError* error)
 {
     auto session = session_factory_->Create(error);
     if (!session) {
@@ -113,10 +120,12 @@ bool SqlMetadataRepository::UpdateLink(const LinkRecord& record, RepoError* erro
     if (!EnsureBootstrapped(*session, error)) {
         return false;
     }
-    return session->UpdateLink(dialect_->UpdateSql(), mapper_->ToUpdateRow(record), error);
+    return session->UpdateLink(
+        dialect_->UpdateSql(), mapper_->ToUpdateRow(record), error);
 }
 
-bool SqlMetadataRepository::DeleteLink(const std::string& short_code, RepoError* error)
+bool SqlMetadataRepository::DeleteLink(const std::string& short_code,
+                                       RepoError* error)
 {
     auto session = session_factory_->Create(error);
     if (!session) {
@@ -128,7 +137,8 @@ bool SqlMetadataRepository::DeleteLink(const std::string& short_code, RepoError*
     return session->DeleteLink(dialect_->DeleteSql(), short_code, error);
 }
 
-std::vector<LinkRecord> SqlMetadataRepository::ListLinks(const ListLinksQuery& query, RepoError* error) const
+std::vector<LinkRecord> SqlMetadataRepository::ListLinks(
+    const ListLinksQuery& query, RepoError* error) const
 {
     auto session = session_factory_->Create(error);
     if (!session) {
@@ -137,7 +147,12 @@ std::vector<LinkRecord> SqlMetadataRepository::ListLinks(const ListLinksQuery& q
     if (!EnsureBootstrapped(*session, error)) {
         return {};
     }
-    auto rows = session->List(dialect_->ListSql(), query.owner, query.include_inactive, query.limit, query.offset, error);
+    auto rows = session->List(dialect_->ListSql(),
+                              query.owner,
+                              query.include_inactive,
+                              query.limit,
+                              query.offset,
+                              error);
     std::vector<LinkRecord> out;
     out.reserve(rows.size());
     for (const auto& row : rows) {
@@ -150,7 +165,8 @@ std::vector<LinkRecord> SqlMetadataRepository::ListLinks(const ListLinksQuery& q
     return out;
 }
 
-bool SqlMetadataRepository::Exists(const std::string& short_code, RepoError* error) const
+bool SqlMetadataRepository::Exists(const std::string& short_code,
+                                   RepoError* error) const
 {
     auto session = session_factory_->Create(error);
     if (!session) {

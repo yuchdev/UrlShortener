@@ -392,12 +392,14 @@ BOOST_AUTO_TEST_CASE(repository_error_message_not_forwarded)
     BOOST_TEST(page.error.detail.find("driver") == std::string::npos);
 }
 
-// Type: unit (referrer query string and fragment are stripped, T-52).
-// Scenario: an event whose referrer carries ?token=abc and #frag is serialized;
-//   the emitted referrer keeps only the scheme/host/path and the secret token
-//   does not appear anywhere in the row.
-// Boundaries: everything from the first ? or # is dropped before escaping.
-// On failure first check: did strip_referrer_query stop running?
+// Type: unit (referrer is reduced to its origin, T-52/T-160, ruling c).
+// Scenario: an event whose referrer carries a path, ?token=abc and #frag is
+//   serialized; the emitted referrer keeps only the scheme/host (origin) and
+//   the secret token - which could also live in the PATH - does not appear
+//   anywhere.
+// Boundaries: everything from the first '/', '?' or '#' is dropped before
+//   escaping.
+// On failure first check: did ReduceReferrer stop running?
 BOOST_AUTO_TEST_CASE(referrer_query_string_stripped)
 {
     InMemoryClickEventRepository repo;
@@ -410,22 +412,23 @@ BOOST_AUTO_TEST_CASE(referrer_query_string_stripped)
     BOOST_REQUIRE(page.ok());
     const std::string& row = page.value->rows_json[0];
 
-    BOOST_TEST(row.find("\"referrer\":\"https://ref.example.com/path\"")
+    BOOST_TEST(row.find("\"referrer\":\"https://ref.example.com\"")
                != std::string::npos);
     BOOST_TEST(row.find("token=abcmarker") == std::string::npos);
     BOOST_TEST(row.find("abcmarker") == std::string::npos);
     BOOST_TEST(row.find("frag") == std::string::npos);
 }
 
-// Type: unit (referrer authority userinfo is stripped, T-52).
+// Type: unit (referrer authority userinfo is stripped, T-52/T-160).
 // Scenario: several referrers whose authority carries userinfo credentials are
-//   serialized; the emitted referrer keeps only scheme/host/path, the username
-//   and password never appear, and an `@` in the path (not the authority) is
-//   left untouched. A no-scheme value and the empty string are also checked.
+//   serialized; the emitted referrer keeps only the origin
+//   (scheme/host[:port]), the username and password never appear, and the path
+//   is dropped too. A scheme-less value and the empty string both reduce to
+//   empty.
 // Boundaries: userinfo runs from just after `://` through the LAST `@` in the
-//   authority (first `/`, `?`, `#` or end); values without `://` only lose their
-//   query/fragment.
-// On failure first check: did sanitize_referrer mis-locate the authority end or
+//   authority (first `/`, `?`, `#` or end); a value without an absolute http(s)
+//   scheme is dropped entirely.
+// On failure first check: did ReduceReferrer mis-locate the authority end or
 //   pick the wrong `@`, or did it stop running?
 BOOST_AUTO_TEST_CASE(referrer_authority_userinfo_stripped)
 {
@@ -436,11 +439,11 @@ BOOST_AUTO_TEST_CASE(referrer_authority_userinfo_stripped)
     };
     const std::vector<Case> cases = {
         {"https://user:pass@ref.example.com/path?token=x#f",
-         "https://ref.example.com/path"},
+         "https://ref.example.com"},
         {"https://user@host", "https://host"},
-        {"https://a:b@c@host/p", "https://host/p"},
-        {"https://host/p@x", "https://host/p@x"},
-        {"no-scheme/path@user?token=x#f", "no-scheme/path@user"},
+        {"https://a:b@c@host/p", "https://host"},
+        {"https://host/p@x", "https://host"},
+        {"no-scheme/path@user?token=x#f", ""},
         {"", ""}};
 
     for (const Case& c : cases) {
@@ -465,17 +468,22 @@ BOOST_AUTO_TEST_CASE(referrer_authority_userinfo_stripped)
     }
 }
 
-// Type: unit (hostile free text stays valid JSON, T-52).
+// Type: unit (hostile free text stays valid JSON, T-52/T-160).
 // Scenario: an event whose referrer and user_agent carry quotes, a backslash, a
-//   newline and a script tag is serialized; the raw newline/quote do not
-//   survive and the script tag is present only as inert escaped text.
-// Boundaries: every free-text cell is routed through jsonString.
-// On failure first check: did a cell bypass jsonString?
+//   newline and a script tag is serialized; the referrer is reduced to its
+//   origin, the user_agent newline is control-stripped, and the surviving quote
+//   and backslash are jsonString-escaped (the script tag is inert escaped
+//   text).
+// Boundaries: referrer -> ReduceReferrer, user_agent -> StripControl, then
+// every
+//   cell is routed through jsonString.
+// On failure first check: did a cell bypass ReduceReferrer/StripControl/
+//   jsonString?
 BOOST_AUTO_TEST_CASE(hostile_free_text_stays_valid_json)
 {
     InMemoryClickEventRepository repo;
     ClickEvent event = make_event("e1", 100, "alpha");
-    event.referrer = "a\"b";
+    event.referrer = "https://h.example/\"path";
     event.user_agent = "x\"y\\z\n<script>";
     repo.InsertBatch({event});
     ClickEventsTableSource source(repo);
@@ -485,8 +493,44 @@ BOOST_AUTO_TEST_CASE(hostile_free_text_stays_valid_json)
     const std::string& row = page.value->rows_json[0];
 
     BOOST_TEST(row.find('\n') == std::string::npos);
-    BOOST_TEST(row.find("x\\\"y\\\\z\\n") != std::string::npos);
+    // The raw newline is control-stripped from user_agent (item 3), so no
+    // escaped `\n` survives; the quote and backslash are still jsonString-
+    // escaped.
+    BOOST_TEST(row.find("\\n") == std::string::npos);
+    BOOST_TEST(row.find("x\\\"y\\\\z<script>") != std::string::npos);
+    BOOST_TEST(row.find("\"referrer\":\"https://h.example\"")
+               != std::string::npos);
     BOOST_TEST(top_level_keys(row).size() == k_expected_columns.size());
+}
+
+// Type: unit (item 3: db.rows control-byte-strips user_agent and domain).
+// Scenario: a stored row injected directly into the repository (bypassing
+// ingest
+//   sanitisation) carries CR/LF/NUL/DEL in its user_agent and domain; the
+//   `db.rows` projection strips every control byte, symmetric with the referrer
+//   reduction and the admin events route (finding 2).
+// Boundaries: bytes < 0x20 and 0x7F removed; the remaining text is intact.
+// On failure first check: did serialize_click_row stop StripControl'ing
+//   user_agent/domain?
+BOOST_AUTO_TEST_CASE(user_agent_and_domain_control_bytes_stripped)
+{
+    InMemoryClickEventRepository repo;
+    ClickEvent event = make_event("e1", 100, "alpha");
+    event.user_agent = std::string("Mozilla\r\n/5.0\x00\x7f", 15);
+    event.domain = std::string("exa\x01mple\r.com", 13);
+    repo.InsertBatch({event});
+    ClickEventsTableSource source(repo);
+
+    const Result<TableRowsPage> page = source.rows(TableQuery {});
+    BOOST_REQUIRE(page.ok());
+    const std::string& row = page.value->rows_json[0];
+
+    BOOST_TEST(row.find('\r') == std::string::npos);
+    BOOST_TEST(row.find('\n') == std::string::npos);
+    BOOST_TEST(row.find('\0') == std::string::npos);
+    BOOST_TEST(row.find('\x7f') == std::string::npos);
+    BOOST_TEST(row.find("\"user_agent\":\"Mozilla/5.0\"") != std::string::npos);
+    BOOST_TEST(row.find("\"domain\":\"example.com\"") != std::string::npos);
 }
 
 // Type: unit (occurred_at rendered as RFC 3339 UTC).

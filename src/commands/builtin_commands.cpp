@@ -79,13 +79,13 @@ public:
  * The documented link descriptors exist only so the catalog generator and the
  * drift test can read their metadata; that path never calls
  * @ref CommandRegistry::execute (threat model T-19/T-58). Binding the live link
- * descriptors to a store over the process-global `linkRepository()` would let an
- * accidental `execute()` on the documented registry mutate the real store, so
- * every method here performs no I/O and fails closed instead: writes
+ * descriptors to a store over the process-global `linkRepository()` would let
+ * an accidental `execute()` on the documented registry mutate the real store,
+ * so every method here performs no I/O and fails closed instead: writes
  * (@ref create, @ref update) report a fixed `internal` error, lookups
  * (@ref findBySlug, @ref findById) return @c std::nullopt, @ref slugExists
- * returns @c false, and @ref invalidateCache is a no-op. It must therefore never
- * be executed; the failures only surface the invariant violation.
+ * returns @c false, and @ref invalidateCache is a no-op. It must therefore
+ * never be executed; the failures only surface the invariant violation.
  */
 class DocPlaceholderLinkStore final : public app::ILinkStore
 {
@@ -131,7 +131,8 @@ public:
     }
 
     /**
-     * @brief Returns @c false; never invoked on the docs path and reads nothing.
+     * @brief Returns @c false; never invoked on the docs path and reads
+     * nothing.
      * @param slug Ignored.
      * @return Always @c false (no slug is ever reported as present).
      */
@@ -212,11 +213,12 @@ public:
  * @brief The process-lifetime placeholder link service the documented link
  * descriptors bind to.
  *
- * Built over a @ref DocPlaceholderLinkStore / @ref DocPlaceholderLinkStatsReader
- * and a default `ServerConfig`: every port method is inert and fails closed, so
- * even an accidental `execute()` on the documented registry does no I/O and
- * cannot reach the process-global `linkRepository()` or analytics store (threat
- * model T-19/T-58). The statics live for the program lifetime so any registry
+ * Built over a @ref DocPlaceholderLinkStore / @ref
+ * DocPlaceholderLinkStatsReader and a default `ServerConfig`: every port method
+ * is inert and fails closed, so even an accidental `execute()` on the
+ * documented registry does no I/O and cannot reach the process-global
+ * `linkRepository()` or analytics store (threat model T-19/T-58). The statics
+ * live for the program lifetime so any registry
  * @ref register_documented_commands populates can reference them safely. This
  * service must never be executed.
  * @return A reference to the shared placeholder service.
@@ -256,11 +258,11 @@ app::TableCatalog& doc_catalog()
  * `job.*` / `link.import` / `link.export` descriptors bind to.
  *
  * The documented registry renders metadata only and never executes a handler
- * (threat model T-19/T-58), so this runner's workers stay idle; it exists solely
- * so `register_job_commands`/`register_pair_commands` can capture a runner
- * reference while building descriptors. Process-lifetime statics (the clock
- * declared before the runner so it outlives it) keep the reference valid for any
- * registry @ref register_documented_commands populates.
+ * (threat model T-19/T-58), so this runner's workers stay idle; it exists
+ * solely so `register_job_commands`/`register_pair_commands` can capture a
+ * runner reference while building descriptors. Process-lifetime statics (the
+ * clock declared before the runner so it outlives it) keep the reference valid
+ * for any registry @ref register_documented_commands populates.
  * @return A reference to the shared placeholder runner.
  */
 JobRunner& doc_job_runner()
@@ -429,7 +431,8 @@ void register_documented_commands(CommandRegistry& registry)
     pair_deps.service = std::shared_ptr<app::LinkCommandService>(
         std::shared_ptr<void>(), &doc_link_service());
     pair_deps.max_inline_bytes = 65536;
-    pair_deps.list_page = [](const LinkListFilter&, std::size_t,
+    pair_deps.list_page = [](const LinkListFilter&,
+                             std::size_t,
                              std::size_t) -> app::Result<LinkPage>
     {
         app::Result<LinkPage> out;

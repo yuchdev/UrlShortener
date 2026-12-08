@@ -19,6 +19,7 @@
 
 #include <chrono>
 #include <cstddef>
+#include <functional>
 #include <mutex>
 #include <optional>
 #include <string>
@@ -133,11 +134,21 @@ public:
     ///< Error returned by `GetById` when not `none`.
     ::RepoError get_by_id_error = ::RepoError::none;
 
+    ///< When true, `GetById` reports a miss (`std::nullopt`, no error) even for
+    ///< a stored record, simulating a concurrent delete between a caller's read
+    ///< and a later write (F5 regression). Ignored when `get_by_id_error` is
+    ///< set, so a test can choose a clean miss or a backend error.
+    mutable bool get_by_id_force_miss = false;
+
     ///< Error returned by `UpdateLink` when not `none`.
     ::RepoError update_error = ::RepoError::none;
 
     ///< Error returned by `ListLinks` when not `none`.
     ::RepoError list_error = ::RepoError::none;
+
+    ///< Optional barrier invoked after a list snapshot is copied and its
+    ///< repository lock released, for deterministic read/flush race tests.
+    std::function<void()> after_list_snapshot;
 
     ///< Error returned by `Exists` when not `none`.
     ::RepoError exists_error = ::RepoError::none;
@@ -268,6 +279,10 @@ public:
             }
             return std::nullopt;
         }
+        if (get_by_id_force_miss) {
+            // Clean miss, no error: a concurrent delete race (F5).
+            return std::nullopt;
+        }
         for (const auto& record : records) {
             if (record.id == id) {
                 return record;  // inactive/soft-deleted returned too
@@ -308,7 +323,7 @@ public:
         const ::ListLinksQuery& query,
         ::RepoError* error = nullptr) const override
     {
-        std::lock_guard<std::mutex> lock(m_records_mutex_);
+        std::unique_lock<std::mutex> lock(m_records_mutex_);
         ++list_calls;
         if (list_error != ::RepoError::none) {
             if (error != nullptr) {
@@ -332,6 +347,10 @@ public:
              ++i)
         {
             page.push_back(filtered[i]);
+        }
+        lock.unlock();
+        if (after_list_snapshot) {
+            after_list_snapshot();
         }
         return page;
     }

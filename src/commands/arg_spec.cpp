@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <cstddef>
 #include <limits>
 #include <map>
@@ -7,6 +8,8 @@
 #include <vector>
 
 #include "url_shortener/commands/arg_spec.hpp"
+
+#include <openssl/crypto.h>
 
 #include "url_shortener/core/utils.hpp"
 
@@ -76,6 +79,205 @@ const ArgSpec* find_spec(const std::vector<ArgSpec>& specs,
     }
     return nullptr;
 }
+
+/**
+ * @brief Overwrites a string's current bytes before its storage is released.
+ * @param value String to cleanse in place.
+ */
+void cleanse(std::string& value)
+{
+    if (!value.empty()) {
+        OPENSSL_cleanse(&value[0], value.size());
+    }
+}
+
+/**
+ * @brief Reports whether an argument or one of its object fields is secret.
+ * @param spec Argument specification to inspect recursively.
+ * @return `true` when the argument or a nested field is marked secret.
+ */
+bool contains_secret(const ArgSpec& spec)
+{
+    if (spec.secret) {
+        return true;
+    }
+    for (const ArgSpec& field : spec.fields) {
+        if (contains_secret(field)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/**
+ * @brief Cleans scanner tokens belonging to secret members.
+ * @param specs Specifications matched against @p members.
+ * @param members Scanner members whose raw tokens may be cleansed in place.
+ * @param inherited_secret Whether every member is inside a secret container.
+ */
+void cleanse_secret_members(const std::vector<ArgSpec>& specs,
+                            std::vector<json_member>& members,
+                            bool inherited_secret = false)
+{
+    for (json_member& member : members) {
+        const ArgSpec* spec = find_spec(specs, member.key);
+        if (inherited_secret || (spec != nullptr && contains_secret(*spec))) {
+            cleanse(member.raw);
+            if (inherited_secret) {
+                cleanse(member.key);
+            }
+        }
+    }
+}
+
+/**
+ * @brief Cleans raw tokens whose member names are marked secret.
+ * @param names Secret member names.
+ * @param members Scanner members to inspect and cleanse in place.
+ */
+void cleanse_named_members(const std::vector<std::string>& names,
+                           std::vector<json_member>& members)
+{
+    for (json_member& member : members) {
+        for (const std::string& name : names) {
+            if (member.key == name) {
+                cleanse(member.raw);
+                break;
+            }
+        }
+    }
+}
+
+/**
+ * @brief Checks whether @p name is in the secret-name set.
+ * @param names Secret member names.
+ * @param name Name to check.
+ * @return `true` when @p name is marked secret.
+ */
+bool is_secret_name(const std::vector<std::string>& names,
+                    std::string_view name)
+{
+    return std::find(names.begin(), names.end(), name) != names.end();
+}
+
+/**
+ * @brief Scope guard that cleanses a decoded string when it leaves scope.
+ *
+ * The referenced string must outlive the guard. Copying is disabled so only
+ * one scope owns the cleansing responsibility.
+ */
+class SecretStringGuard
+{
+public:
+    /**
+     * @brief Tracks a string for conditional scope-bound cleansing.
+     * @param value String to cleanse when @p secret is true.
+     * @param secret Whether this string contains secret material.
+     */
+    SecretStringGuard(std::string& value, bool secret)
+        : m_value(value)
+        , m_secret(secret)
+    {
+    }
+
+    /**
+     * @brief Cleanses the referenced string when it is secret.
+     */
+    ~SecretStringGuard()
+    {
+        if (m_secret) {
+            cleanse(m_value);
+        }
+    }
+
+    SecretStringGuard(const SecretStringGuard&) = delete;
+    SecretStringGuard& operator=(const SecretStringGuard&) = delete;
+
+private:
+    std::string& m_value;
+    bool m_secret;
+};
+
+/**
+ * @brief Scope guard that cleans secret scanner tokens unless ownership moves.
+ *
+ * The referenced specification and member vectors must outlive the guard.
+ */
+class SecretMembersGuard
+{
+public:
+    /**
+     * @brief Tracks scanner members for scope-bound cleansing.
+     * @param specs Specifications used to identify secret members.
+     * @param members Scanner members to cleanse unless released.
+     * @param inherited_secret Whether all nested members are secret.
+     */
+    SecretMembersGuard(const std::vector<ArgSpec>& specs,
+                       std::vector<json_member>& members,
+                       bool inherited_secret = false)
+        : m_specs(specs)
+        , m_members(members)
+        , m_inherited_secret(inherited_secret)
+    {
+    }
+
+    /**
+     * @brief Cleanses secret scanner members unless ownership was released.
+     */
+    ~SecretMembersGuard()
+    {
+        if (!m_released) {
+            cleanse_secret_members(m_specs, m_members, m_inherited_secret);
+        }
+    }
+
+    /**
+     * @brief Leaves member bytes intact when ownership transfers to a view.
+     */
+    void release() noexcept { m_released = true; }
+
+private:
+    const std::vector<ArgSpec>& m_specs;
+    std::vector<json_member>& m_members;
+    bool m_inherited_secret;
+    bool m_released = false;
+};
+
+/**
+ * @brief Scope guard that cleans nested array tokens when the value is secret.
+ *
+ * The referenced elements vector must outlive the guard.
+ */
+class SecretElementsGuard
+{
+public:
+    /**
+     * @brief Tracks array elements for scope-bound cleansing.
+     * @param elements Scanned elements to cleanse when @p secret is true.
+     * @param secret Whether the array contains secret material.
+     */
+    SecretElementsGuard(std::vector<json_element>& elements, bool secret)
+        : m_elements(elements)
+        , m_secret(secret)
+    {
+    }
+
+    /**
+     * @brief Cleanses scanned elements when they belong to a secret value.
+     */
+    ~SecretElementsGuard()
+    {
+        if (m_secret) {
+            for (json_element& element : m_elements) {
+                cleanse(element.raw);
+            }
+        }
+    }
+
+private:
+    std::vector<json_element>& m_elements;
+    bool m_secret;
+};
 
 /**
  * @brief Derives a per-arg `scan_limits` for a nested list/map/object value.
@@ -209,10 +411,14 @@ int_parse parse_integer_token(std::string_view token, long long& out)
 bool decode_without_nul(std::string_view raw_token, std::string& out)
 {
     std::optional<std::string> decoded = decode_json_string(raw_token);
-    if (!decoded || decoded->find('\0') != std::string::npos) {
+    if (!decoded) {
         return false;
     }
-    out = std::move(*decoded);
+    SecretStringGuard scrub_decoded(*decoded, true);
+    if (decoded->find('\0') != std::string::npos) {
+        return false;
+    }
+    out = *decoded;
     return true;
 }
 
@@ -220,7 +426,8 @@ bool decode_without_nul(std::string_view raw_token, std::string& out)
 bool check_against_specs(const std::vector<ArgSpec>& specs,
                          const std::vector<json_member>& members,
                          CommandError* error,
-                         std::string_view prefix);
+                         std::string_view prefix,
+                         bool inherited_secret = false);
 
 /**
  * @brief Validates one present member's value against its matched spec.
@@ -235,8 +442,10 @@ bool check_against_specs(const std::vector<ArgSpec>& specs,
 bool validate_member(const ArgSpec& spec,
                      const json_member& member,
                      std::string_view name,
-                     CommandError* error)
+                     CommandError* error,
+                     bool inherited_secret = false)
 {
+    const bool secret = inherited_secret || spec.secret;
     const auto reject = [&](std::string_view reason)
     {
         if (error != nullptr) {
@@ -255,6 +464,7 @@ bool validate_member(const ArgSpec& spec,
                 return reject(k_wrong_type);
             }
             std::string value;
+            SecretStringGuard scrub(value, secret);
             if (!decode_without_nul(member.raw, value)) {
                 return reject(k_wrong_type);
             }
@@ -268,6 +478,7 @@ bool validate_member(const ArgSpec& spec,
                 return reject(k_wrong_type);
             }
             std::string value;
+            SecretStringGuard scrub(value, secret);
             if (!decode_without_nul(member.raw, value)) {
                 return reject(k_wrong_type);
             }
@@ -283,6 +494,7 @@ bool validate_member(const ArgSpec& spec,
                 return reject(k_invalid_timestamp);
             }
             std::string value;
+            SecretStringGuard scrub(value, secret);
             if (!decode_without_nul(member.raw, value)) {
                 return reject(k_invalid_timestamp);
             }
@@ -320,8 +532,9 @@ bool validate_member(const ArgSpec& spec,
             if (member.kind != json_kind::array) {
                 return reject(k_wrong_type);
             }
-            const array_scan_result scan =
+            array_scan_result scan =
                 scan_array(member.raw, nested_limits(spec, member.raw));
+            SecretElementsGuard scrub_scan(scan.elements, secret);
             if (!scan.ok) {
                 return reject(scan.error == "too_many_members"
                                   ? k_too_many_items
@@ -332,6 +545,7 @@ bool validate_member(const ArgSpec& spec,
                     return reject(k_wrong_type);
                 }
                 std::string value;
+                SecretStringGuard scrub(value, secret);
                 if (!decode_without_nul(element.raw, value)) {
                     return reject(k_wrong_type);
                 }
@@ -345,8 +559,10 @@ bool validate_member(const ArgSpec& spec,
             if (member.kind != json_kind::object) {
                 return reject(k_wrong_type);
             }
-            const scan_result scan =
+            scan_result scan =
                 scan_object(member.raw, nested_limits(spec, member.raw));
+            const std::vector<ArgSpec> no_specs;
+            SecretMembersGuard scrub_scan(no_specs, scan.members, secret);
             if (!scan.ok) {
                 return reject(scan.error == "too_many_members"
                                   ? k_too_many_items
@@ -357,6 +573,7 @@ bool validate_member(const ArgSpec& spec,
                     return reject(k_wrong_type);
                 }
                 std::string value;
+                SecretStringGuard scrub(value, secret);
                 if (!decode_without_nul(entry.raw, value)) {
                     return reject(k_wrong_type);
                 }
@@ -370,8 +587,9 @@ bool validate_member(const ArgSpec& spec,
             if (member.kind != json_kind::object) {
                 return reject(k_wrong_type);
             }
-            const scan_result scan =
+            scan_result scan =
                 scan_object(member.raw, nested_limits(spec, member.raw));
+            SecretMembersGuard scrub_scan(spec.fields, scan.members, secret);
             if (!scan.ok) {
                 return reject(scan.error == "too_many_members"
                                   ? k_too_many_items
@@ -380,7 +598,7 @@ bool validate_member(const ArgSpec& spec,
             std::string prefix(name);
             prefix += '.';
             return check_against_specs(
-                spec.fields, scan.members, error, prefix);
+                spec.fields, scan.members, error, prefix, secret);
         }
     }
     return reject(k_wrong_type);
@@ -389,7 +607,8 @@ bool validate_member(const ArgSpec& spec,
 bool check_against_specs(const std::vector<ArgSpec>& specs,
                          const std::vector<json_member>& members,
                          CommandError* error,
-                         std::string_view prefix)
+                         std::string_view prefix,
+                         bool inherited_secret)
 {
     // Per-member: reject unknown keys, then validate each matched value.
     for (const json_member& member : members) {
@@ -402,7 +621,7 @@ bool check_against_specs(const std::vector<ArgSpec>& specs,
             }
             return false;
         }
-        if (!validate_member(*spec, member, name, error)) {
+        if (!validate_member(*spec, member, name, error, inherited_secret)) {
             return false;
         }
     }
@@ -457,6 +676,13 @@ bool check_against_specs(const std::vector<ArgSpec>& specs,
 
 }  // namespace
 
+ArgsView::~ArgsView()
+{
+    // Zeroise the raw source token of every secret-marked member so a password
+    // never lingers in this view's freed heap (threat model T-188, CWE-316).
+    cleanse_named_members(m_secret_names, m_members);
+}
+
 bool ArgsView::has(std::string_view name) const
 {
     return find_member(m_members, name) != nullptr;
@@ -506,8 +732,10 @@ std::optional<std::vector<std::string>> ArgsView::get_string_list(
     if (member == nullptr || member->kind != json_kind::array) {
         return std::nullopt;
     }
-    const array_scan_result scan =
+    array_scan_result scan =
         scan_array(member->raw, permissive_limits(member->raw));
+    const bool secret = is_secret_name(m_secret_names, name);
+    SecretElementsGuard scrub_scan(scan.elements, secret);
     if (!scan.ok) {
         return std::nullopt;
     }
@@ -533,8 +761,10 @@ std::optional<std::map<std::string, std::string>> ArgsView::get_string_map(
     if (member == nullptr || member->kind != json_kind::object) {
         return std::nullopt;
     }
-    const scan_result scan =
-        scan_object(member->raw, permissive_limits(member->raw));
+    scan_result scan = scan_object(member->raw, permissive_limits(member->raw));
+    const bool secret = is_secret_name(m_secret_names, name);
+    const std::vector<ArgSpec> no_specs;
+    SecretMembersGuard scrub_scan(no_specs, scan.members, secret);
     if (!scan.ok) {
         return std::nullopt;
     }
@@ -558,13 +788,22 @@ std::optional<ArgsView> ArgsView::get_object(std::string_view name) const
     if (member == nullptr || member->kind != json_kind::object) {
         return std::nullopt;
     }
-    const scan_result scan =
-        scan_object(member->raw, permissive_limits(member->raw));
+    scan_result scan = scan_object(member->raw, permissive_limits(member->raw));
+    const bool secret_container = is_secret_name(m_secret_names, name);
+    const std::vector<ArgSpec> no_specs;
+    SecretMembersGuard scrub_scan(no_specs, scan.members, secret_container);
     if (!scan.ok) {
         return std::nullopt;
     }
     ArgsView view;
-    view.m_members = scan.members;
+    if (secret_container) {
+        view.m_secret_names.reserve(scan.members.size());
+        for (const json_member& nested : scan.members) {
+            view.m_secret_names.push_back(nested.key);
+        }
+    }
+    view.m_members = std::move(scan.members);
+    scrub_scan.release();
     return view;
 }
 
@@ -592,6 +831,7 @@ bool validate_args(const std::vector<ArgSpec>& specs,
     top.max_key_len = 128;
 
     scan_result scan = scan_object(args_json, top);
+    SecretMembersGuard scrub_scan(specs, scan.members);
     if (!scan.ok) {
         if (error != nullptr) {
             // scan.error is a fixed, value-free scanner vocabulary word.
@@ -605,7 +845,19 @@ bool validate_args(const std::vector<ArgSpec>& specs,
     }
 
     if (out != nullptr) {
+        std::vector<std::string> secret_names;
+        for (const ArgSpec& spec : specs) {
+            if (contains_secret(spec)) {
+                secret_names.push_back(spec.name);
+            }
+        }
+        cleanse_named_members(out->m_secret_names, out->m_members);
+        out->m_secret_names = std::move(secret_names);
         out->m_members = std::move(scan.members);
+        // Record which members carry a secret VALUE so the view scrubs their
+        // raw token on destruction (threat model T-188). Names only; no value
+        // is read here.
+        scrub_scan.release();
     }
     return true;
 }

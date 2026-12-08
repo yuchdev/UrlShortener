@@ -67,8 +67,10 @@ _SENTINEL_MARKER = "SENTINEL-32-URI-DO-NOT-READ-OR-ECHO-9f8e7d"
 
 #: Default and conventional listener ports that must stay closed for a local
 #: mode: the ServerConfig HTTP default (8000) and HTTPS default (443), plus the
-#: common 8080/8443 and the explicit 9999 used by the ``--port`` cases.
-_DEFAULT_LISTENER_PORTS = (8000, 8080, 8443, 443)
+#: common 8080/8443, the admin-listener default (9000, ADR 0004 §1 - a local
+#: mode must never stand it up either), and the explicit 9999 used by the
+#: ``--port`` cases.
+_DEFAULT_LISTENER_PORTS = (8000, 8080, 8443, 443, 9000)
 
 #: The explicit port handed to ``--port``; it must never end up listening.
 _REJECT_PORT = 9999
@@ -608,6 +610,90 @@ class NoListenerProcessLevel(unittest.TestCase):
         self.assertEqual(proc.returncode, 2,
                          "tui must refuse a non-TTY stdin with exit 2")
         self._assert_default_ports_closed("tui")
+
+    # ---- admin surface stays off the local-mode / one-shot paths (ADR 0004) --
+
+    def test_admin_create_first_admin_never_listens(self) -> None:
+        """The `admin-create-first-admin` one-shot binds no socket (ADR 0004 §4).
+
+        It is a local-only CLI that writes the first admin into the auth store
+        and exits; it must never stand up the admin (or any) listener. The
+        password is fed on stdin (never argv); a bounded sampling loop asserts
+        the process owns no TCP/UNIX listener across its lifetime, and the admin
+        default port stays closed afterwards.
+        """
+        with tempfile.TemporaryDirectory(prefix="conf32_admin_") as tmp:
+            proc = cc.spawn(
+                [self.binary, "admin-create-first-admin",
+                 "--username", "conf32-admin",
+                 "--password-stdin",
+                 "--admin-data-dir", tmp],
+                env=self.env,
+                stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+            )
+
+            def drive() -> None:
+                assert proc.stdin is not None
+                try:
+                    proc.stdin.write(b"conf32-admin-password\n")
+                    proc.stdin.close()
+                except (BrokenPipeError, ValueError, OSError):
+                    pass
+
+            self._assert_no_listener_over_lifetime(
+                proc, "admin-create-first-admin", drive=drive)
+            # `drive` already closed stdin, so `wait` (not `communicate`, which
+            # would re-flush the closed stdin) reaps the one-shot. The bootstrap
+            # output is tiny, so the stdout/stderr pipes never fill.
+            try:
+                proc.wait(timeout=_CHILD_TIMEOUT_S)
+            except subprocess.TimeoutExpired:
+                cc.terminate_and_reap(proc)
+                self.fail("admin-create-first-admin did not exit")
+            finally:
+                for stream in (proc.stdin, proc.stdout, proc.stderr):
+                    if stream is not None and not stream.closed:
+                        stream.close()
+        self._assert_default_ports_closed("admin-create-first-admin")
+
+    def test_admin_flags_do_not_open_admin_port_in_local_modes(self) -> None:
+        """`--admin-enabled` never stands up the admin listener off server mode.
+
+        The admin listener is constructed only in server mode, after every
+        one-shot short-circuit (ADR 0004 §1, contract C5). Passing the admin
+        flag to a local mode must leave the admin default port (9000) closed -
+        whether the mode ignores the flag or rejects it as a stray server flag.
+        """
+        self.assertFalse(
+            _port_is_open(9000),
+            "admin port 9000 already in use before the test",
+        )
+        cases = [
+            ["cmd", "--admin-enabled", "command.list"],
+            ["serve-stdio", "--admin-enabled"],
+            ["tui", "--admin-enabled"],
+        ]
+        for argv in cases:
+            proc = cc.spawn(
+                [self.binary, *argv],
+                env=self.env,
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+            )
+            try:
+                proc.communicate(timeout=_CHILD_TIMEOUT_S)
+            except subprocess.TimeoutExpired:
+                cc.terminate_and_reap(proc)
+                self.fail(f"{argv}: did not exit (did --admin-enabled listen?)")
+            self.assertIsNotNone(proc.returncode, f"{argv}: did not exit")
+            self.assertFalse(
+                _port_is_open(9000),
+                f"{argv}: admin port 9000 is listening - a local mode stood up "
+                "the admin listener (C5 / ADR 0004 §1 violation)",
+            )
 
 
 if __name__ == "__main__":

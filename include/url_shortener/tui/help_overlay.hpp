@@ -2,7 +2,6 @@
 
 #include <ftxui/component/component_base.hpp>
 #include <ftxui/dom/elements.hpp>
-
 #include <url_shortener/tui/help_model.hpp>
 #include <url_shortener/tui/theme.hpp>
 

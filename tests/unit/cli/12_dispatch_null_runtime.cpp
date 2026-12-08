@@ -31,13 +31,12 @@
  *     which would short-circuit the seam before it is consulted.
  */
 #define BOOST_TEST_MODULE CliDispatchNullRuntime
-#include <boost/test/unit_test.hpp>
-
 #include <memory>
 #include <sstream>
 #include <streambuf>
 #include <string>
 
+#include <boost/test/unit_test.hpp>
 #include <url_shortener/app/app_error.hpp>
 #include <url_shortener/cli/app_exit_code.hpp>
 #include <url_shortener/cli/cli_parser.hpp>
@@ -55,7 +54,8 @@ class StreamCapture
 {
 public:
     explicit StreamCapture(std::ostream& target)
-        : m_target_(target), m_previous_(target.rdbuf(m_buffer_.rdbuf()))
+        : m_target_(target)
+        , m_previous_(target.rdbuf(m_buffer_.rdbuf()))
     {
     }
 
@@ -160,8 +160,8 @@ BOOST_AUTO_TEST_CASE(cmd_fails_closed_on_null_runtime)
     std::istringstream in;
     std::ostringstream out;
     std::ostringstream err;
-    const int rc = url_shortener::cli::DispatchCmdCommand(command, config, in,
-                                                          out, err);
+    const int rc =
+        url_shortener::cli::DispatchCmdCommand(command, config, in, out, err);
 
     BOOST_CHECK_EQUAL(rc, internal_exit_code());
     BOOST_CHECK(out.str().empty());

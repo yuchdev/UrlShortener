@@ -4,7 +4,6 @@
 #include <string>
 
 #include <ftxui/dom/elements.hpp>
-
 #include <url_shortener/tui/screen.hpp>
 #include <url_shortener/tui/screen_id.hpp>
 

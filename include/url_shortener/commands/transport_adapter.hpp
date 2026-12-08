@@ -95,4 +95,4 @@ public:
     virtual std::size_t responses_written() const noexcept { return 0; }
 };
 
-} // namespace url_shortener::commands
+}  // namespace url_shortener::commands

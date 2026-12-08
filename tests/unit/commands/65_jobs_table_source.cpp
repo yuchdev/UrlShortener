@@ -223,7 +223,10 @@ const std::vector<std::string> k_expected_columns = {"id",
 class StubTableSource final : public ITableSource
 {
 public:
-    explicit StubTableSource(std::string name) : m_name(std::move(name)) {}
+    explicit StubTableSource(std::string name)
+        : m_name(std::move(name))
+    {
+    }
 
     const std::string& name() const override { return m_name; }
     bool writable() const override { return false; }
@@ -338,20 +341,24 @@ BOOST_AUTO_TEST_CASE(row_key_set_equals_columns)
 //   marker; a failed job carries a failure-message marker and the code
 //   "invalid_field". No row contains any of the three markers; the failed row
 //   exposes error_code "invalid_field" but not its message.
-// Boundaries: the source reads neither args_digest, result_json, nor the failure
+// Boundaries: the source reads neither args_digest, result_json, nor the
+// failure
 //   message - only the failure code reaches error_code.
-// On failure first check: did serialize_job_row start reading a forbidden field?
+// On failure first check: did serialize_job_row start reading a forbidden
+// field?
 BOOST_AUTO_TEST_CASE(metadata_only_never_leaks_args_result_or_message)
 {
     ManualClock clock = make_clock();
     JobRunner runner(clock, JobRunnerOptions {1, 4, 256});
 
-    const std::string ok_id = submit_ok(
-        runner, "link.export",
-        ok_body(std::string {"{\"secret\":\"RESULTMARKER\"}"}),
-        "ARGSMARKERdigest0");
+    const std::string ok_id =
+        submit_ok(runner,
+                  "link.export",
+                  ok_body(std::string {"{\"secret\":\"RESULTMARKER\"}"}),
+                  "ARGSMARKERdigest0");
     const std::string fail_id = submit_ok(
-        runner, "link.import",
+        runner,
+        "link.import",
         fail_body(CommandErrorCode::invalid_field, "MSGMARKER echoes --arg"));
     wait_terminal(runner, ok_id);
     wait_terminal(runner, fail_id);
@@ -380,7 +387,8 @@ BOOST_AUTO_TEST_CASE(metadata_only_never_leaks_args_result_or_message)
 }
 
 // Type: unit (q matches id and command, case-insensitive).
-// Scenario: with an "link.import" (j-1) and a "link.export" (j-2) job, q="EXPORT"
+// Scenario: with an "link.import" (j-1) and a "link.export" (j-2) job,
+// q="EXPORT"
 //   returns only the export job, q="j-1" returns only the import job, and an
 //   unmatched q returns none.
 // Boundaries: q is a case-insensitive substring over id and command only.
@@ -440,9 +448,10 @@ BOOST_AUTO_TEST_CASE(sort_by_created_state_and_command)
     const std::string j1 = submit_ok(runner, "link.import", ok_body());
     wait_terminal(runner, j1);
     clock.advance(std::chrono::seconds(1));
-    const std::string j2 = submit_ok(
-        runner, "link.export",
-        fail_body(CommandErrorCode::invalid_field, "bad"));
+    const std::string j2 =
+        submit_ok(runner,
+                  "link.export",
+                  fail_body(CommandErrorCode::invalid_field, "bad"));
     wait_terminal(runner, j2);
     clock.advance(std::chrono::seconds(1));
     const std::string j3 = submit_ok(runner, "aaa.cmd", ok_body());
@@ -533,13 +542,15 @@ BOOST_AUTO_TEST_CASE(paging_windows_and_total)
 }
 
 // Type: unit (rows reflect queued/running/cancelled lifecycle states).
-// Scenario: with a single worker occupied by a gated running job (j-1), a queued
+// Scenario: with a single worker occupied by a gated running job (j-1), a
+// queued
 //   job (j-2) is cancelled before it runs, and a third job (j-3) stays queued.
 //   The snapshot shows one running, one cancelled and one queued row, and
 //   row_count includes active jobs.
 // Boundaries: the snapshot is not capped at max_retained_jobs; active jobs are
 //   always present.
-// On failure first check: did rows() start filtering out active jobs, or did the
+// On failure first check: did rows() start filtering out active jobs, or did
+// the
 //   snapshot cap at retention?
 BOOST_AUTO_TEST_CASE(rows_reflect_active_and_cancelled_states)
 {
@@ -603,8 +614,9 @@ BOOST_AUTO_TEST_CASE(rows_reflect_active_and_cancelled_states)
     wait_terminal(runner, g_id);
 }
 
-// Type: integration (db.tables/db.rows over a three-table catalog, User caller).
-// Scenario: a catalog holding links, click_events and the real jobs source lists
+// Type: integration (db.tables/db.rows over a three-table catalog, User
+// caller). Scenario: a catalog holding links, click_events and the real jobs
+// source lists
 //   exactly those three names in that order via db.tables, and db.rows
 //   {"table":"jobs"} succeeds for a read-only User caller and returns the job
 //   row.

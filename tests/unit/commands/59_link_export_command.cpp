@@ -43,8 +43,8 @@ using url_shortener::RedirectType;
 using url_shortener::commands::ArgsView;
 using url_shortener::commands::AuditRecord;
 using url_shortener::commands::CallerContext;
-using url_shortener::commands::CommandErrorCode;
 using url_shortener::commands::CommandError;
+using url_shortener::commands::CommandErrorCode;
 using url_shortener::commands::CommandRegistry;
 using url_shortener::commands::CommandRequest;
 using url_shortener::commands::CommandResponse;
@@ -57,10 +57,10 @@ using url_shortener::commands::JobRunnerOptions;
 using url_shortener::commands::JobState;
 using url_shortener::commands::kExportPageSize;
 using url_shortener::commands::kMaxInlineExportBytes;
+using url_shortener::commands::link_create_arg_specs;
 using url_shortener::commands::LinkListFilter;
 using url_shortener::commands::LinkPage;
 using url_shortener::commands::LinkPageSource;
-using url_shortener::commands::link_create_arg_specs;
 using url_shortener::commands::PairCommandDeps;
 using url_shortener::commands::PairFormat;
 using url_shortener::commands::PairLineParser;
@@ -110,7 +110,8 @@ struct FakePageSource
 // job terminates.
 LinkPageSource make_source(std::shared_ptr<FakePageSource> fake)
 {
-    return [fake](const LinkListFilter& filter, std::size_t offset,
+    return [fake](const LinkListFilter& filter,
+                  std::size_t offset,
                   std::size_t limit) -> app::Result<LinkPage>
     {
         fake->calls.emplace_back(offset, limit);
@@ -126,7 +127,8 @@ LinkPageSource make_source(std::shared_ptr<FakePageSource> fake)
         }
         LinkPage page;
         page.total = fake->links.size();
-        for (std::size_t i = offset; i < fake->links.size() && i < offset + limit;
+        for (std::size_t i = offset;
+             i < fake->links.size() && i < offset + limit;
              ++i)
         {
             page.items.push_back(fake->links[i]);
@@ -166,8 +168,8 @@ struct CapturingAuditSink : public IAuditSink
 };
 
 // Owns the fakes, service, runner and a registry wired with link, job and pair
-// commands. `source` is bound as the export page source only when non-null, so a
-// null source reproduces the "export unavailable" composition.
+// commands. `source` is bound as the export page source only when non-null, so
+// a null source reproduces the "export unavailable" composition.
 struct Harness
 {
     commands_test_fakes::FakeLinkStore store;
@@ -185,8 +187,8 @@ struct Harness
                      unsigned workers = 2)
         : config(commands_test_fakes::make_test_config())
         , clock(std::chrono::system_clock::time_point {})
-        , runner(std::make_shared<JobRunner>(clock,
-                                             JobRunnerOptions {workers, 64, 256}))
+        , runner(std::make_shared<JobRunner>(
+              clock, JobRunnerOptions {workers, 64, 256}))
         , source(std::move(src))
         , audit(std::make_shared<CapturingAuditSink>())
     {
@@ -228,12 +230,14 @@ struct JobResult
 
 // Submits a request, waits for the job to finish and returns its terminal
 // record fields.
-JobResult run_job(Harness& harness, const CommandRequest& request,
+JobResult run_job(Harness& harness,
+                  const CommandRequest& request,
                   const CallerContext& caller)
 {
     const CommandResponse response = harness.registry.execute(caller, request);
-    BOOST_REQUIRE_MESSAGE(response.job.has_value(),
-                          "expected a job, got error: " + response.error.message);
+    BOOST_REQUIRE_MESSAGE(
+        response.job.has_value(),
+        "expected a job, got error: " + response.error.message);
     const std::optional<JobRecord> record = harness.runner->wait_for_terminal(
         response.job->id, std::chrono::seconds(20));
     BOOST_REQUIRE(record.has_value());
@@ -250,8 +254,9 @@ JobResult run_job(Harness& harness, const CommandRequest& request,
 // Counts the `job_accepted` audit records captured so far. A permission-denied
 // export must leave this at zero: `execute` denies before the job factory runs,
 // so no acceptance is audited (threat model T-108). `link.export` is a
-// non-mutating command, so it emits no audit line at all; this directly proves a
-// denied export produced none, rather than inferring it from the job-store count.
+// non-mutating command, so it emits no audit line at all; this directly proves
+// a denied export produced none, rather than inferring it from the job-store
+// count.
 std::size_t count_job_accepted(const CapturingAuditSink& sink)
 {
     std::size_t count = 0;
@@ -302,13 +307,27 @@ std::string extract_data(const std::string& json)
         if (json[i] == '\\' && i + 1 < json.size()) {
             const char esc = json[i + 1];
             switch (esc) {
-                case 'n': out.push_back('\n'); break;
-                case 't': out.push_back('\t'); break;
-                case 'r': out.push_back('\r'); break;
-                case '"': out.push_back('"'); break;
-                case '\\': out.push_back('\\'); break;
-                case '/': out.push_back('/'); break;
-                default: out.push_back(esc); break;
+                case 'n':
+                    out.push_back('\n');
+                    break;
+                case 't':
+                    out.push_back('\t');
+                    break;
+                case 'r':
+                    out.push_back('\r');
+                    break;
+                case '"':
+                    out.push_back('"');
+                    break;
+                case '\\':
+                    out.push_back('\\');
+                    break;
+                case '/':
+                    out.push_back('/');
+                    break;
+                default:
+                    out.push_back(esc);
+                    break;
             }
             i += 2;
             continue;
@@ -386,15 +405,15 @@ BOOST_AUTO_TEST_CASE(csv_inline_header_and_rows)
                      make_view("ccc", "http://example.com/2")};
     Harness harness(source);
 
-    const JobResult result =
-        run_job(harness, export_request("{\"format\":\"csv\"}"), admin_caller());
+    const JobResult result = run_job(
+        harness, export_request("{\"format\":\"csv\"}"), admin_caller());
 
     BOOST_TEST((result.state == JobState::succeeded));
     BOOST_TEST(json_int(result.result_json, "rows") == 3);
     BOOST_TEST(result.result_json.find("\"path\":null") != std::string::npos);
 
-    const std::vector<std::string> lines = split_lines(extract_data(
-        result.result_json));
+    const std::vector<std::string> lines =
+        split_lines(extract_data(result.result_json));
     BOOST_REQUIRE(lines.size() == 4u);  // header + 3 rows
     BOOST_TEST(lines[0] == "full_url,slug");
     BOOST_TEST(lines[1] == "http://example.com/0,aaa");
@@ -433,8 +452,11 @@ BOOST_AUTO_TEST_CASE(ndjson_keys_are_the_link_create_set)
     }
     BOOST_TEST(object.find("\"expires_at\"") == std::string::npos);
     BOOST_TEST(object.find("\"campaign\"") == std::string::npos);
-    for (const char* banned : {"\"id\"", "\"short_url\"", "\"created_at\"",
-                               "\"updated_at\"", "\"status\""})
+    for (const char* banned : {"\"id\"",
+                               "\"short_url\"",
+                               "\"created_at\"",
+                               "\"updated_at\"",
+                               "\"status\""})
     {
         BOOST_TEST(object.find(banned) == std::string::npos);
     }
@@ -481,7 +503,8 @@ BOOST_AUTO_TEST_CASE(zero_matching_links_header_only_or_empty)
 // Scenario: status/q/tag/campaign arguments reach the first list_page call
 //   unchanged; status=all (sent by the TUI) is accepted.
 // Boundaries: factory builds LinkListFilter straight from the args.
-// On failure first check: did the factory rename a filter, or reject status=all?
+// On failure first check: did the factory rename a filter, or reject
+// status=all?
 BOOST_AUTO_TEST_CASE(filters_are_forwarded_verbatim)
 {
     auto source = std::make_shared<FakePageSource>();
@@ -503,9 +526,10 @@ BOOST_AUTO_TEST_CASE(filters_are_forwarded_verbatim)
     // status=all is accepted (TUI sends it).
     auto all_source = std::make_shared<FakePageSource>();
     Harness all(all_source);
-    const JobResult all_result = run_job(
-        all, export_request("{\"format\":\"csv\",\"status\":\"all\"}"),
-        admin_caller());
+    const JobResult all_result =
+        run_job(all,
+                export_request("{\"format\":\"csv\",\"status\":\"all\"}"),
+                admin_caller());
     BOOST_TEST((all_result.state == JobState::succeeded));
     BOOST_TEST(all_source->filters.front().status == "all");
 }
@@ -519,15 +543,17 @@ BOOST_AUTO_TEST_CASE(filters_are_forwarded_verbatim)
 //   empty/`offset>=total` stop condition misfire?
 BOOST_AUTO_TEST_CASE(pagination_boundaries_emit_each_row_once)
 {
-    for (const std::size_t n : {std::size_t {0}, std::size_t {199},
-                                std::size_t {200}, std::size_t {201},
+    for (const std::size_t n : {std::size_t {0},
+                                std::size_t {199},
+                                std::size_t {200},
+                                std::size_t {201},
                                 std::size_t {401}})
     {
         auto source = std::make_shared<FakePageSource>();
         for (std::size_t i = 0; i < n; ++i) {
-            source->links.push_back(make_view(
-                "slug" + std::to_string(1000 + i),
-                "http://example.com/" + std::to_string(i)));
+            source->links.push_back(
+                make_view("slug" + std::to_string(1000 + i),
+                          "http://example.com/" + std::to_string(i)));
         }
         Harness harness(source);
         const JobResult result = run_job(
@@ -545,7 +571,8 @@ BOOST_AUTO_TEST_CASE(pagination_boundaries_emit_each_row_once)
 }
 
 // Type: unit (inline cap: oversize export fails with no partial data / T-109).
-// Scenario: an inline export whose serialized bytes exceed kMaxInlineExportBytes
+// Scenario: an inline export whose serialized bytes exceed
+// kMaxInlineExportBytes
 //   ends failed/invalid_field and retains no `data`.
 // Boundaries: inline_buf.size()+row.size() > kMaxInlineExportBytes.
 // On failure first check: did the body stop enforcing the cap, or publish a
@@ -553,7 +580,8 @@ BOOST_AUTO_TEST_CASE(pagination_boundaries_emit_each_row_once)
 BOOST_AUTO_TEST_CASE(inline_over_cap_fails_invalid_field_no_partial_data)
 {
     auto source = std::make_shared<FakePageSource>();
-    const std::string long_target = "http://example.com/" + std::string(1200, 'a');
+    const std::string long_target =
+        "http://example.com/" + std::string(1200, 'a');
     const std::size_t needed = (kMaxInlineExportBytes / long_target.size()) + 5;
     for (std::size_t i = 0; i < needed; ++i) {
         source->links.push_back(
@@ -561,8 +589,8 @@ BOOST_AUTO_TEST_CASE(inline_over_cap_fails_invalid_field_no_partial_data)
     }
     Harness harness(source);
 
-    const JobResult result =
-        run_job(harness, export_request("{\"format\":\"csv\"}"), admin_caller());
+    const JobResult result = run_job(
+        harness, export_request("{\"format\":\"csv\"}"), admin_caller());
     BOOST_TEST((result.state == JobState::failed));
     BOOST_TEST(result.fail_code == "invalid_field");
     // A failed outcome carries no result payload at all.
@@ -584,11 +612,11 @@ BOOST_AUTO_TEST_CASE(path_export_writes_file_no_temp_residue)
 
     const std::filesystem::path dir = make_unique_dir();
     const std::filesystem::path target = dir / "out.csv";
-    const JobResult result = run_job(
-        harness,
-        export_request("{\"format\":\"csv\",\"path\":" + jsonString(target.string())
-                       + "}"),
-        admin_caller());
+    const JobResult result =
+        run_job(harness,
+                export_request("{\"format\":\"csv\",\"path\":"
+                               + jsonString(target.string()) + "}"),
+                admin_caller());
 
     BOOST_TEST((result.state == JobState::succeeded));
     BOOST_TEST(json_int(result.result_json, "rows") == 2);
@@ -656,7 +684,8 @@ BOOST_AUTO_TEST_CASE(path_without_capability_is_unsupported_any_transport)
 }
 
 // Type: unit (cooperative cancel leaves no file / carry-forward 10.3, T-99).
-// Scenario: a path export of 250 links gated at the second page is cancelled; it
+// Scenario: a path export of 250 links gated at the second page is cancelled;
+// it
 //   ends cancelled with a null-payload result and leaves no file and no temp.
 // Boundaries: cancel polled once per row; sink aborted on cancel.
 // On failure first check: did the body stop polling cancel, or commit the sink
@@ -665,9 +694,9 @@ BOOST_AUTO_TEST_CASE(cancel_mid_export_leaves_no_file)
 {
     auto source = std::make_shared<FakePageSource>();
     for (std::size_t i = 0; i < 250; ++i) {
-        source->links.push_back(make_view(
-            "slug" + std::to_string(1000 + i),
-            "http://example.com/" + std::to_string(i)));
+        source->links.push_back(
+            make_view("slug" + std::to_string(1000 + i),
+                      "http://example.com/" + std::to_string(i)));
     }
 
     auto reached = std::make_shared<std::promise<void>>();
@@ -725,8 +754,8 @@ BOOST_AUTO_TEST_CASE(list_failure_fails_job_with_mapped_code)
     source->fail_code = app::AppErrorCode::storage_failure;
     Harness harness(source);
 
-    const JobResult result =
-        run_job(harness, export_request("{\"format\":\"csv\"}"), admin_caller());
+    const JobResult result = run_job(
+        harness, export_request("{\"format\":\"csv\"}"), admin_caller());
     BOOST_TEST((result.state == JobState::failed));
     BOOST_TEST(result.fail_code == "storage_failure");
 }
@@ -745,9 +774,10 @@ BOOST_AUTO_TEST_CASE(read_only_caller_inline_ok_path_denied)
     Harness harness(source, /*allow_paths=*/true);
 
     // Inline export is a read; the User role is allowed and the job runs.
-    const JobResult inline_result = run_job(
-        harness, export_request("{\"format\":\"csv\"}"),
-        make_caller(ControlSet::User, "test"));
+    const JobResult inline_result =
+        run_job(harness,
+                export_request("{\"format\":\"csv\"}"),
+                make_caller(ControlSet::User, "test"));
     BOOST_TEST((inline_result.state == JobState::succeeded));
 
     // A `path` export raises to write; the User role is denied before any job.
@@ -811,9 +841,10 @@ BOOST_AUTO_TEST_CASE(status_all_or_deleted_export_requires_write)
     }
 
     // An Admin is above the raised write bar, so status=deleted is allowed.
-    const JobResult admin_deleted = run_job(
-        harness, export_request("{\"format\":\"csv\",\"status\":\"deleted\"}"),
-        admin_caller());
+    const JobResult admin_deleted =
+        run_job(harness,
+                export_request("{\"format\":\"csv\",\"status\":\"deleted\"}"),
+                admin_caller());
     BOOST_TEST((admin_deleted.state == JobState::succeeded));
 }
 
@@ -890,11 +921,12 @@ BOOST_AUTO_TEST_CASE(round_trip_export_import_preserves_slug_and_target)
 
         const std::filesystem::path dir = make_unique_dir();
         const std::filesystem::path target = dir / "rt.dat";
-        const JobResult exported = run_job(
-            exporter,
-            export_request(std::string("{\"format\":\"") + format
-                           + "\",\"path\":" + jsonString(target.string()) + "}"),
-            admin_caller());
+        const JobResult exported =
+            run_job(exporter,
+                    export_request(std::string("{\"format\":\"") + format
+                                   + "\",\"path\":"
+                                   + jsonString(target.string()) + "}"),
+                    admin_caller());
         BOOST_REQUIRE((exported.state == JobState::succeeded));
 
         // Re-import the file into a fresh store via link.import.
@@ -925,7 +957,8 @@ BOOST_AUTO_TEST_CASE(round_trip_export_import_preserves_slug_and_target)
 }
 
 // Type: unit (no exported cell can start with a formula metacharacter / T-98).
-// Scenario: over the whole slug-generator alphabet and the isValidSlug class, no
+// Scenario: over the whole slug-generator alphabet and the isValidSlug class,
+// no
 //   admissible first byte of a slug is a CSV formula metacharacter; targets are
 //   always http(s)://. So no CSV cell a valid link produces can begin with
 //   `=`, `+`, `-`, `@`, a tab or a CR, without any neutralization.
@@ -943,8 +976,8 @@ BOOST_AUTO_TEST_CASE(no_exported_cell_starts_with_formula_metachar)
         BOOST_TEST(metachars.find(c) == std::string::npos);
     }
 
-    // isValidSlug rejects any slug that leads with a metachar, so no stored slug
-    // can; and every valid slug's first CSV cell byte is therefore safe.
+    // isValidSlug rejects any slug that leads with a metachar, so no stored
+    // slug can; and every valid slug's first CSV cell byte is therefore safe.
     for (const char c : metachars) {
         const std::string slug = std::string(1, c) + "abc";
         BOOST_TEST(!isValidSlug(slug));

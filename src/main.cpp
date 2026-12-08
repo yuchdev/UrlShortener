@@ -14,8 +14,19 @@
 #include <vector>
 
 #include <boost/asio.hpp>
+#include <soci/soci.h>
+#include <soci/sqlite3/soci-sqlite3.h>
+#include <url_shortener/admin/commands/admin_command_registration.hpp>
+#include <url_shortener/admin/http/admin_router_builder.hpp>
+#include <url_shortener/admin/service/admin_audit_retention_job.hpp>
+#include <url_shortener/admin/service/admin_auth_service.hpp>
+#include <url_shortener/admin/service/admin_auth_store.hpp>
+#include <url_shortener/admin/service/identity_retention_job.hpp>
+#include <url_shortener/admin/service/persistent_audit_sink.hpp>
+#include <url_shortener/analytics/identity_hasher.hpp>
 #include <url_shortener/app/app_error.hpp>
 #include <url_shortener/app/link_backend.hpp>
+#include <url_shortener/cli/admin_create_first_admin.hpp>
 #include <url_shortener/cli/cli_parser.hpp>
 #include <url_shortener/cli/cmd_dispatch.hpp>
 #include <url_shortener/cli/link_command_dispatch.hpp>
@@ -23,7 +34,30 @@
 #include <url_shortener/composition/command_runtime.hpp>
 #include <url_shortener/composition/job_runtime.hpp>
 #include <url_shortener/composition/link_backend_bootstrap.hpp>
+#include <url_shortener/core/clock.hpp>
+#include <url_shortener/fingerprint/fingerprint_normalizer.hpp>
+#include <url_shortener/fingerprint/risk_score.hpp>
+#include <url_shortener/fingerprint/suspicion_analyzer.hpp>
+#include <url_shortener/http/admin_http_server.hpp>
 #include <url_shortener/observability/logger_factory.hpp>
+#include <url_shortener/security/auth_audit_log_repository.hpp>
+#include <url_shortener/security/auth_broker_service.hpp>
+#include <url_shortener/security/auth_session_repository.hpp>
+#include <url_shortener/security/password_hasher.hpp>
+#include <url_shortener/security/token_generator.hpp>
+#include <url_shortener/security/user_credentials_repository.hpp>
+#include <url_shortener/security/user_management_service.hpp>
+#include <url_shortener/storage/inmemory/in_memory_rate_limiter.hpp>
+#include <url_shortener/storage/sql/sql_admin_analytics_repository.hpp>
+#include <url_shortener/storage/sql/sql_admin_audit_repository.hpp>
+#include <url_shortener/storage/sql/sql_fingerprint_repository.hpp>
+#include <url_shortener/storage/sql/sql_identity_schema.hpp>
+#include <url_shortener/storage/sql/sql_ip_address_repository.hpp>
+#include <url_shortener/storage/sql/sql_tracking_event_repository.hpp>
+#include <url_shortener/storage/sql/sql_visitor_profile_repository.hpp>
+#include <url_shortener/tracking/bounded_tracking_queue.hpp>
+#include <url_shortener/tracking/tracking_ingest_service.hpp>
+#include <url_shortener/tracking/tracking_ingest_worker.hpp>
 #include <url_shortener/uri_map_singleton.hpp>
 #include <url_shortener/url_shortener.hpp>
 
@@ -117,6 +151,17 @@ int main(int argc, char* argv[])
         if (parsed.help_requested) {
             std::cout << parsed.help_text;
             return 0;
+        }
+
+        // Local one-shot `admin-create-first-admin` (ADR 0004 §4): reads the
+        // password from stdin and seeds the first admin. Short-circuits here,
+        // BEFORE InitLinkBackend / the command runtime / any io_context or
+        // listener, so it binds no socket (contract C5) and needs no storage
+        // backend. It resolves the SAME admin auth store the server uses, from
+        // --admin-data-dir (threat model R16/R17).
+        if (parsed.admin_create_first_admin.has_value()) {
+            return url_shortener::cli::RunAdminCreateFirstAdmin(
+                *parsed.admin_create_first_admin, parsed.config);
         }
 
         // Storage backend, installed at the one point correct for every mode:
@@ -330,7 +375,367 @@ int main(int argc, char* argv[])
             }
         }
         net::io_context io_context;
-        HttpServer server(io_context, config);
+
+        // Dedicated loopback admin-console listener (ADR 0004 §1), constructed
+        // here — after every one-shot short-circuit — and ONLY when
+        // --admin-enabled, so cmd/tui/serve-stdio bind nothing (contract C5).
+        // All auth-stack objects are declared in dependency order so they
+        // destruct after `admin_server` (which references the auth service and
+        // registry). The auth SQLite store and its schema are a 01.0/05-owned
+        // seam; this subtask wires the listener against it.
+        std::unique_ptr<admin::AdminAuthStore> admin_store;
+        std::unique_ptr<storage::sql::SqlAdminAuditRepository> admin_audit_repo;
+        std::unique_ptr<storage::sql::SqlAdminAnalyticsRepository>
+            admin_analytics_repo;
+        // Task 05.0: the visitor-profile identity repository backing
+        // `visitor.*`. (The identity retention job is declared with the audit
+        // retention job below so it is torn down — thread joined — before the
+        // sink it borrows.)
+        std::unique_ptr<storage::sql::SqlVisitorProfileRepository>
+            admin_visitor_repo;
+        // Task 05.0 subtask 02: the fingerprint + IP identity repositories
+        // backing `fingerprint.*`/`ip.*`, over the same admin store.
+        std::unique_ptr<storage::sql::SqlFingerprintRepository>
+            admin_fingerprint_repo;
+        std::unique_ptr<storage::sql::SqlIpAddressRepository> admin_ip_repo;
+        // The one persistent audit sink, constructed explicitly here (shared
+        // ownership) and passed to BOTH the admin command runtime and the
+        // transport auth stack, so the transport audit trail can never silently
+        // vanish behind a failed recovery cast (ADR 0004 §8). Declared after
+        // the repository it borrows so it destructs first.
+        std::shared_ptr<admin::PersistentAuditSink> admin_audit_sink;
+        std::unique_ptr<UserCredentialsRepository> admin_users;
+        std::unique_ptr<AuthSessionRepository> admin_sessions;
+        std::unique_ptr<AuthAuditLogRepository> admin_audit;
+        PasswordHasher admin_hasher;
+        TokenGenerator admin_tokengen;
+        std::unique_ptr<AuthBrokerService> admin_broker;
+        SystemClock admin_clock;
+        std::unique_ptr<InMemoryRateLimiter> admin_login_limiter;
+        // The console-user lifecycle service (Task 07.0), declared before
+        // `admin_runtime` so it is destroyed AFTER the registry whose `user.*`
+        // handlers borrow it, and after `admin_users`/`admin_sessions`/
+        // `admin_audit` (declared earlier) which it borrows.
+        std::unique_ptr<UserManagementService> admin_user_mgmt;
+        std::unique_ptr<composition::CommandRuntime> admin_runtime;
+        std::unique_ptr<admin::AdminAuthService> admin_auth_service;
+        std::unique_ptr<AdminHttpServer> admin_server;
+        // Audit-retention plumbing (Task 07.0, T-194). The retention job
+        // deletes from BOTH trails on its OWN dedicated thread.
+        // `admin_audit_repo` owns its own SQLite connection (mutex-serialized
+        // with appends), so the admin trail reuses it. The broker's
+        // `auth_audit_log`, however, is written through `admin_audit` over the
+        // admin request-path session, so the job must delete it through a
+        // SEPARATE connection
+        // (`admin_retention_auth_session`) to avoid racing the admin thread.
+        // The job is declared LAST so it is destroyed FIRST — its destructor
+        // joins the retention thread before any trail, session or sink it
+        // borrows is torn down.
+        std::unique_ptr<soci::session> admin_retention_auth_session;
+        std::unique_ptr<AuthAuditLogRepository> admin_retention_auth_log;
+        std::unique_ptr<admin::AdminAuditRetentionJob>
+            admin_audit_retention_job;
+        // Declared after the sink/runtime it borrows so its thread is joined
+        // (destructor) before the sink is destroyed (Task 05.0, T-179).
+        std::unique_ptr<admin::IdentityRetentionJob>
+            admin_identity_retention_job;
+
+        // ---- Public tracking ingest write pipeline (Task 06.0 subtask 06)
+        // ---- Declared here (outer scope) so the whole pipeline destructs in
+        // reverse: the service first (borrows only the queue), then the worker
+        // (its destructor joins the drain thread), THEN the writer repos +
+        // queue it borrows, and the identity hasher/analyzer last — so the
+        // drain thread is always joined before anything it touches is torn
+        // down. The worker uses WRITER-DEDICATED SQL identity repos (their own
+        // connections, a short busy_timeout) distinct from the admin read-side
+        // repos above (D5/T-207).
+        SystemClock tracking_clock;
+        fingerprint::FingerprintNormalizer tracking_normalizer;
+        std::unique_ptr<analytics::IdentityHasher> tracking_hasher;
+        std::unique_ptr<fingerprint::SuspicionAnalyzer> tracking_analyzer;
+        std::unique_ptr<storage::sql::SqlVisitorProfileRepository>
+            tracking_visitor_repo;
+        std::unique_ptr<storage::sql::SqlFingerprintRepository>
+            tracking_fingerprint_repo;
+        std::unique_ptr<storage::sql::SqlIpAddressRepository> tracking_ip_repo;
+        std::unique_ptr<storage::sql::SqlTrackingEventRepository>
+            tracking_event_repo;
+        std::unique_ptr<tracking::BoundedTrackingQueue> tracking_queue;
+        std::unique_ptr<tracking::TrackingIngestWorker> tracking_worker;
+        std::unique_ptr<tracking::TrackingIngestService> tracking_service;
+        tracking::TrackingIngestService* tracking_service_ptr = nullptr;
+
+        // The admin auth store + identity/tracking schema are constructed
+        // BEFORE HttpServer so the tracking writer can open writer-dedicated
+        // connections to the same 0600 file and the public router can be
+        // injected with a live ingest service. The admin listener block below
+        // REUSES this same store.
+        if (config.admin.enabled) {
+            // cli_parser already enforced data_dir is set when admin is
+            // enabled. Constructing may throw AdminAuthStoreError (FATAL
+            // boundary below).
+            admin_store =
+                std::make_unique<admin::AdminAuthStore>(config.admin.data_dir);
+            // The hash-only identity + tracking schema (migration
+            // 007_admin_identity): applied once here by the single owner before
+            // any identity repository (admin read-side or tracking writer)
+            // serves traffic. Idempotent and atomic.
+            storage::sql::SqlIdentitySchema::Bootstrap(admin_store->session(),
+                                                       /*is_postgres=*/false);
+        }
+
+        // Tracking force-off gate (ADR 0004 §10; T-217). Enabling tracking
+        // without --admin-enabled (no identity store) forces it off with a
+        // clear, salt-free startup message; the public server still starts. In
+        // admin mode the non-default salt is already required fatally, so the
+        // hasher is usable; as belt-and-suspenders, an unusable salt also
+        // forces tracking off (the worker is never constructed). When off, the
+        // ingest service is null and the tracking routes are not registered
+        // (answer unmatched).
+        if (config.fingerprint.tracking_enabled && !config.admin.enabled) {
+            logger.warn("tracking_forced_off",
+                        {{"component", "url_shortener"},
+                         {"reason",
+                          "fingerprint tracking requires --admin-enabled; "
+                          "tracking disabled, public server still starts"}});
+        }
+        else if (config.fingerprint.tracking_enabled && config.admin.enabled) {
+            tracking_hasher = std::make_unique<analytics::IdentityHasher>(
+                config.analytics_client_hash_salt);
+            if (!tracking_hasher->usable()) {
+                tracking_hasher.reset();
+                logger.warn("tracking_forced_off",
+                            {{"component", "url_shortener"},
+                             {"reason",
+                              "identity hash salt is unusable; tracking "
+                              "disabled, public server still starts"}});
+            }
+            else {
+                const int busy_ms = static_cast<int>(
+                    config.fingerprint.tracking_busy_timeout_ms);
+                tracking_visitor_repo =
+                    std::make_unique<storage::sql::SqlVisitorProfileRepository>(
+                        admin_store->path(), busy_ms);
+                tracking_fingerprint_repo =
+                    std::make_unique<storage::sql::SqlFingerprintRepository>(
+                        admin_store->path(), busy_ms);
+                tracking_ip_repo =
+                    std::make_unique<storage::sql::SqlIpAddressRepository>(
+                        admin_store->path(), busy_ms);
+                tracking_event_repo =
+                    std::make_unique<storage::sql::SqlTrackingEventRepository>(
+                        admin_store->path(), busy_ms);
+                fingerprint::RiskThresholds thresholds;
+                thresholds.medium = config.fingerprint.risk_medium;
+                thresholds.high = config.fingerprint.risk_high;
+                thresholds.critical = config.fingerprint.risk_critical;
+                tracking_analyzer =
+                    std::make_unique<fingerprint::SuspicionAnalyzer>(
+                        thresholds);
+                tracking_queue =
+                    std::make_unique<tracking::BoundedTrackingQueue>(
+                        config.fingerprint.tracking_queue_capacity);
+                tracking_worker =
+                    std::make_unique<tracking::TrackingIngestWorker>(
+                        *tracking_queue,
+                        *tracking_visitor_repo,
+                        *tracking_fingerprint_repo,
+                        *tracking_ip_repo,
+                        *tracking_event_repo,
+                        *tracking_hasher,
+                        tracking_normalizer,
+                        *tracking_analyzer,
+                        url_shortener::app::LinkBackend::store(),
+                        tracking_clock,
+                        config.fingerprint.tracking_batch_size,
+                        std::chrono::milliseconds(
+                            config.fingerprint.tracking_flush_interval_ms));
+                tracking_worker->start();
+                tracking_service =
+                    std::make_unique<tracking::TrackingIngestService>(
+                        *tracking_queue);
+                tracking_service_ptr = tracking_service.get();
+                logger.info("tracking_enabled",
+                            {{"component", "url_shortener"}});
+            }
+        }
+
+        // Public HTTP/HTTPS server, injected with the tracking ingest service
+        // (null when tracking is off, so the tracking routes are not
+        // registered).
+        HttpServer server(io_context, config, tracking_service_ptr);
+
+        if (config.admin.enabled) {
+            // The authoritative admin auth store and the hash-only identity +
+            // tracking schema (migration 007_admin_identity, ADR 0004 §12) were
+            // already constructed and bootstrapped ABOVE (before HttpServer, so
+            // the tracking writer could open its own connections to the same
+            // 0600 file). This block REUSES that same `admin_store`.
+            // The unified admin_audit_log trail (ADR 0004 §8), on the same file
+            // the auth store opened. It self-bootstraps its table.
+            admin_audit_repo =
+                std::make_unique<storage::sql::SqlAdminAuditRepository>(
+                    admin_store->path());
+            // Construct the persistent sink once, over the unified trail, and
+            // share it with the command runtime (via CommandRuntimeOptions) and
+            // the transport auth stack below — no post-build recovery cast.
+            admin_audit_sink = std::make_shared<admin::PersistentAuditSink>(
+                *admin_audit_repo,
+                observability::LoggerFactory::Component("admin_audit"));
+            admin_users = std::make_unique<UserCredentialsRepository>(
+                admin_store->session());
+            admin_sessions =
+                std::make_unique<AuthSessionRepository>(admin_store->session());
+            admin_audit = std::make_unique<AuthAuditLogRepository>(
+                admin_store->session());
+            admin_broker = std::make_unique<AuthBrokerService>(
+                *admin_users,
+                *admin_sessions,
+                admin_hasher,
+                admin_tokengen,
+                *admin_audit,
+                std::chrono::seconds(config.admin.session_absolute_seconds));
+            admin_login_limiter =
+                std::make_unique<InMemoryRateLimiter>(admin_clock);
+
+            // The admin listener's own registry: the ONE builder, with the
+            // admin options set so auth.me is registered (contract C11) and the
+            // PersistentAuditSink is installed over admin_audit_log in place of
+            // the LoggerAuditSink (ADR 0004 §8). The public process-wide
+            // runtime stays admin-free and keeps the logger sink.
+            // The admin-analytics identity/risk reads (ADR 0004 §12). The SQL
+            // adapter returns the zero-state until migration 007_admin_identity
+            // (Tasks 05.0/06.0) creates the identity/tracking tables, so it is
+            // safe to construct over the admin store's path now; the real joins
+            // and DSN land with those tasks. `analytics.overview` therefore
+            // reports correct real redirect totals + zero identity/risk totals.
+            admin_analytics_repo =
+                std::make_unique<storage::sql::SqlAdminAnalyticsRepository>(
+                    admin_store->path());
+            // The visitor-profile identity repository (Task 05.0), over the
+            // same admin store (its own connection). The schema was
+            // bootstrapped above, so its reads are correct zero-state until
+            // Task 06.0 writes.
+            admin_visitor_repo =
+                std::make_unique<storage::sql::SqlVisitorProfileRepository>(
+                    admin_store->path());
+            // The fingerprint + IP identity repositories (Task 05.0 subtask
+            // 02), each over its own connection to the same admin store. Reads
+            // are correct zero-state until Task 06.0 writes.
+            admin_fingerprint_repo =
+                std::make_unique<storage::sql::SqlFingerprintRepository>(
+                    admin_store->path());
+            admin_ip_repo =
+                std::make_unique<storage::sql::SqlIpAddressRepository>(
+                    admin_store->path());
+
+            // The console-user service reuses the shipped credential/session
+            // repositories and the first-admin `BEGIN IMMEDIATE` pattern over
+            // the SAME admin auth store session (Task 07.0, T-186/T-187).
+            admin_user_mgmt =
+                std::make_unique<UserManagementService>(*admin_users,
+                                                        admin_hasher,
+                                                        *admin_audit,
+                                                        *admin_sessions,
+                                                        admin_store->session());
+
+            composition::CommandRuntimeOptions admin_opts;
+            url_shortener::admin::AdminRuntimeServices admin_services;
+            admin_services.broker = admin_broker.get();
+            admin_services.audit = admin_audit_repo.get();
+            admin_services.analytics = admin_analytics_repo.get();
+            admin_services.clock = &admin_clock;
+            // `user.*` are registered ONLY here (admin runtime); public/cmd/
+            // stdio/tui runtimes pass no admin bundle (T-190).
+            admin_services.user_management = admin_user_mgmt.get();
+            // `visitor.*` are registered ONLY here (admin runtime), Admin-only.
+            admin_services.visitor_profiles = admin_visitor_repo.get();
+            // `fingerprint.*`/`ip.*` are registered ONLY here, Admin-only (Task
+            // 05.0 subtask 02).
+            admin_services.fingerprints = admin_fingerprint_repo.get();
+            admin_services.ip_addresses = admin_ip_repo.get();
+            admin_opts.admin = admin_services;
+            // Install the explicitly-constructed persistent sink on the admin
+            // runtime's registry (an injected sink wins over the audit-repo
+            // fallback in build_command_runtime), so the one sink persists
+            // every mutating admin command AND the transport auth events (C11).
+            admin_opts.audit_sink = admin_audit_sink;
+            admin_runtime = std::make_unique<composition::CommandRuntime>(
+                composition::build_command_runtime(
+                    config, backend, admin_opts));
+
+            admin_auth_service =
+                std::make_unique<url_shortener::admin::AdminAuthService>(
+                    *admin_broker,
+                    *admin_login_limiter,
+                    config.admin.login_rate_limit,
+                    config.admin.login_rate_window_seconds);
+
+            // Transport auth events also flow into the one trail with a hashed
+            // peer (ADR 0004 §8, R16): route login auditing (login
+            // success/failure/throttled) AND the middleware deny events
+            // (permission_denied) through the same explicitly-owned sink. The
+            // peer is HMAC'd with the process hash salt - never a raw IP, never
+            // X-Forwarded-For.
+            admin_auth_service->setAuditTrail(
+                *admin_audit_sink, config.analytics_client_hash_salt);
+
+            url_shortener::admin::AdminRouter admin_router =
+                url_shortener::admin::AdminRouterBuilder::buildAdminRouter(
+                    *admin_auth_service,
+                    *admin_runtime->registry,
+                    config.admin,
+                    admin_audit_sink.get(),
+                    config.analytics_client_hash_salt);
+            // The admin listener runs on its OWN io_context + dedicated thread
+            // (threat model IMPL-3), so its login PBKDF2/SQLite never blocks
+            // the public redirect fast path driven by this `io_context`.
+            admin_server = std::make_unique<AdminHttpServer>(
+                config, std::move(admin_router));
+            admin_server->run();
+            // Never log the CSRF key (secret, T-146/R18); only the bind
+            // address/port are non-secret.
+            logger.info("admin_listener_started",
+                        {{"bind_address", config.admin.bind_address},
+                         {"port", std::to_string(config.admin.port)}});
+
+            // Audit retention (Task 07.0, T-194). The broker's auth_audit_log
+            // is deleted through a SEPARATE connection to the admin store so a
+            // retention delete never races the admin thread's shared session;
+            // set a busy_timeout so a transient cross-connection writer lock
+            // waits instead of failing. The admin_audit_log trail reuses
+            // admin_audit_repo (its own connection, mutex-serialized). The job
+            // runs on its own dedicated thread (hourly), with small bounded
+            // batches so a pass never blocks admin request handling.
+            admin_retention_auth_session = std::make_unique<soci::session>(
+                soci::sqlite3, admin_store->path());
+            *admin_retention_auth_session << "PRAGMA busy_timeout = 5000;";
+            admin_retention_auth_log = std::make_unique<AuthAuditLogRepository>(
+                *admin_retention_auth_session);
+            constexpr std::size_t k_retention_batch = 500;
+            admin_audit_retention_job =
+                std::make_unique<admin::AdminAuditRetentionJob>(
+                    *admin_audit_repo,
+                    *admin_retention_auth_log,
+                    *admin_audit_sink,
+                    config.admin.admin_audit_retention_days,
+                    k_retention_batch);
+            admin_audit_retention_job->start(std::chrono::hours(1));
+
+            // Identity retention (Task 05.0, T-179): deletes aged tracking rows
+            // (tracking_event / fingerprint_signal /
+            // fingerprint_regeneration_event) on its own dedicated connection +
+            // thread, in bounded batches, writing one count-only summary row
+            // per pass. Identity summaries are retained while referenced. The
+            // flag floor (7 days) was enforced at startup by the CLI parser.
+            admin_identity_retention_job =
+                std::make_unique<admin::IdentityRetentionJob>(
+                    admin_store->path(),
+                    *admin_audit_sink,
+                    config.admin.admin_identity_retention_days,
+                    k_retention_batch);
+            admin_identity_retention_job->start(std::chrono::hours(1));
+        }
 
         if (fs::exists(uri_filename)) {
             UriMapSingleton::getInstance().deserialize(
@@ -369,6 +774,15 @@ int main(int argc, char* argv[])
             }
 #endif
             server.stop();
+            if (admin_server) {
+                admin_server->stop();
+            }
+            // Stop the tracking drain thread before the link store / backend is
+            // flushed, so no worker-thread slug lookup races teardown. A no-op
+            // when tracking is off; the worker destructor also stops it.
+            if (tracking_worker) {
+                tracking_worker->stop();
+            }
             UriMapSingleton::getInstance().serialize(std::string(uri_filename));
             // Drain (bounded), cancel and join the process-wide job runner
             // before flushing the backend, so an in-flight import/export job

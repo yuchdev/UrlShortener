@@ -8,7 +8,6 @@
 #include <vector>
 
 #include <boost/test/unit_test.hpp>
-
 #include <url_shortener/tui/text_fit.hpp>
 
 #include "hostile_strings.hpp"
@@ -33,51 +32,44 @@ std::vector<std::uint32_t> decode_all_or_fail(std::string_view s)
 {
     std::vector<std::uint32_t> out;
     std::size_t i = 0;
-    while (i < s.size())
-    {
+    while (i < s.size()) {
         const auto b = static_cast<unsigned char>(s[i]);
         std::size_t need = 0;
         std::uint32_t cp = 0;
         std::uint32_t lowest = 0;
-        if (b < 0x80u)
-        {
+        if (b < 0x80u) {
             out.push_back(b);
             ++i;
             continue;
         }
-        else if ((b & 0xE0u) == 0xC0u)
-        {
+        else if ((b & 0xE0u) == 0xC0u) {
             need = 1;
             cp = b & 0x1Fu;
             lowest = 0x80u;
         }
-        else if ((b & 0xF0u) == 0xE0u)
-        {
+        else if ((b & 0xF0u) == 0xE0u) {
             need = 2;
             cp = b & 0x0Fu;
             lowest = 0x800u;
         }
-        else if ((b & 0xF8u) == 0xF0u)
-        {
+        else if ((b & 0xF8u) == 0xF0u) {
             need = 3;
             cp = b & 0x07u;
             lowest = 0x10000u;
         }
-        else
-        {
+        else {
             BOOST_FAIL("invalid UTF-8 leading byte in sanitized output");
         }
         BOOST_REQUIRE_MESSAGE(i + need < s.size(),
                               "truncated UTF-8 sequence in output");
-        for (std::size_t k = 1; k <= need; ++k)
-        {
+        for (std::size_t k = 1; k <= need; ++k) {
             const auto cont = static_cast<unsigned char>(s[i + k]);
             BOOST_REQUIRE_MESSAGE((cont & 0xC0u) == 0x80u,
                                   "bad continuation byte in output");
             cp = (cp << 6) | (cont & 0x3Fu);
         }
-        BOOST_REQUIRE_MESSAGE(cp >= lowest && cp <= 0x10FFFFu &&
-                                  !(cp >= 0xD800u && cp <= 0xDFFFu),
+        BOOST_REQUIRE_MESSAGE(cp >= lowest && cp <= 0x10FFFFu
+                                  && !(cp >= 0xD800u && cp <= 0xDFFFu),
                               "overlong/surrogate/out-of-range code point");
         out.push_back(cp);
         i += need + 1;
@@ -132,7 +124,9 @@ BOOST_AUTO_TEST_CASE(display_width_combining_mark_is_zero)
 
 BOOST_AUTO_TEST_CASE(display_width_invalid_bytes_do_not_throw)
 {
-    BOOST_TEST(display_width(std::string("a\xff\xfe""b")) >= 2u);
+    BOOST_TEST(display_width(std::string("a\xff\xfe"
+                                         "b"))
+               >= 2u);
 }
 
 // ---------------------------------------------------------------------------
@@ -154,8 +148,7 @@ BOOST_AUTO_TEST_CASE(truncate_small_widths_never_exceed)
     BOOST_TEST(truncate_to_width("abcdef", 1) == ".");
     BOOST_TEST(truncate_to_width("abcdef", 2) == "..");
     BOOST_TEST(truncate_to_width("abcdef", 3) == "...");
-    for (std::size_t w = 0; w <= 8; ++w)
-    {
+    for (std::size_t w = 0; w <= 8; ++w) {
         BOOST_TEST(display_width(truncate_to_width("abcdefgh", w)) <= w);
     }
 }
@@ -172,8 +165,9 @@ BOOST_AUTO_TEST_CASE(truncate_never_splits_a_codepoint)
 
 BOOST_AUTO_TEST_CASE(truncate_invalid_utf8_does_not_crash)
 {
-    const std::string out =
-        truncate_to_width(std::string("a\xff\xfe" "b\xfe"), 3);
+    const std::string out = truncate_to_width(std::string("a\xff\xfe"
+                                                          "b\xfe"),
+                                              3);
     BOOST_TEST(display_width(out) <= 3u);
 }
 
@@ -220,7 +214,9 @@ BOOST_AUTO_TEST_CASE(sanitize_drops_osc52_clipboard_bel_and_st)
 
 BOOST_AUTO_TEST_CASE(sanitize_drops_dcs_apc_pm_sos_payloads)
 {
-    BOOST_TEST(sanitize_for_terminal("a\x1b""Ppayload\x1b\\b") == "ab");
+    BOOST_TEST(sanitize_for_terminal("a\x1b"
+                                     "Ppayload\x1b\\b")
+               == "ab");
     BOOST_TEST(sanitize_for_terminal("a\x1b_data\x1b\\b") == "ab");
     BOOST_TEST(sanitize_for_terminal("a\x1b^msg\x1b\\b") == "ab");
     BOOST_TEST(sanitize_for_terminal("a\x1bXsos\x1b\\b") == "ab");
@@ -243,39 +239,55 @@ BOOST_AUTO_TEST_CASE(sanitize_maps_c0_whitespace_to_spaces)
 
 BOOST_AUTO_TEST_CASE(sanitize_drops_del)
 {
-    BOOST_TEST(sanitize_for_terminal(std::string("a\x7f""b")) == "ab");
+    BOOST_TEST(sanitize_for_terminal(std::string("a\x7f"
+                                                 "b"))
+               == "ab");
 }
 
 BOOST_AUTO_TEST_CASE(sanitize_drops_raw_c1_byte)
 {
     // 0x9B (8-bit CSI) is dropped; the following "2J" is left as inert text.
-    BOOST_TEST(sanitize_for_terminal(std::string("a\x9b""2Jb")) == "a2Jb");
+    BOOST_TEST(sanitize_for_terminal(std::string("a\x9b"
+                                                 "2Jb"))
+               == "a2Jb");
 }
 
 BOOST_AUTO_TEST_CASE(sanitize_drops_c1_codepoint)
 {
     // U+009F encoded as 0xC2 0x9F.
-    BOOST_TEST(sanitize_for_terminal(std::string("a\xc2\x9f""b")) == "ab");
+    BOOST_TEST(sanitize_for_terminal(std::string("a\xc2\x9f"
+                                                 "b"))
+               == "ab");
 }
 
 BOOST_AUTO_TEST_CASE(sanitize_strips_bidi_override)
 {
-    const std::string out = sanitize_for_terminal("ab\xe2\x80\xae""cd");
+    const std::string out = sanitize_for_terminal(
+        "ab\xe2\x80\xae"
+        "cd");
     BOOST_TEST(out == "abcd");
     assert_output_is_safe(out);
 }
 
 BOOST_AUTO_TEST_CASE(sanitize_strips_zero_width_and_bom)
 {
-    BOOST_TEST(sanitize_for_terminal("a\xe2\x80\x8b""b") == "ab");  // U+200B
-    BOOST_TEST(sanitize_for_terminal("\xef\xbb\xbf""x") == "x");    // U+FEFF
+    BOOST_TEST(sanitize_for_terminal("a\xe2\x80\x8b"
+                                     "b")
+               == "ab");  // U+200B
+    BOOST_TEST(sanitize_for_terminal("\xef\xbb\xbf"
+                                     "x")
+               == "x");  // U+FEFF
 }
 
 BOOST_AUTO_TEST_CASE(sanitize_replaces_invalid_utf8_with_fffd)
 {
-    const std::string out = sanitize_for_terminal(std::string("a\xff" "b"));
+    const std::string out =
+        sanitize_for_terminal(std::string("a\xff"
+                                          "b"));
     // 'a' + U+FFFD + 'b'
-    BOOST_TEST(out == std::string("a\xef\xbf\xbd""b"));
+    BOOST_TEST(out
+               == std::string("a\xef\xbf\xbd"
+                              "b"));
     assert_output_is_safe(out);
 }
 
@@ -296,21 +308,32 @@ BOOST_AUTO_TEST_CASE(sanitize_caps_output_and_never_splits_a_sequence)
 BOOST_AUTO_TEST_CASE(sanitize_maps_line_separators_to_space)
 {
     // U+2028 and U+2029 collapse to spaces like other line breaks.
-    const std::string out =
-        sanitize_for_terminal("a\xe2\x80\xa8""b\xe2\x80\xa9""c");
+    const std::string out = sanitize_for_terminal(
+        "a\xe2\x80\xa8"
+        "b\xe2\x80\xa9"
+        "c");
     BOOST_TEST(out == "a b c");
     assert_output_is_safe(out);
 }
 
 BOOST_AUTO_TEST_CASE(sanitize_strips_invisible_format_marks)
 {
-    BOOST_TEST(sanitize_for_terminal("ad\xc2\xad""min") == "admin");  // U+00AD
+    BOOST_TEST(sanitize_for_terminal("ad\xc2\xad"
+                                     "min")
+               == "admin");  // U+00AD
     // U+180E Mongolian vowel sep + U+034F combining grapheme joiner.
-    BOOST_TEST(sanitize_for_terminal("a\xe1\xa0\x8e""b\xcd\x8f""c") == "abc");
+    BOOST_TEST(sanitize_for_terminal("a\xe1\xa0\x8e"
+                                     "b\xcd\x8f"
+                                     "c")
+               == "abc");
     // U+FE0F variation selector.
-    BOOST_TEST(sanitize_for_terminal("x\xef\xb8\x8f""y") == "xy");
+    BOOST_TEST(sanitize_for_terminal("x\xef\xb8\x8f"
+                                     "y")
+               == "xy");
     // U+E0041 tag character.
-    BOOST_TEST(sanitize_for_terminal("a\xf3\xa0\x81\x81""b") == "ab");
+    BOOST_TEST(sanitize_for_terminal("a\xf3\xa0\x81\x81"
+                                     "b")
+               == "ab");
 }
 
 BOOST_AUTO_TEST_CASE(sanitize_caps_combining_run_per_base)
@@ -318,8 +341,8 @@ BOOST_AUTO_TEST_CASE(sanitize_caps_combining_run_per_base)
     // One base 'a' with 40 stacked combining marks, then 'b'.
     const std::string out = sanitize_for_terminal(zalgo_cluster());
     // At most four combining marks survive per base: 'a' + 4 marks + 'b'.
-    BOOST_TEST(out == std::string("a") + "\xcc\x81\xcc\x81\xcc\x81\xcc\x81" +
-                          "b");
+    BOOST_TEST(out
+               == std::string("a") + "\xcc\x81\xcc\x81\xcc\x81\xcc\x81" + "b");
     BOOST_TEST(display_width(out) == 2u);
     assert_output_is_safe(out);
 }
@@ -347,8 +370,7 @@ BOOST_AUTO_TEST_CASE(truncate_is_bounded_on_raw_combining_flood)
 
 BOOST_AUTO_TEST_CASE(has_display_hazard_flags_raw_and_clears_sanitized)
 {
-    for (const auto& sample : hostile_samples())
-    {
+    for (const auto& sample : hostile_samples()) {
         BOOST_TEST_INFO("sample=" << sample.name);
         // The big_field/benign-ish samples contain no hazard even raw, so only
         // assert the sanitized form is clean here.
@@ -356,15 +378,18 @@ BOOST_AUTO_TEST_CASE(has_display_hazard_flags_raw_and_clears_sanitized)
         BOOST_TEST(!has_display_hazard(safe));
     }
     // A raw bidi override and a raw over-cap combining run are both flagged.
-    BOOST_TEST(has_display_hazard("ab\xe2\x80\xae""cd"));         // U+202E
-    BOOST_TEST(has_display_hazard(zalgo_cluster()));             // 40 marks
-    BOOST_TEST(has_display_hazard("x\xef\xb8\x8f""y"));           // U+FE0F
+    BOOST_TEST(
+        has_display_hazard("ab\xe2\x80\xae"
+                           "cd"));  // U+202E
+    BOOST_TEST(has_display_hazard(zalgo_cluster()));  // 40 marks
+    BOOST_TEST(
+        has_display_hazard("x\xef\xb8\x8f"
+                           "y"));  // U+FE0F
 }
 
 BOOST_AUTO_TEST_CASE(sanitize_handles_every_hostile_sample)
 {
-    for (const auto& sample : hostile_samples())
-    {
+    for (const auto& sample : hostile_samples()) {
         const std::string out = sanitize_for_terminal(sample.raw);
         BOOST_TEST_INFO("sample=" << sample.name);
         assert_output_is_safe(out);
@@ -373,11 +398,9 @@ BOOST_AUTO_TEST_CASE(sanitize_handles_every_hostile_sample)
 
 BOOST_AUTO_TEST_CASE(sanitize_then_truncate_never_reexposes_control)
 {
-    for (const auto& sample : hostile_samples())
-    {
+    for (const auto& sample : hostile_samples()) {
         const std::string safe = sanitize_for_terminal(sample.raw);
-        for (std::size_t w : {0u, 1u, 3u, 5u, 8u, 40u})
-        {
+        for (std::size_t w : {0u, 1u, 3u, 5u, 8u, 40u}) {
             const std::string fitted = truncate_to_width(safe, w);
             BOOST_TEST_INFO("sample=" << sample.name << " width=" << w);
             BOOST_TEST(!has_display_hazard(fitted));
@@ -390,13 +413,11 @@ BOOST_AUTO_TEST_CASE(sanitize_fuzz_random_bytes_always_safe)
     std::mt19937 rng(0xC0FFEEu);
     std::uniform_int_distribution<int> byte(0, 255);
     std::uniform_int_distribution<int> len(0, 512);
-    for (int iter = 0; iter < 2000; ++iter)
-    {
+    for (int iter = 0; iter < 2000; ++iter) {
         std::string in;
         const int n = len(rng);
         in.reserve(static_cast<std::size_t>(n));
-        for (int k = 0; k < n; ++k)
-        {
+        for (int k = 0; k < n; ++k) {
             in.push_back(static_cast<char>(byte(rng)));
         }
         const std::string out = sanitize_for_terminal(in);

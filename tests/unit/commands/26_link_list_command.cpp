@@ -290,8 +290,7 @@ BOOST_AUTO_TEST_CASE(negative_offset_rejected_without_calling_lister)
 BOOST_AUTO_TEST_CASE(offset_max_accepted)
 {
     Harness h;
-    const std::string args =
-        R"({"offset":)"
+    const std::string args = R"({"offset":)"
         + std::to_string(url_shortener::app::link_list_max_offset) + "}";
 
     const CommandResponse response = h.run(user_caller(), request(args));
@@ -313,8 +312,7 @@ BOOST_AUTO_TEST_CASE(offset_max_accepted)
 BOOST_AUTO_TEST_CASE(offset_over_max_rejected_without_calling_lister)
 {
     Harness h;
-    const std::string args =
-        R"({"offset":)"
+    const std::string args = R"({"offset":)"
         + std::to_string(url_shortener::app::link_list_max_offset + 1) + "}";
 
     const CommandResponse response = h.run(user_caller(), request(args));
@@ -340,8 +338,7 @@ BOOST_AUTO_TEST_CASE(bad_status_enum_rejected_without_calling_lister)
 
     BOOST_TEST(!response.ok);
     BOOST_TEST((response.error.code == CommandErrorCode::invalid_field));
-    BOOST_TEST(response.error.message.find("not_in_enum")
-               != std::string::npos);
+    BOOST_TEST(response.error.message.find("not_in_enum") != std::string::npos);
     BOOST_TEST(response.error.message.find("bogus") == std::string::npos);
     BOOST_TEST(h.lister.call_count == 0);
 }
@@ -360,8 +357,7 @@ BOOST_AUTO_TEST_CASE(bad_sort_enum_rejected_without_calling_lister)
 
     BOOST_TEST(!response.ok);
     BOOST_TEST((response.error.code == CommandErrorCode::invalid_field));
-    BOOST_TEST(response.error.message.find("not_in_enum")
-               != std::string::npos);
+    BOOST_TEST(response.error.message.find("not_in_enum") != std::string::npos);
     BOOST_TEST(h.lister.call_count == 0);
 }
 
@@ -379,8 +375,7 @@ BOOST_AUTO_TEST_CASE(bad_order_enum_rejected_without_calling_lister)
 
     BOOST_TEST(!response.ok);
     BOOST_TEST((response.error.code == CommandErrorCode::invalid_field));
-    BOOST_TEST(response.error.message.find("not_in_enum")
-               != std::string::npos);
+    BOOST_TEST(response.error.message.find("not_in_enum") != std::string::npos);
     BOOST_TEST(h.lister.call_count == 0);
 }
 
@@ -451,8 +446,8 @@ BOOST_AUTO_TEST_CASE(oversized_campaign_rejected_without_calling_lister)
     Harness h;
     const std::string campaign(129, 'a');
 
-    const CommandResponse response = h.run(
-        user_caller(), request(R"({"campaign":")" + campaign + R"("})"));
+    const CommandResponse response =
+        h.run(user_caller(), request(R"({"campaign":")" + campaign + R"("})"));
 
     BOOST_TEST(!response.ok);
     BOOST_TEST((response.error.code == CommandErrorCode::invalid_field));
@@ -572,9 +567,10 @@ BOOST_AUTO_TEST_CASE(user_role_allowed_for_non_deleted_statuses)
 }
 
 // Type: unit (status=all|deleted require write/admin, T-71).
-// Scenario: a ControlSet::User caller requesting status=all or status=deleted is
-//   denied with not_authorized and the lister is never called (no enumeration of
-//   deleted/disabled rows).
+// Scenario: a ControlSet::User caller requesting status=all or status=deleted
+// is
+//   denied with not_authorized and the lister is never called (no enumeration
+//   of deleted/disabled rows).
 // Boundaries: the permission hook raises read to write for exactly these two
 //   statuses, enforced in execute before the handler runs.
 // On failure first check: did the hook stop raising for all/deleted, or did the
@@ -582,7 +578,8 @@ BOOST_AUTO_TEST_CASE(user_role_allowed_for_non_deleted_statuses)
 BOOST_AUTO_TEST_CASE(user_denied_status_all_and_deleted_without_calling_lister)
 {
     for (const std::string& status :
-         {R"({"status":"all"})", R"({"status":"deleted"})"}) {
+         {R"({"status":"all"})", R"({"status":"deleted"})"})
+    {
         Harness h;
         const CommandResponse response = h.run(user_caller(), request(status));
         BOOST_TEST(!response.ok, status);
@@ -619,7 +616,8 @@ BOOST_AUTO_TEST_CASE(admin_allowed_status_all_and_deleted)
 // Type: unit (read-only caller allowed).
 // Scenario: a ControlSet::User caller is permitted to run link.list with the
 //   default (active) status.
-// Boundaries: the base descriptor permission is read; a User is never denied for
+// Boundaries: the base descriptor permission is read; a User is never denied
+// for
 //   the default status.
 // On failure first check: did the base descriptor permission rise above read?
 BOOST_AUTO_TEST_CASE(user_role_allowed)

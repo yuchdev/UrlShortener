@@ -32,17 +32,18 @@ namespace url_shortener::cli
  * It converts the parsed DTO to an `args` object (subtask 14) and executes it
  * through the one shared @ref url_shortener::commands::CommandRegistry as the
  * local operator (`ControlSet::Admin`), so CLI sugar runs the same
- * descriptor/handler as `cmd`, REST and the TUI. Before executing it initializes
- * one-shot logging as disabled (decision log D14) so the runtime's audit sink
- * never leaks a `command_audit` line to stderr. It runs entirely in the calling
- * thread and never constructs an @c HttpServer, a Boost.Asio @c io_context, or
- * touches @c UriMapSingleton / `uri.txt` (milestone contracts C4/C5).
+ * descriptor/handler as `cmd`, REST and the TUI. Before executing it
+ * initializes one-shot logging as disabled (decision log D14) so the runtime's
+ * audit sink never leaks a `command_audit` line to stderr. It runs entirely in
+ * the calling thread and never constructs an @c HttpServer, a Boost.Asio @c
+ * io_context, or touches @c UriMapSingleton / `uri.txt` (milestone contracts
+ * C4/C5).
  *
  * On success it writes exactly one line to stdout - the handler's `result_json`
  * (the shared REST serializer's output) plus a newline - and returns 0. On
  * failure stdout stays empty, a `"<verb> failed: <message>\n"` diagnostic is
- * written to stderr, and the exit code is @ref ExitCodeForAppError's shared-table
- * value for the error.
+ * written to stderr, and the exit code is @ref ExitCodeForAppError's
+ * shared-table value for the error.
  *
  * @param command Parsed link command selecting the verb and its argument DTO.
  * @param config  Server configuration borrowed by reference; supplies the

@@ -40,8 +40,8 @@ namespace url_shortener::cli
  * side effect other than the process-wide job runtime).
  *
  * Obtains the command runtime from the one composition root
- * (`composition::build_command_runtime`, milestone contract C11) over @p backend
- * — the same active handle `main` installed, so the browse lister
+ * (`composition::build_command_runtime`, milestone contract C11) over @p
+ * backend — the same active handle `main` installed, so the browse lister
  * (`link.list`/`link.export`/`db.rows links`) reads the same configured
  * repository that `link.create`/`update`/`delete` write through, with no split
  * store under `--storage-config` — with the file-path capability derived from
@@ -67,10 +67,11 @@ namespace url_shortener::cli
  * @param options The parsed `serve-stdio` hardening flags: `read_only`
  * downgrades the local caller to `ControlSet::User`; `no_file_paths` and
  * `path_root` shape the file-path capability.
- * @param backend The process-wide storage handle; its `repository()` selects the
- * browse lister (active handle -> `RepositoryLinkLister` over the configured
- * backend, inactive handle -> the legacy in-memory lister). Must outlive the
- * call. Tests pass an inactive or an active handle through this seam.
+ * @param backend The process-wide storage handle; its `repository()` selects
+ * the browse lister (active handle -> `RepositoryLinkLister` over the
+ * configured backend, inactive handle -> the legacy in-memory lister). Must
+ * outlive the call. Tests pass an inactive or an active handle through this
+ * seam.
  * @param in Untrusted request source, one NDJSON envelope per line; never
  * logged. Must outlive the call.
  * @param out Response sink; only response envelopes are written here (contract
@@ -100,8 +101,8 @@ int RunServeStdioOn(const ServerConfig& config,
  *    Windows: switch stdin/stdout to binary mode so `\n` is not rewritten and
  *    Ctrl-Z does not end input.
  * 3. Force the process logger to `enabled = true`, `sink = LogSink::Stderr`
- *    regardless of any configuration (`LogSink::Stdout` is never allowed in this
- *    mode), **before** the job runtime and its workers are built, so stdout
+ *    regardless of any configuration (`LogSink::Stdout` is never allowed in
+ * this mode), **before** the job runtime and its workers are built, so stdout
  *    carries response envelopes only and the audit trail goes to stderr for the
  *    parent to capture (decision log D14, threat model T-102).
  *

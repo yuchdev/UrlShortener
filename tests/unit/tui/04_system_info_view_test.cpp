@@ -4,7 +4,6 @@
 #include <string>
 
 #include <boost/test/unit_test.hpp>
-
 #include <url_shortener/app/system_info.hpp>
 #include <url_shortener/tui/system_info_view.hpp>
 

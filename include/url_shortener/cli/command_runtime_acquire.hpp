@@ -75,8 +75,7 @@ namespace detail
  */
 void set_fallback_runtime_builder_for_testing(
     std::function<std::shared_ptr<composition::CommandRuntime>(
-        const ServerConfig&)>
-        builder);
+        const ServerConfig&)> builder);
 
 }  // namespace detail
 

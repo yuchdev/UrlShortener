@@ -5,7 +5,6 @@
 #include <vector>
 
 #include <boost/test/unit_test.hpp>
-
 #include <url_shortener/commands/envelope.hpp>
 #include <url_shortener/commands/error_codes.hpp>
 #include <url_shortener/core/clock.hpp>
@@ -21,21 +20,21 @@
  * Type: unit (model library, links url_shortener_tui_model).
  * Scenario: an error envelope becomes a `! <code>` toast with the message body
  *           and the raw envelope kept intact; a success auto-expires after the
- *           TTL under a ManualClock while an error persists until dismissed; the
- *           queue caps at three (the oldest is evicted); an ambiguous envelope
+ *           TTL under a ManualClock while an error persists until dismissed;
+ * the queue caps at three (the oldest is evicted); an ambiguous envelope
  *           degrades to a generic `! internal` toast; and every string a toast
- *           hands to its render sink is terminal-safe after sanitization (T-110).
- * Boundaries: expiry exactly at the deadline; the fourth push; a 300-char body
- *             truncated to 200 code points + "...".
- * On failure first check: `toast_from_response` classification in
- *           `src/tui/toast.cpp`, or the push/tick bookkeeping in `ToastQueue`.
+ *           hands to its render sink is terminal-safe after sanitization
+ * (T-110). Boundaries: expiry exactly at the deadline; the fourth push; a
+ * 300-char body truncated to 200 code points + "...". On failure first check:
+ * `toast_from_response` classification in `src/tui/toast.cpp`, or the push/tick
+ * bookkeeping in `ToastQueue`.
  */
 
+using url_shortener::tui::sanitize_for_terminal;
 using url_shortener::tui::Toast;
 using url_shortener::tui::toast_from_response;
 using url_shortener::tui::ToastKind;
 using url_shortener::tui::ToastQueue;
-using url_shortener::tui::sanitize_for_terminal;
 using url_shortener::tui::testing::has_display_hazard;
 using url_shortener::tui::testing::hostile_samples;
 
@@ -55,15 +54,12 @@ std::vector<std::string> split_lines(const std::string& text)
 {
     std::vector<std::string> out;
     std::string line;
-    for (char c : text)
-    {
-        if (c == '\n')
-        {
+    for (char c : text) {
+        if (c == '\n') {
             out.push_back(line);
             line.clear();
         }
-        else
-        {
+        else {
             line += c;
         }
     }
@@ -146,9 +142,10 @@ BOOST_AUTO_TEST_CASE(success_expires_error_persists)
 
     // An error toast survives an arbitrary amount of ticking.
     queue.push(toast_from_response(
-        "link.delete", "c-2",
-        error_response(cmd::CommandErrorCode::not_found, "no such link",
-                       "c-2")));
+        "link.delete",
+        "c-2",
+        error_response(
+            cmd::CommandErrorCode::not_found, "no such link", "c-2")));
     clock.advance(std::chrono::seconds(3600));
     queue.tick();
     BOOST_REQUIRE_EQUAL(queue.visible().size(), 1u);
@@ -165,8 +162,7 @@ BOOST_AUTO_TEST_CASE(fourth_toast_evicts_oldest)
     ManualClock clock(std::chrono::system_clock::time_point {});
     ToastQueue queue(clock, std::chrono::seconds(6));
 
-    for (int i = 1; i <= 4; ++i)
-    {
+    for (int i = 1; i <= 4; ++i) {
         Toast t;
         t.kind = ToastKind::error;  // errors never auto-expire
         t.title = "! t" + std::to_string(i);
@@ -202,8 +198,7 @@ BOOST_AUTO_TEST_CASE(ambiguous_envelope_becomes_internal_toast)
 // ---------------------------------------------------------------------------
 BOOST_AUTO_TEST_CASE(hostile_strings_are_terminal_safe_at_the_sink)
 {
-    for (const auto& sample : hostile_samples())
-    {
+    for (const auto& sample : hostile_samples()) {
         const cmd::CommandResponse r = error_response(
             cmd::CommandErrorCode::invalid_url, sample.raw, "c-1");
         const Toast t = toast_from_response("link.create", "c-1", r);
@@ -212,8 +207,7 @@ BOOST_AUTO_TEST_CASE(hostile_strings_are_terminal_safe_at_the_sink)
                    "title hazard for sample: " << sample.name);
         BOOST_TEST(!has_display_hazard(sanitize_for_terminal(t.body)),
                    "body hazard for sample: " << sample.name);
-        for (const std::string& line : split_lines(t.raw_envelope))
-        {
+        for (const std::string& line : split_lines(t.raw_envelope)) {
             BOOST_TEST(!has_display_hazard(sanitize_for_terminal(line)),
                        "raw-envelope hazard for sample: " << sample.name);
         }

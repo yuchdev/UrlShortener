@@ -248,12 +248,15 @@ BOOST_AUTO_TEST_CASE(update_happy_path_invalidates_both_tiers)
 }
 
 /**
- * [Unit][App] update of a missing record maps RepoError::not_found to
- * not_found / "Link not found"; L1 is still erased.
+ * [Unit][App] update of a missing record is detected by the in-`update()`
+ * GetById re-read (F5 hardening) and maps to not_found / "Link not found"
+ * WITHOUT calling UpdateLink, so an overlay-merged value is never persisted for
+ * a record that vanished; L1 is still erased.
  *
  * If this breaks, first check:
- *   - map_repo_error's not_found branch.
- *   - update erasing L1 regardless of the UpdateLink outcome.
+ *   - update()'s GetById-miss early return (no UpdateLink) + map_repo_error's
+ *     not_found branch.
+ *   - update erasing L1 regardless of the outcome.
  */
 BOOST_AUTO_TEST_CASE(update_missing_record_is_not_found)
 {
@@ -266,8 +269,46 @@ BOOST_AUTO_TEST_CASE(update_missing_record_is_not_found)
     BOOST_CHECK(!store.update(makeLink("ghost"), &error));
     BOOST_CHECK(error.code == AppErrorCode::not_found);
     BOOST_CHECK_EQUAL(error.detail, "Link not found");
-    BOOST_CHECK_EQUAL(repo->update_calls, 1);
+    // The GetById re-read missed, so UpdateLink is never called (F5): the
+    // overlay-merged stats carried by the input are never written back.
+    BOOST_CHECK_EQUAL(repo->update_calls, 0);
+    BOOST_CHECK_EQUAL(repo->get_by_id_calls, 1);
     BOOST_CHECK(!l1->get("ghost").has_value());  // L1 erased
+}
+
+/**
+ * [Unit][App] The stats re-read (`GetById`) returning NO record WITH a backend
+ * error maps to storage_failure WITHOUT calling UpdateLink (Task 04.0 review
+ * carry-over, distinct from the clean-miss not_found branch above): a transient
+ * backend failure on the re-read must not be mistaken for a concurrent delete,
+ * and the overlay-merged stats carried by the input must never be written back.
+ *
+ * Boundaries: `get_by_id_error` (non-`none`) wins over `get_by_id_force_miss`;
+ * the input stats are never persisted; L1 is erased either way.
+ *
+ * On failure first check:
+ *   - update()'s GetById-miss branch distinguishing `stats_read_error != none`
+ *     (storage_failure) from a clean miss (not_found).
+ *   - update not calling UpdateLink when the re-read fails.
+ */
+BOOST_AUTO_TEST_CASE(update_stats_reread_backend_error_is_storage_failure)
+{
+    ManualClock clock(kT0);
+    auto repo = std::make_shared<FakeMetadataRepository>();
+    repo->put(makeRecord(makeLink("sss")));
+    // The stats re-read GetById fails with a transient backend error (returns
+    // std::nullopt AND a non-none error), not a clean concurrent-delete miss.
+    repo->get_by_id_error = ::RepoError::transient_failure;
+    auto l1 = makeL1(clock);
+    RepositoryLinkStore store(repo, nullptr, l1, clock);
+
+    AppError error;
+    BOOST_CHECK(!store.update(makeLink("sss"), &error));
+    BOOST_CHECK(error.code == AppErrorCode::storage_failure);
+    BOOST_CHECK_EQUAL(error.detail, "repository failure");
+    // No record could be re-read, so UpdateLink is never called.
+    BOOST_CHECK_EQUAL(repo->update_calls, 0);
+    BOOST_CHECK(!l1->get("sss").has_value());  // L1 erased regardless
 }
 
 /**

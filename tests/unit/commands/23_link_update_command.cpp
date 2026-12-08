@@ -15,6 +15,9 @@
 #include "url_shortener/core/types.hpp"
 #include "url_shortener/core/utils.hpp"
 
+using test_fakes::FakeLinkStatsReader;
+using test_fakes::FakeLinkStore;
+using test_fakes::makeTestConfig;
 using url_shortener::Link;
 using url_shortener::RedirectType;
 using url_shortener::app::GetLinkBy;
@@ -31,9 +34,6 @@ using url_shortener::commands::CommandRequest;
 using url_shortener::commands::CommandResponse;
 using url_shortener::commands::IAuditSink;
 using url_shortener::commands::make_link_update_descriptor;
-using test_fakes::FakeLinkStatsReader;
-using test_fakes::FakeLinkStore;
-using test_fakes::makeTestConfig;
 
 namespace
 {
@@ -124,7 +124,8 @@ Link seed_link(FakeLinkStore& store, const std::string& slug)
 
 // Re-reads the stored link by slug through the service and serializes it, so an
 // update result can be compared byte-for-byte against the persisted projection.
-std::string stored_view_json(LinkCommandService& service, const std::string& slug)
+std::string stored_view_json(LinkCommandService& service,
+                             const std::string& slug)
 {
     GetLinkQuery query;
     query.by = GetLinkBy::slug;
@@ -151,12 +152,13 @@ BOOST_AUTO_TEST_CASE(slug_only_update_changes_nothing_but_updated_at)
     Harness h;
     const Link before = seed_link(h.store, "only-slug");
 
-    const CommandResponse response = h.run(
-        admin_caller(), update_request(R"({"slug":"only-slug"})"));
+    const CommandResponse response =
+        h.run(admin_caller(), update_request(R"({"slug":"only-slug"})"));
 
     BOOST_TEST(response.ok);
     BOOST_TEST((response.error.code == CommandErrorCode::none));
-    BOOST_TEST(response.result_json == stored_view_json(h.service, "only-slug"));
+    BOOST_TEST(response.result_json
+               == stored_view_json(h.service, "only-slug"));
 
     const auto after = h.store.findBySlug("only-slug");
     BOOST_REQUIRE(after.has_value());
@@ -221,9 +223,9 @@ BOOST_AUTO_TEST_CASE(expires_at_null_clears)
     Harness h;
     seed_link(h.store, "exp-null");
 
-    const CommandResponse response = h.run(
-        admin_caller(),
-        update_request(R"({"slug":"exp-null","expires_at":null})"));
+    const CommandResponse response =
+        h.run(admin_caller(),
+              update_request(R"({"slug":"exp-null","expires_at":null})"));
 
     BOOST_TEST(response.ok);
     const auto stored = h.store.findBySlug("exp-null");
@@ -241,8 +243,9 @@ BOOST_AUTO_TEST_CASE(expires_at_absent_keeps)
     Harness h;
     const Link before = seed_link(h.store, "exp-keep");
 
-    const CommandResponse response = h.run(
-        admin_caller(), update_request(R"({"slug":"exp-keep","enabled":false})"));
+    const CommandResponse response =
+        h.run(admin_caller(),
+              update_request(R"({"slug":"exp-keep","enabled":false})"));
 
     BOOST_TEST(response.ok);
     const auto stored = h.store.findBySlug("exp-keep");
@@ -260,17 +263,17 @@ BOOST_AUTO_TEST_CASE(campaign_value_replaces)
     Harness h;
     seed_link(h.store, "camp-value");
 
-    const CommandResponse response = h.run(
-        admin_caller(),
-        update_request(
-            R"({"slug":"camp-value","campaign":{"name":"spring"}})"));
+    const CommandResponse response =
+        h.run(admin_caller(),
+              update_request(
+                  R"({"slug":"camp-value","campaign":{"name":"spring"}})"));
 
     BOOST_TEST(response.ok);
     const auto stored = h.store.findBySlug("camp-value");
     BOOST_REQUIRE(stored.has_value());
     BOOST_REQUIRE(stored->campaign.has_value());
-    BOOST_TEST((stored->campaign->name
-                == std::optional<std::string>("spring")));
+    BOOST_TEST(
+        (stored->campaign->name == std::optional<std::string>("spring")));
 }
 
 // Type: unit (campaign tri-state: explicit null clears).
@@ -282,9 +285,9 @@ BOOST_AUTO_TEST_CASE(campaign_null_clears)
     Harness h;
     seed_link(h.store, "camp-null");
 
-    const CommandResponse response = h.run(
-        admin_caller(),
-        update_request(R"({"slug":"camp-null","campaign":null})"));
+    const CommandResponse response =
+        h.run(admin_caller(),
+              update_request(R"({"slug":"camp-null","campaign":null})"));
 
     BOOST_TEST(response.ok);
     const auto stored = h.store.findBySlug("camp-null");
@@ -301,9 +304,9 @@ BOOST_AUTO_TEST_CASE(campaign_absent_keeps)
     Harness h;
     const Link before = seed_link(h.store, "camp-keep");
 
-    const CommandResponse response = h.run(
-        admin_caller(),
-        update_request(R"({"slug":"camp-keep","enabled":false})"));
+    const CommandResponse response =
+        h.run(admin_caller(),
+              update_request(R"({"slug":"camp-keep","enabled":false})"));
 
     BOOST_TEST(response.ok);
     const auto stored = h.store.findBySlug("camp-keep");
@@ -321,9 +324,9 @@ BOOST_AUTO_TEST_CASE(tags_replacement_overwrites)
     Harness h;
     seed_link(h.store, "tags-set");
 
-    const CommandResponse response = h.run(
-        admin_caller(),
-        update_request(R"({"slug":"tags-set","tags":["alpha","beta"]})"));
+    const CommandResponse response =
+        h.run(admin_caller(),
+              update_request(R"({"slug":"tags-set","tags":["alpha","beta"]})"));
 
     BOOST_TEST(response.ok);
     const auto stored = h.store.findBySlug("tags-set");
@@ -360,8 +363,9 @@ BOOST_AUTO_TEST_CASE(empty_metadata_clears)
     Harness h;
     seed_link(h.store, "meta-clear");
 
-    const CommandResponse response = h.run(
-        admin_caller(), update_request(R"({"slug":"meta-clear","metadata":{}})"));
+    const CommandResponse response =
+        h.run(admin_caller(),
+              update_request(R"({"slug":"meta-clear","metadata":{}})"));
 
     BOOST_TEST(response.ok);
     const auto stored = h.store.findBySlug("meta-clear");
@@ -404,10 +408,11 @@ BOOST_AUTO_TEST_CASE(bad_expires_at_is_invalid_field)
 }
 
 // Type: unit (tag limit, invalid-field category, C3 outer-cap proof).
-// Scenario: exceeding the service tag-count limit (20) yields invalid_field with
+// Scenario: exceeding the service tag-count limit (20) yields invalid_field
+// with
 //   the service's own fixed message; the 21 tags sit far below the registry's
-//   generous outer cap (k_collection_max_items=4096), proving the outer cap does
-//   not pre-empt the service validator.
+//   generous outer cap (k_collection_max_items=4096), proving the outer cap
+//   does not pre-empt the service validator.
 // Boundaries: the message is validateTags' fixed text, never the ArgSpec
 //   "<name>: ..." form; the stored record is unchanged.
 // On failure first check: did the ArgSpec max_items drop below the service
@@ -426,9 +431,9 @@ BOOST_AUTO_TEST_CASE(too_many_tags_is_invalid_field)
     }
     tags += "]";
 
-    const CommandResponse response = h.run(
-        admin_caller(),
-        update_request(R"({"slug":"tag-limit","tags":)" + tags + "}"));
+    const CommandResponse response =
+        h.run(admin_caller(),
+              update_request(R"({"slug":"tag-limit","tags":)" + tags + "}"));
 
     BOOST_TEST(!response.ok);
     BOOST_TEST((response.error.code == CommandErrorCode::invalid_field));
@@ -437,9 +442,10 @@ BOOST_AUTO_TEST_CASE(too_many_tags_is_invalid_field)
 }
 
 // Type: unit (metadata limit, invalid-field category, C3 outer-cap proof).
-// Scenario: exceeding the service metadata-entry limit (50) yields invalid_field
-//   with the service's own fixed message; the 51 entries sit far below the outer
-//   cap, proving it does not pre-empt the service validator.
+// Scenario: exceeding the service metadata-entry limit (50) yields
+// invalid_field
+//   with the service's own fixed message; the 51 entries sit far below the
+//   outer cap, proving it does not pre-empt the service validator.
 // Boundaries: the message is validateMetadata's fixed text (the UpdateLink
 //   wording), never the ArgSpec "<name>: ..." form; nothing is persisted.
 // On failure first check: did the ArgSpec max_items drop below 50, or did
@@ -469,11 +475,13 @@ BOOST_AUTO_TEST_CASE(too_many_metadata_entries_is_invalid_field)
     BOOST_TEST((h.store.findBySlug("meta-limit")->metadata == before.metadata));
 }
 
-// Type: unit (campaign field limit, invalid-field category, C3 outer-cap proof).
-// Scenario: a campaign member value over validateCampaign's 128-char per-field
-//   limit yields invalid_field with the service's own fixed message; the 129-char
-//   value sits far below the registry's free-text cap (k_text_max_length=65536),
-//   proving the outer cap does not pre-empt the service validator.
+// Type: unit (campaign field limit, invalid-field category, C3 outer-cap
+// proof). Scenario: a campaign member value over validateCampaign's 128-char
+// per-field
+//   limit yields invalid_field with the service's own fixed message; the
+//   129-char value sits far below the registry's free-text cap
+//   (k_text_max_length=65536), proving the outer cap does not pre-empt the
+//   service validator.
 // Boundaries: the message is validateCampaign's fixed text, never the ArgSpec
 //   "<name>: ..." form; nothing is persisted.
 // On failure first check: did the campaign field ArgSpec max_length drop below
@@ -484,10 +492,10 @@ BOOST_AUTO_TEST_CASE(oversized_campaign_field_is_invalid_field)
     const Link before = seed_link(h.store, "camp-limit");
     const std::string long_name(129, 'x');
 
-    const CommandResponse response = h.run(
-        admin_caller(),
-        update_request(R"({"slug":"camp-limit","campaign":{"name":")" + long_name
-                       + R"("}})"));
+    const CommandResponse response =
+        h.run(admin_caller(),
+              update_request(R"({"slug":"camp-limit","campaign":{"name":")"
+                             + long_name + R"("}})"));
 
     BOOST_TEST(!response.ok);
     BOOST_TEST((response.error.code == CommandErrorCode::invalid_field));
@@ -498,7 +506,8 @@ BOOST_AUTO_TEST_CASE(oversized_campaign_field_is_invalid_field)
 }
 
 // Type: unit (server-managed field rejected).
-// Scenario: deleted_at is server-managed and not a declared arg, so the registry
+// Scenario: deleted_at is server-managed and not a declared arg, so the
+// registry
 //   rejects it as unknown.
 // Boundaries: deleted_at can never be supplied through an update.
 // On failure first check: did deleted_at creep into the ArgSpec?
@@ -507,10 +516,10 @@ BOOST_AUTO_TEST_CASE(deleted_at_key_is_unknown)
     Harness h;
     seed_link(h.store, "del-key");
 
-    const CommandResponse response = h.run(
-        admin_caller(),
-        update_request(
-            R"({"slug":"del-key","deleted_at":"2020-01-01T00:00:00Z"})"));
+    const CommandResponse response =
+        h.run(admin_caller(),
+              update_request(
+                  R"({"slug":"del-key","deleted_at":"2020-01-01T00:00:00Z"})"));
 
     BOOST_TEST(!response.ok);
     BOOST_TEST((response.error.code == CommandErrorCode::invalid_field));
@@ -548,9 +557,9 @@ BOOST_AUTO_TEST_CASE(wrong_type_enabled_is_invalid_field)
     Harness h;
     seed_link(h.store, "wrong-type");
 
-    const CommandResponse response = h.run(
-        admin_caller(),
-        update_request(R"({"slug":"wrong-type","enabled":"yes"})"));
+    const CommandResponse response =
+        h.run(admin_caller(),
+              update_request(R"({"slug":"wrong-type","enabled":"yes"})"));
 
     BOOST_TEST(!response.ok);
     BOOST_TEST((response.error.code == CommandErrorCode::invalid_field));
@@ -569,16 +578,17 @@ BOOST_AUTO_TEST_CASE(forced_store_failure_is_storage_failure)
     seed_link(h.store, "store-fail");
     h.store.forceUpdateStorageFailure();
 
-    const CommandResponse response = h.run(
-        admin_caller(),
-        update_request(R"({"slug":"store-fail","enabled":false})"));
+    const CommandResponse response =
+        h.run(admin_caller(),
+              update_request(R"({"slug":"store-fail","enabled":false})"));
 
     BOOST_TEST(!response.ok);
     BOOST_TEST((response.error.code == CommandErrorCode::storage_failure));
 }
 
 // Type: unit (dry_run non-mutation, R-A/T-57; requirement 4).
-// Scenario: a dry_run update returns an ok view reflecting the requested changes
+// Scenario: a dry_run update returns an ok view reflecting the requested
+// changes
 //   but writes nothing: the stored record stays byte-identical, including
 //   updated_at.
 // Boundaries: ValidateUpdateLink is exercised; the view shows enabled=false and
@@ -590,12 +600,11 @@ BOOST_AUTO_TEST_CASE(dry_run_validates_without_persisting)
     Harness h;
     const Link before = seed_link(h.store, "dry-slug");
 
-    const CommandResponse response = h.run(
-        admin_caller(),
-        update_request(
-            R"({"slug":"dry-slug","enabled":false,)"
-            R"("expires_at":"2030-06-01T12:00:00Z"})",
-            /*dry_run=*/true));
+    const CommandResponse response =
+        h.run(admin_caller(),
+              update_request(R"({"slug":"dry-slug","enabled":false,)"
+                             R"("expires_at":"2030-06-01T12:00:00Z"})",
+                             /*dry_run=*/true));
 
     BOOST_TEST(response.ok);
 
@@ -621,17 +630,17 @@ BOOST_AUTO_TEST_CASE(user_denied_with_and_without_dry_run)
     Harness h;
     const Link before = seed_link(h.store, "user-deny");
 
-    const CommandResponse plain = h.run(
-        user_caller(),
-        update_request(R"({"slug":"user-deny","enabled":false})"));
+    const CommandResponse plain =
+        h.run(user_caller(),
+              update_request(R"({"slug":"user-deny","enabled":false})"));
     BOOST_TEST(!plain.ok);
     BOOST_TEST((plain.error.code == CommandErrorCode::not_authorized));
     BOOST_TEST(h.store.findBySlug("user-deny")->enabled == before.enabled);
 
-    const CommandResponse dry = h.run(
-        user_caller(),
-        update_request(R"({"slug":"user-deny","enabled":false})",
-                       /*dry_run=*/true));
+    const CommandResponse dry =
+        h.run(user_caller(),
+              update_request(R"({"slug":"user-deny","enabled":false})",
+                             /*dry_run=*/true));
     BOOST_TEST(!dry.ok);
     BOOST_TEST((dry.error.code == CommandErrorCode::not_authorized));
     BOOST_TEST(h.store.findBySlug("user-deny")->enabled == before.enabled);
@@ -650,8 +659,9 @@ BOOST_AUTO_TEST_CASE(successful_update_is_audited_with_slug_target)
     auto sink = std::make_shared<CapturingAuditSink>();
     h.registry.set_audit_sink(sink);
 
-    const CommandResponse response = h.run(
-        admin_caller(), update_request(R"({"slug":"audited","enabled":false})"));
+    const CommandResponse response =
+        h.run(admin_caller(),
+              update_request(R"({"slug":"audited","enabled":false})"));
 
     BOOST_TEST(response.ok);
     BOOST_REQUIRE_EQUAL(sink->records.size(), 1u);
@@ -675,10 +685,10 @@ BOOST_AUTO_TEST_CASE(dry_run_update_is_audited)
     auto sink = std::make_shared<CapturingAuditSink>();
     h.registry.set_audit_sink(sink);
 
-    const CommandResponse response = h.run(
-        admin_caller(),
-        update_request(R"({"slug":"dry-audit","enabled":false})",
-                       /*dry_run=*/true));
+    const CommandResponse response =
+        h.run(admin_caller(),
+              update_request(R"({"slug":"dry-audit","enabled":false})",
+                             /*dry_run=*/true));
 
     BOOST_TEST(response.ok);
     BOOST_REQUIRE_EQUAL(sink->records.size(), 1u);

@@ -11,6 +11,10 @@
 >
 > **Superseded by:** _(none)_
 >
+> **Amended by:** [ADR 0004 - Admin Console Reconciliation](/docs/adr/0004-admin-console-reconciliation.md)
+> (narrow: `manage_users` is refused over the public command API but permitted
+> over the session-authenticated admin transport)
+>
 > **Roadmap:** [Milestone 0006](/docs/roadmap/0006-unified-command-model-and-tui/plan.md)
 >
 > **Companion:** [ADR 0003 - TUI](/docs/adr/0003-tui-framework-and-architecture.md);

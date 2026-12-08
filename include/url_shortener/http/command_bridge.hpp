@@ -6,7 +6,6 @@
 #include <string_view>
 
 #include <boost/asio/ip/address.hpp>
-
 #include <url_shortener/commands/command_descriptor.hpp>
 #include <url_shortener/commands/command_registry.hpp>
 #include <url_shortener/commands/envelope.hpp>
@@ -139,8 +138,8 @@ std::optional<BeastResponse> apply_create_throttle(const BeastRequest& req,
  * A transport rule ("this transport never carries user management"), not a
  * permission check: it refuses a `manage_users` descriptor for every role and
  * every peer, including an `Admin` caller, until Milestone 0002 provides
- * session-derived callers (decision log D4, threat model T-61). Authorization of
- * every command it lets through still happens in @ref
+ * session-derived callers (decision log D4, threat model T-61). Authorization
+ * of every command it lets through still happens in @ref
  * commands::CommandRegistry::execute (contract C7). The descriptor's handler is
  * never entered on a refusal.
  *
@@ -151,8 +150,8 @@ std::optional<BeastResponse> apply_create_throttle(const BeastRequest& req,
  * @return A `not_authorized` failure response echoing @p id when @p command
  * resolves to a descriptor whose base `permission` is
  * @ref commands::Permission::manage_users; `std::nullopt` otherwise (an unknown
- * command, or any `read`/`write`/`migrate` descriptor), in which case the caller
- * proceeds to `execute`.
+ * command, or any `read`/`write`/`migrate` descriptor), in which case the
+ * caller proceeds to `execute`.
  */
 std::optional<commands::CommandResponse> rest_policy_refusal(
     const commands::CommandRegistry& registry,
@@ -189,9 +188,9 @@ std::string legacy_error_code(const commands::CommandError& error);
  *   `internal_error`, because a resource route has no job-rendering path
  *   (threat model T-63);
  * - a failure: status `error_info_for(code).legacy_rest_status`, body built by
- *   `url_shortener::makeApiErrorResponse` with `code == legacy_error_code(error)`
- *   and `message == error.message`, so the `{"error":{...}}` envelope is
- *   byte-identical to today's.
+ *   `url_shortener::makeApiErrorResponse` with `code ==
+ * legacy_error_code(error)` and `message == error.message`, so the
+ * `{"error":{...}}` envelope is byte-identical to today's.
  *
  * `error.message` is a fixed, value-free string from the command/service layer
  * (never a request value, contract C6), so it is safe to place in the body.
@@ -229,8 +228,8 @@ BeastResponse resource_response(const BeastRequest& req,
  * request id, never raw hostile input. Moved into the request.
  * @param caller The authenticated caller; `control_set` is the sole
  * authorization input.
- * @return The execution response, or the policy refusal when @p command requires
- * `manage_users`.
+ * @return The execution response, or the policy refusal when @p command
+ * requires `manage_users`.
  */
 commands::CommandResponse execute_resource_command(
     const commands::CommandRegistry& registry,
@@ -350,8 +349,8 @@ commands::CommandResponse execute_command_envelope(
  * The one gate check every gated route performs first. When it returns `false`,
  * the route answers exactly like an unmatched route, so no caller reaches the
  * underlying command (threat model T-64). A thin accessor over
- * `config.command_api_enabled`, kept in the bridge so the config header does not
- * depend on the security/control types.
+ * `config.command_api_enabled`, kept in the bridge so the config header does
+ * not depend on the security/control types.
  *
  * @param config Server configuration whose `command_api_enabled` flag is read.
  * @return `true` when the command API surface is enabled; `false` (the secure
@@ -378,13 +377,13 @@ ControlSet command_api_control_set(const ::ServerConfig& config);
 /**
  * @brief Whether a peer address is loopback and therefore locally trusted.
  *
- * `true` for the IPv4 loopback block `127.0.0.0/8`, the IPv6 loopback `::1`, and
- * IPv4-mapped IPv6 loopback (`::ffff:127.0.0.0/8`). Every acceptor currently
- * binds `tcp::v4()` (verified in `http_server.cpp`), so peers are always IPv4
- * today; the IPv6 branches are kept (cheap, unit-tested) so a future dual-stack
- * listener does not silently grant or lose the loopback-only admin escalation.
- * The listeners bind all interfaces, so this peer check — not a bind-address
- * restriction — is the sole locality guard (threat model T-64).
+ * `true` for the IPv4 loopback block `127.0.0.0/8`, the IPv6 loopback `::1`,
+ * and IPv4-mapped IPv6 loopback (`::ffff:127.0.0.0/8`). Every acceptor
+ * currently binds `tcp::v4()` (verified in `http_server.cpp`), so peers are
+ * always IPv4 today; the IPv6 branches are kept (cheap, unit-tested) so a
+ * future dual-stack listener does not silently grant or lose the loopback-only
+ * admin escalation. The listeners bind all interfaces, so this peer check — not
+ * a bind-address restriction — is the sole locality guard (threat model T-64).
  *
  * @param peer The connection's resolved TCP peer address.
  * @return `true` when @p peer is an IPv4/IPv6/IPv4-mapped loopback address;
