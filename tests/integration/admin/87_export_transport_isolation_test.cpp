@@ -1,7 +1,7 @@
 #define BOOST_TEST_MODULE admin_export_transport_isolation_test
-#include <boost/test/unit_test.hpp>
-
 #include <string>
+
+#include <boost/test/unit_test.hpp>
 
 #include "export_test_support.hpp"
 
@@ -27,8 +27,8 @@ commands::CommandResponse runCommand(composition::CommandRuntime& runtime,
     req.id = "t87";
     req.command = command;
     req.args_json = args_json;
-    return runtime.registry->execute(
-        ExportHarness::caller(ControlSet::Admin), req);
+    return runtime.registry->execute(ExportHarness::caller(ControlSet::Admin),
+                                     req);
 }
 
 }  // namespace
@@ -43,8 +43,8 @@ BOOST_AUTO_TEST_CASE(export_commands_absent_from_public_runtime)
 
     const auto analytics = runCommand(runtime, "export.analytics", "{}");
     BOOST_TEST(!analytics.ok);
-    BOOST_TEST((analytics.error.code
-                == commands::CommandErrorCode::unknown_command));
+    BOOST_TEST(
+        (analytics.error.code == commands::CommandErrorCode::unknown_command));
 
     const auto events = runCommand(runtime, "export.events", "{}");
     BOOST_TEST(!events.ok);
@@ -56,7 +56,8 @@ BOOST_AUTO_TEST_CASE(export_commands_present_in_admin_runtime)
 {
     ExportHarness h;
     const auto analytics = runCommand(
-        h.runtime, "export.analytics",
+        h.runtime,
+        "export.analytics",
         "{\"format\":\"csv\",\"from\":1700000000,\"to\":1700003600}");
     // Registered: it is accepted as a job (or at worst a validation error), but
     // never unknown_command.
@@ -64,7 +65,8 @@ BOOST_AUTO_TEST_CASE(export_commands_present_in_admin_runtime)
         (analytics.error.code != commands::CommandErrorCode::unknown_command));
 
     const auto events = runCommand(
-        h.runtime, "export.events",
+        h.runtime,
+        "export.events",
         "{\"format\":\"csv\",\"from\":1700000000,\"to\":1700003600}");
     BOOST_TEST(
         (events.error.code != commands::CommandErrorCode::unknown_command));

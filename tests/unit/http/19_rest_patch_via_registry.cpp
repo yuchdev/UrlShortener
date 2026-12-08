@@ -1,6 +1,6 @@
 /** @file 19_rest_patch_via_registry.cpp
- *  @brief Characterizes PATCH /api/v1/links/{slug} after update is re-pointed at
- *  the command registry (milestone 0006, Task 04.0 subtask 05).
+ *  @brief Characterizes PATCH /api/v1/links/{slug} after update is re-pointed
+ * at the command registry (milestone 0006, Task 04.0 subtask 05).
  *
  *  Scope: the PATCH contract (status, body, per-field 400 codes/messages and
  *  their ORDER, the existence-before-body-validation rule, and the three
@@ -9,8 +9,9 @@
  *  applied to PATCH. The redirect fast path is untouched (contract C10); this
  *  file only exercises the update management plane.
  *
- *  Numbering note: the spec named this file `18_...`, but `18_` is already taken
- *  by `18_target_requires_peer.cpp` (subtask 04 peer plumbing), so it is `19_`.
+ *  Numbering note: the spec named this file `18_...`, but `18_` is already
+ * taken by `18_target_requires_peer.cpp` (subtask 04 peer plumbing), so it is
+ * `19_`.
  */
 #define BOOST_TEST_MODULE RestPatchViaRegistry
 #include <cctype>
@@ -78,11 +79,11 @@ std::string extract_code(const std::string& body)
 /// store (the one the PATCH existence check reads) is the one it is written to.
 void create_link(const std::string& slug)
 {
-    const auto res = dispatch(make_request(
-        bhttp::verb::post,
-        "/api/v1/links",
-        R"({"url":"https://example.com/)" + slug + R"(","slug":")" + slug
-            + R"("})"));
+    const auto res =
+        dispatch(make_request(bhttp::verb::post,
+                              "/api/v1/links",
+                              R"({"url":"https://example.com/)" + slug
+                                  + R"(","slug":")" + slug + R"("})"));
     BOOST_REQUIRE_EQUAL(res.result_int(), 201);
 }
 
@@ -96,9 +97,8 @@ std::string get_body(const std::string& slug)
 /// GETs the preview body (exposes expires_at, which the view omits).
 std::string preview_body(const std::string& slug)
 {
-    return dispatch(
-               make_request(bhttp::verb::get,
-                            "/api/v1/links/" + slug + "/preview"))
+    return dispatch(make_request(bhttp::verb::get,
+                                 "/api/v1/links/" + slug + "/preview"))
         .body();
 }
 
@@ -137,9 +137,9 @@ std::string without_updated_at(const std::string& body)
     return body.substr(0, pos) + body.substr(end + 1);
 }
 
-/// True when `value` is an RFC 3339 UTC timestamp of the exact fixed-width shape
-/// the serializer emits (`currentTimestamp`): `YYYY-MM-DDTHH:MM:SSZ` - length
-/// 20, digits in the numeric positions, `-`/`T`/`:` separators and a `Z`
+/// True when `value` is an RFC 3339 UTC timestamp of the exact fixed-width
+/// shape the serializer emits (`currentTimestamp`): `YYYY-MM-DDTHH:MM:SSZ` -
+/// length 20, digits in the numeric positions, `-`/`T`/`:` separators and a `Z`
 /// suffix. Because the width is fixed, lexicographic ordering of two such
 /// strings equals chronological ordering.
 bool is_rfc3339_utc(const std::string& value)
@@ -160,8 +160,8 @@ bool is_rfc3339_utc(const std::string& value)
 
 std::string patch(const std::string& slug, const std::string& body)
 {
-    const auto res =
-        dispatch(make_request(bhttp::verb::patch, "/api/v1/links/" + slug, body));
+    const auto res = dispatch(
+        make_request(bhttp::verb::patch, "/api/v1/links/" + slug, body));
     BOOST_REQUIRE_EQUAL(res.result_int(), 200);
     return res.body();
 }
@@ -197,14 +197,14 @@ BOOST_AUTO_TEST_CASE(patch_expires_at_set_null_clears_absent_keeps)
     create_link("p19expiry");
 
     patch("p19expiry", R"({"expires_at":"2999-01-01T00:00:00Z"})");
-    BOOST_TEST(preview_body("p19expiry").find(
-                   "\"expires_at\":\"2999-01-01T00:00:00Z\"")
+    BOOST_TEST(preview_body("p19expiry")
+                   .find("\"expires_at\":\"2999-01-01T00:00:00Z\"")
                != std::string::npos);
 
     // An unrelated field change (absent expires_at) keeps the expiry.
     patch("p19expiry", R"({"enabled":true})");
-    BOOST_TEST(preview_body("p19expiry").find(
-                   "\"expires_at\":\"2999-01-01T00:00:00Z\"")
+    BOOST_TEST(preview_body("p19expiry")
+                   .find("\"expires_at\":\"2999-01-01T00:00:00Z\"")
                != std::string::npos);
 
     // Explicit null clears it.
@@ -260,7 +260,8 @@ BOOST_AUTO_TEST_CASE(patch_campaign_unknown_inner_key_ignored)
 }
 
 // Type: unit (tags normalization and clearing).
-// Scenario: tags [" a ","a","b"] normalize to ["a","b"] (trim + de-dup); a later
+// Scenario: tags [" a ","a","b"] normalize to ["a","b"] (trim + de-dup); a
+// later
 //   tags:[] clears every tag.
 // Boundaries: the normalized list (not the raw one) is what is applied.
 // On failure first check: did normalization stop running in the handler, or did
@@ -269,8 +270,7 @@ BOOST_AUTO_TEST_CASE(patch_tags_normalized_then_cleared)
 {
     create_link("p19tags");
 
-    const auto normalized =
-        patch("p19tags", R"({"tags":[" a ","a","b"]})");
+    const auto normalized = patch("p19tags", R"({"tags":[" a ","a","b"]})");
     BOOST_TEST(normalized.find("\"tags\":[\"a\",\"b\"]") != std::string::npos);
 
     const auto cleared = patch("p19tags", R"({"tags":[]})");
@@ -301,16 +301,17 @@ BOOST_AUTO_TEST_CASE(patch_metadata_empty_object_clears)
 //   check?
 BOOST_AUTO_TEST_CASE(patch_unknown_slug_is_404_even_with_bad_body)
 {
-    const auto valid_body = dispatch(make_request(
-        bhttp::verb::patch, "/api/v1/links/p19missing1", R"({"enabled":true})"));
+    const auto valid_body = dispatch(make_request(bhttp::verb::patch,
+                                                  "/api/v1/links/p19missing1",
+                                                  R"({"enabled":true})"));
     BOOST_TEST(valid_body.result_int() == 404);
     BOOST_TEST(extract_code(valid_body.body()) == "not_found");
 
     // A malformed / per-field-invalid body on an unknown slug still 404.
-    const auto bad_body = dispatch(make_request(
-        bhttp::verb::patch,
-        "/api/v1/links/p19missing2",
-        R"({"enabled":"not-a-bool","tags":"not-an-array"})"));
+    const auto bad_body = dispatch(
+        make_request(bhttp::verb::patch,
+                     "/api/v1/links/p19missing2",
+                     R"({"enabled":"not-a-bool","tags":"not-an-array"})"));
     BOOST_TEST(bad_body.result_int() == 404);
     BOOST_TEST(extract_code(bad_body.body()) == "not_found");
 
@@ -340,10 +341,10 @@ BOOST_AUTO_TEST_CASE(patch_per_field_400_codes_and_messages)
         {R"({"expires_at":"not-a-date"})",
          "invalid_expires_at",
          "expires_at must be RFC3339 UTC or null"},
-        {R"({"tags":"not-array"})", "invalid_tags", "tags must be string array"},
-        {R"({"tags":["bad tag"]})",
+        {R"({"tags":"not-array"})",
          "invalid_tags",
-         "tags violate constraints"},
+         "tags must be string array"},
+        {R"({"tags":["bad tag"]})", "invalid_tags", "tags violate constraints"},
         {R"({"metadata":"nope"})",
          "invalid_metadata",
          "metadata must be flat object with string values"},
@@ -368,10 +369,10 @@ BOOST_AUTO_TEST_CASE(patch_per_field_400_codes_and_messages)
 BOOST_AUTO_TEST_CASE(patch_field_order_enabled_before_tags)
 {
     create_link("p19order");
-    const auto res = dispatch(make_request(
-        bhttp::verb::patch,
-        "/api/v1/links/p19order",
-        R"({"enabled":"bad","tags":"also-bad"})"));
+    const auto res =
+        dispatch(make_request(bhttp::verb::patch,
+                              "/api/v1/links/p19order",
+                              R"({"enabled":"bad","tags":"also-bad"})"));
     BOOST_TEST(res.result_int() == 400);
     BOOST_TEST(extract_code(res.body()) == "invalid_enabled");
 }
@@ -390,10 +391,9 @@ BOOST_AUTO_TEST_CASE(patch_too_many_tags_is_invalid_tags)
         tags += (i == 0 ? "\"" : ",\"") + std::string("t") + std::to_string(i)
             + "\"";
     }
-    const auto res = dispatch(make_request(
-        bhttp::verb::patch,
-        "/api/v1/links/p19manytags",
-        R"({"tags":[)" + tags + "]}"));
+    const auto res = dispatch(make_request(bhttp::verb::patch,
+                                           "/api/v1/links/p19manytags",
+                                           R"({"tags":[)" + tags + "]}"));
     BOOST_TEST(res.result_int() == 400);
     BOOST_TEST(extract_code(res.body()) == "invalid_tags");
     BOOST_TEST(res.body().find("tags violate constraints")
@@ -409,10 +409,10 @@ BOOST_AUTO_TEST_CASE(patch_oversized_metadata_value_is_invalid_metadata)
 {
     create_link("p19bigmeta");
     const std::string value(513, 'x');
-    const auto res = dispatch(make_request(
-        bhttp::verb::patch,
-        "/api/v1/links/p19bigmeta",
-        R"({"metadata":{"k":")" + value + R"("}})"));
+    const auto res =
+        dispatch(make_request(bhttp::verb::patch,
+                              "/api/v1/links/p19bigmeta",
+                              R"({"metadata":{"k":")" + value + R"("}})"));
     BOOST_TEST(res.result_int() == 400);
     BOOST_TEST(extract_code(res.body()) == "invalid_metadata");
 }

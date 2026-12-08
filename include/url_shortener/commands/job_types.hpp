@@ -173,13 +173,13 @@ struct JobPage
  * by @ref JobStore::list_summaries for the list/browse surfaces.
  *
  * Carries exactly the eight metadata fields the paging callers read (`job.list`
- * items and the `jobs` `db.*` table) and deliberately **omits** the two heavy or
- * sensitive @ref JobRecord fields: the (up to ~1 MiB) opaque `result_json` and
- * the `args_digest`. This exists for resource safety (CWE-400 / CWE-770, threat
- * model T-109): a single list/browse request can touch every retained record
- * (up to the retention cap, 256 by default), so copying each record's
- * `result_json` under the store mutex could transiently copy hundreds of MiB and
- * stall workers on the lock. Copying only this struct keeps the locked copy
+ * items and the `jobs` `db.*` table) and deliberately **omits** the two heavy
+ * or sensitive @ref JobRecord fields: the (up to ~1 MiB) opaque `result_json`
+ * and the `args_digest`. This exists for resource safety (CWE-400 / CWE-770,
+ * threat model T-109): a single list/browse request can touch every retained
+ * record (up to the retention cap, 256 by default), so copying each record's
+ * `result_json` under the store mutex could transiently copy hundreds of MiB
+ * and stall workers on the lock. Copying only this struct keeps the locked copy
  * bounded to small scalar/short-string fields.
  *
  * The absence of `result_json` is a compile-time guarantee this projection can
@@ -209,8 +209,8 @@ struct JobSummary
 
     ///< Failure detail (short, value-free `{code, message}`); present only when
     ///< @ref state is `failed`, `std::nullopt` otherwise. Never carries an
-    ///< argument value (contract C6). Deliberately *not* `result_json`, which is
-    ///< never projected into a summary (threat model T-109).
+    ///< argument value (contract C6). Deliberately *not* `result_json`, which
+    ///< is never projected into a summary (threat model T-109).
     std::optional<JobFailure> failure;
 
     ///< Wall-clock instant the record was created; also the newest-first sort
@@ -231,8 +231,8 @@ struct JobSummary
  * @ref JobStore::list_summaries.
  *
  * The metadata-only counterpart of @ref JobPage: `items` is the clamped,
- * newest-first slice requested by `offset`/`limit` and `total` is the full count
- * matching the filter before the slice. Identical paging semantics to
+ * newest-first slice requested by `offset`/`limit` and `total` is the full
+ * count matching the filter before the slice. Identical paging semantics to
  * @ref JobPage, so a caller can switch from `list` to `list_summaries` without
  * changing its paging logic, but each item omits `result_json`/`args_digest`
  * (threat model T-109).

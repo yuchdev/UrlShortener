@@ -9,7 +9,6 @@
 #include <vector>
 
 #include <boost/test/unit_test.hpp>
-
 #include <url_shortener/tui/table_model.hpp>
 
 namespace url_shortener::tui
@@ -54,9 +53,9 @@ struct QuerySpy
 std::vector<ColumnDef> three_columns()
 {
     return {
-        ColumnDef{"slug", "SLUG", 4, 20, true, true, false},
-        ColumnDef{"target", "TARGET", 8, 40, false, true, false},
-        ColumnDef{"clicks", "CLICKS", 4, 10, true, true, true},
+        ColumnDef {"slug", "SLUG", 4, 20, true, true, false},
+        ColumnDef {"target", "TARGET", 8, 40, false, true, false},
+        ColumnDef {"clicks", "CLICKS", 4, 10, true, true, true},
     };
 }
 
@@ -65,8 +64,7 @@ PageResult make_page(std::size_t n, std::size_t total)
 {
     PageResult page;
     page.total = total;
-    for (std::size_t i = 0; i < n; ++i)
-    {
+    for (std::size_t i = 0; i < n; ++i) {
         const std::string tag = std::to_string(i);
         page.rows.push_back({"slug" + tag, "https://x/" + tag, tag});
         page.raw_rows.push_back("{\"slug\":\"slug" + tag + "\"}");
@@ -87,11 +85,10 @@ BOOST_AUTO_TEST_CASE(page_count_for_various_totals)
 
     const std::size_t totals[] = {0u, 1u, 20u, 21u, 1204u};
     const std::size_t expected[] = {1u, 1u, 1u, 2u, 61u};
-    for (std::size_t i = 0; i < 5; ++i)
-    {
+    for (std::size_t i = 0; i < 5; ++i) {
         model.refresh();
-        BOOST_REQUIRE(model.apply_result(spy.last_gen(),
-                                         make_page(0, totals[i])));
+        BOOST_REQUIRE(
+            model.apply_result(spy.last_gen(), make_page(0, totals[i])));
         BOOST_TEST_INFO("total=" << totals[i]);
         BOOST_TEST(model.page_count() == expected[i]);
     }
@@ -148,7 +145,7 @@ BOOST_AUTO_TEST_CASE(first_and_prev_page_at_start_emit_no_query)
     BOOST_REQUIRE(model.apply_result(spy.last_gen(), make_page(20, 100)));
     const std::size_t before = spy.count();
 
-    model.prev_page();   // page 1 already -> no-op
+    model.prev_page();  // page 1 already -> no-op
     model.first_page();  // page 1 already -> no-op
     BOOST_TEST(spy.count() == before);
 }
@@ -362,7 +359,7 @@ BOOST_AUTO_TEST_CASE(scroll_columns_clamps_both_ends)
     BOOST_TEST(model.overflow_right(10));  // more columns to the right
 
     model.scroll_columns(100);  // clamp at last visible
-    BOOST_TEST(model.overflow_left(10));    // columns to the left now
+    BOOST_TEST(model.overflow_left(10));  // columns to the left now
     BOOST_TEST(!model.overflow_right(10));  // nothing further right
     BOOST_TEST(model.shown_columns(10).size() >= 1u);
 }
@@ -378,8 +375,7 @@ BOOST_AUTO_TEST_CASE(layout_never_exceeds_available_width)
     model.refresh();
     BOOST_REQUIRE(model.apply_result(spy.last_gen(), make_page(20, 100)));
 
-    for (int width = 20; width <= 200; ++width)
-    {
+    for (int width = 20; width <= 200; ++width) {
         const std::vector<int> widths = model.layout(width);
         BOOST_REQUIRE(!widths.empty());
         const int separators = static_cast<int>(widths.size()) - 1;

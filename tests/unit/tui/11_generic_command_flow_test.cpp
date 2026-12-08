@@ -5,9 +5,7 @@
 #include <vector>
 
 #include <boost/test/unit_test.hpp>
-
 #include <ftxui/component/event.hpp>
-
 #include <url_shortener/commands/envelope.hpp>
 #include <url_shortener/commands/error_codes.hpp>
 #include <url_shortener/tui/async_caller.hpp>
@@ -142,7 +140,7 @@ std::vector<tui::CommandInfo> full_catalog()
     return {
         mk("link.create", "write", true, false, {arg("target_url", true)}),
         mk("link.get", "read", false, false, {slug}),
-        mk("link.list", "read", false, false, {}),      // no-arg read
+        mk("link.list", "read", false, false, {}),  // no-arg read
         mk("link.update", "write", true, false, {slug}),
         mk("link.delete", "write", true, false, {slug}),
         mk("link.enable", "write", true, false, {slug}),
@@ -150,15 +148,15 @@ std::vector<tui::CommandInfo> full_catalog()
         mk("link.restore", "write", true, false, {slug}),
         mk("link.preview", "read", false, false, {slug}),
         mk("link.stats", "read", false, false, {slug}),
-        mk("link.import", "write", true, true, {}),     // no-arg mutating job
+        mk("link.import", "write", true, true, {}),  // no-arg mutating job
         mk("link.export", "read", false, true, {arg("path", false)}),
-        mk("db.tables", "read", false, false, {}),      // no-arg read
+        mk("db.tables", "read", false, false, {}),  // no-arg read
         mk("db.rows", "read", false, false, {arg("table", true)}),
         mk("job.get", "read", false, false, {id}),
-        mk("job.list", "read", false, false, {}),       // no-arg read
-        mk("job.cancel", "write", true, false, {id}),   // has-arg mutating
-        mk("system.info", "read", false, false, {}),    // no-arg read
-        mk("command.list", "read", false, false, {}),   // no-arg read
+        mk("job.list", "read", false, false, {}),  // no-arg read
+        mk("job.cancel", "write", true, false, {id}),  // has-arg mutating
+        mk("system.info", "read", false, false, {}),  // no-arg read
+        mk("command.list", "read", false, false, {}),  // no-arg read
     };
 }
 
@@ -286,11 +284,11 @@ BOOST_AUTO_TEST_CASE(link_delete_confirm_sends_one)
 
     std::unique_ptr<tui::IScreen> palette = fx.palette({link_delete()});
     open_via_palette(*palette, "link.delete");
-    send_events(palette->component(), type("promo"));       // fill slug
+    send_events(palette->component(), type("promo"));  // fill slug
     send_events(palette->component(), {ftxui::Event::CtrlS});  // -> confirm
     BOOST_TEST(fx.client.recorded_requests().empty());  // confirm gates it
 
-    send_events(palette->component(), type("promo"));       // the token
+    send_events(palette->component(), type("promo"));  // the token
     send_events(palette->component(), {ftxui::Event::Return});  // confirm
     fx.drain(1);
 
@@ -311,7 +309,7 @@ BOOST_AUTO_TEST_CASE(cancel_at_confirm_sends_nothing)
     std::unique_ptr<tui::IScreen> palette = fx.palette({link_delete()});
     open_via_palette(*palette, "link.delete");
     send_events(palette->component(), type("promo"));
-    send_events(palette->component(), {ftxui::Event::CtrlS});   // -> confirm
+    send_events(palette->component(), {ftxui::Event::CtrlS});  // -> confirm
     send_events(palette->component(), {ftxui::Event::Escape});  // cancel
 
     BOOST_TEST(fx.client.recorded_requests().empty());
@@ -326,8 +324,7 @@ BOOST_AUTO_TEST_CASE(job_response_shows_job_toast)
     commands::JobInfo job;
     job.id = "j-9";
     job.state = commands::JobState::queued;
-    fx.client.enqueue("link.import",
-                      commands::make_job_accepted("tui-1", job));
+    fx.client.enqueue("link.import", commands::make_job_accepted("tui-1", job));
 
     std::unique_ptr<tui::IScreen> palette = fx.palette({link_import()});
     open_via_palette(*palette, "link.import");
@@ -349,7 +346,8 @@ BOOST_AUTO_TEST_CASE(raw_json_mode_sends_typed_object)
 
     std::unique_ptr<tui::IScreen> palette = fx.palette({db_tables()});
     open_via_palette(*palette, "db.tables");
-    send_events(palette->component(), {ftxui::Event::CtrlR});  // raw mode ("{}")
+    send_events(palette->component(),
+                {ftxui::Event::CtrlR});  // raw mode ("{}")
     send_events(palette->component(),
                 {ftxui::Event::Backspace, ftxui::Event::Backspace});  // clear
     send_events(palette->component(), type(R"({"a":1})"));
@@ -391,9 +389,8 @@ BOOST_AUTO_TEST_CASE(t116_raw_json_write_confirm_and_readonly)
     // Non-read-only: the raw-JSON write is gated by the confirm dialog.
     {
         Fixture fx(/*assume_yes=*/false, /*read_only=*/false);
-        fx.client.enqueue(
-            "link.create",
-            commands::make_success("tui-1", R"({"slug":"x"})"));
+        fx.client.enqueue("link.create",
+                          commands::make_success("tui-1", R"({"slug":"x"})"));
         std::unique_ptr<tui::IScreen> screen = fx.generic(link_create());
         render_to_text(screen->component(), 80, 24);
         send_events(screen->component(), {ftxui::Event::CtrlR});
@@ -456,10 +453,10 @@ BOOST_AUTO_TEST_CASE(t116_no_arg_mutating_confirm_and_readonly)
 // ---------------------------------------------------------------------------
 // Success criterion #1: EVERY catalog command (incl. link.import, job.cancel)
 // is selectable in the palette and executable - a no-arg read sends exactly one
-// request, a no-arg mutating command confirms then sends one (via run_mutation),
-// and a command with args opens its form.
-// On failure first check: PaletteModel scoring / the generic screen's submit
-// path for the named command (BOOST_TEST_CONTEXT reports which one).
+// request, a no-arg mutating command confirms then sends one (via
+// run_mutation), and a command with args opens its form. On failure first
+// check: PaletteModel scoring / the generic screen's submit path for the named
+// command (BOOST_TEST_CONTEXT reports which one).
 // ---------------------------------------------------------------------------
 BOOST_AUTO_TEST_CASE(every_catalog_command_selectable_and_executable)
 {
@@ -476,17 +473,18 @@ BOOST_AUTO_TEST_CASE(every_catalog_command_selectable_and_executable)
             // it (the exact match is the top-ranked, selected entry).
             render_to_text(palette->component(), 80, 24);
             send_events(palette->component(), type(cmd.name));
-            BOOST_TEST(render_to_text(palette->component(), 80, 24).find(
-                           cmd.name)
-                       != std::string::npos);
+            BOOST_TEST(
+                render_to_text(palette->component(), 80, 24).find(cmd.name)
+                != std::string::npos);
             send_events(palette->component(), {ftxui::Event::Return});
             render_to_text(palette->component(), 80, 24);
 
             if (cmd.args.empty()) {
                 send_events(palette->component(), {ftxui::Event::CtrlS});
                 if (cmd.mutating) {
-                    // A no-arg mutating command is gated by the confirm (it goes
-                    // through run_mutation / ConfirmPolicy), then submits once.
+                    // A no-arg mutating command is gated by the confirm (it
+                    // goes through run_mutation / ConfirmPolicy), then submits
+                    // once.
                     BOOST_TEST(fx.client.recorded_requests().empty());
                     send_events(palette->component(), {ftxui::Event::Return});
                 }
@@ -496,8 +494,8 @@ BOOST_AUTO_TEST_CASE(every_catalog_command_selectable_and_executable)
             else {
                 // A command with args opens its generated form; nothing is sent
                 // until the operator fills and submits it.
-                BOOST_TEST(render_to_text(palette->component(), 80, 24).find(
-                               "(command: " + cmd.name)
+                BOOST_TEST(render_to_text(palette->component(), 80, 24)
+                               .find("(command: " + cmd.name)
                            != std::string::npos);
                 BOOST_TEST(fx.client.recorded_requests().empty());
             }
@@ -515,8 +513,7 @@ BOOST_AUTO_TEST_CASE(job_response_five_navigates_to_jobs)
     commands::JobInfo job;
     job.id = "j-9";
     job.state = commands::JobState::queued;
-    fx.client.enqueue("link.import",
-                      commands::make_job_accepted("tui-1", job));
+    fx.client.enqueue("link.import", commands::make_job_accepted("tui-1", job));
 
     std::unique_ptr<tui::IScreen> screen = fx.generic(link_import());
     render_to_text(screen->component(), 80, 24);

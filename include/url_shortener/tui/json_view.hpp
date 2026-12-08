@@ -123,13 +123,13 @@ std::string pretty_print(const std::string& json, int indent = 2);
  * accepting it only when it is exactly one well-formed JSON object.
  *
  * The one sanctioned way for TUI code to turn an operator-typed raw-JSON `args`
- * buffer (the Command Palette's `Ctrl-J` escape hatch, subtask 06.0/11) into the
- * `args` the registry receives, without tokenizing JSON itself (contract C9) and
- * without a verbatim splice. It wraps @ref object_fields (which wraps
+ * buffer (the Command Palette's `Ctrl-J` escape hatch, subtask 06.0/11) into
+ * the `args` the registry receives, without tokenizing JSON itself (contract
+ * C9) and without a verbatim splice. It wraps @ref object_fields (which wraps
  * `commands::scan_object`), re-escaping each verified key with
- * `url_shortener::jsonString` and copying each value's validated raw token, so a
- * sibling-key injection such as `{}, "status":"active"` or malformed text such
- * as `{"a":}` is rejected rather than emitted. Mirrors the private
+ * `url_shortener::jsonString` and copying each value's validated raw token, so
+ * a sibling-key injection such as `{}, "status":"active"` or malformed text
+ * such as `{"a":}` is rejected rather than emitted. Mirrors the private
  * `reserialize_object` of `form_model.cpp` (subtask 07) so both the generated
  * object field and the palette raw-JSON path share one validator.
  *

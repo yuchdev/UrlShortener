@@ -73,13 +73,16 @@ bool is_server_observed(RiskReason reason)
     }
 }
 
-RiskScore::RiskScore(RiskThresholds thresholds) : m_thresholds(thresholds) {}
+RiskScore::RiskScore(RiskThresholds thresholds)
+    : m_thresholds(thresholds)
+{
+}
 
 std::uint32_t RiskScore::points_for(RiskReason reason)
 {
     // Fixed point table (subtask 02 requirement 2). Values pinned by the draft
-    // where given; the remainder are chosen conservative weights. Client-asserted
-    // signals cannot author these values (T-205).
+    // where given; the remainder are chosen conservative weights.
+    // Client-asserted signals cannot author these values (T-205).
     switch (reason) {
         case RiskReason::bad_bot_detected:
             return 40;

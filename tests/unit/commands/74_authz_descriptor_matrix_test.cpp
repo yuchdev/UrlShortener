@@ -85,8 +85,9 @@ std::string permission_name(Permission permission)
 
 // Returns the `"perm":"..."` the command.list JSON advertises for `name`, or an
 // empty string when the command or its perm field is absent. The catalog emits
-// each object as `{"name":...,"summary":...,"perm":...}` in that fixed order, so
-// the first `"perm":"` after a command's `"name":"<name>"` is that command's.
+// each object as `{"name":...,"summary":...,"perm":...}` in that fixed order,
+// so the first `"perm":"` after a command's `"name":"<name>"` is that
+// command's.
 std::string catalog_perm(const std::string& json, const std::string& name)
 {
     const std::string key = "\"name\":\"" + name + "\"";
@@ -129,11 +130,12 @@ BOOST_AUTO_TEST_CASE(every_descriptor_has_explicit_permission)
     BOOST_REQUIRE(!descriptors.empty());
     for (const CommandDescriptor* descriptor : descriptors) {
         const Permission perm = descriptor->permission;
-        const bool mapped = perm == Permission::read || perm == Permission::write
-            || perm == Permission::migrate || perm == Permission::manage_users;
-        BOOST_TEST(mapped,
-                   "descriptor has an unmapped base permission: "
-                       << descriptor->name);
+        const bool mapped = perm == Permission::read
+            || perm == Permission::write || perm == Permission::migrate
+            || perm == Permission::manage_users;
+        BOOST_TEST(
+            mapped,
+            "descriptor has an unmapped base permission: " << descriptor->name);
     }
 }
 
@@ -166,8 +168,9 @@ BOOST_AUTO_TEST_CASE(permission_matches_catalog)
     }
 }
 
-// Type: unit (a mutating command requires write-or-higher, success criterion 1).
-// Scenario: (a) every production descriptor that is `mutating` carries a base
+// Type: unit (a mutating command requires write-or-higher, success criterion
+// 1). Scenario: (a) every production descriptor that is `mutating` carries a
+// base
 //   permission other than read; (b) the registration guard itself rejects a
 //   mutating command declared with read permission and no permission_for hook.
 // Boundaries: a mutating read-base command is only valid WITH a raise hook
@@ -183,9 +186,9 @@ BOOST_AUTO_TEST_CASE(mutating_implies_write_or_higher)
 
     for (const CommandDescriptor* descriptor : runtime.registry->list()) {
         if (descriptor->mutating) {
-            BOOST_TEST((descriptor->permission != Permission::read),
-                       "mutating command with read permission: "
-                           << descriptor->name);
+            BOOST_TEST(
+                (descriptor->permission != Permission::read),
+                "mutating command with read permission: " << descriptor->name);
         }
     }
 
@@ -206,8 +209,9 @@ BOOST_AUTO_TEST_CASE(mutating_implies_write_or_higher)
     BOOST_CHECK_THROW(local.add(std::move(bad)), std::invalid_argument);
 }
 
-// Type: unit (a read-only User is denied every non-read descriptor, T-11/T-116).
-// Scenario: for every descriptor whose base permission is not read, a
+// Type: unit (a read-only User is denied every non-read descriptor,
+// T-11/T-116). Scenario: for every descriptor whose base permission is not
+// read, a
 //   CallerContext{User} with empty args gets not_authorized. Because
 //   authorization precedes argument validation (T-08), empty args are enough:
 //   the base-permission gate fires before the handler or the arg schema is
@@ -232,8 +236,7 @@ BOOST_AUTO_TEST_CASE(user_controlset_denied_all_non_read)
         ++checked;
         const CommandResponse response = runtime.registry->execute(
             caller(ControlSet::User), request(descriptor->name));
-        BOOST_TEST(!response.ok,
-                   "User must be denied " << descriptor->name);
+        BOOST_TEST(!response.ok, "User must be denied " << descriptor->name);
         BOOST_TEST((response.error.code == CommandErrorCode::not_authorized),
                    "expected not_authorized for " << descriptor->name);
     }
@@ -298,9 +301,9 @@ BOOST_AUTO_TEST_CASE(manage_users_reserved)
 // Scenario: a stub manage_users descriptor run through the real REST transport
 //   policy (rest_policy_refusal, the bridge's choke point) is refused with
 //   not_authorized -- the refusal is by descriptor base permission alone, so it
-//   holds regardless of the caller (including an Admin). A read/write descriptor
-//   is NOT refused (rest_policy_refusal returns no refusal), proving the rule is
-//   scoped to manage_users and does not block ordinary commands.
+//   holds regardless of the caller (including an Admin). A read/write
+//   descriptor is NOT refused (rest_policy_refusal returns no refusal), proving
+//   the rule is scoped to manage_users and does not block ordinary commands.
 // Boundaries: the policy is a transport rule in src/http/command_bridge.cpp
 //   (command_bridge.cpp:141), evaluated before execute; it never inspects a
 //   control set.
@@ -371,9 +374,9 @@ BOOST_AUTO_TEST_CASE(resolve_permission_link_list_status_raises)
     BOOST_TEST((registry.resolve_permission(
                     request("link.list", R"({"status":"active"})"))
                 == Permission::read));
-    BOOST_TEST((registry.resolve_permission(
-                    request("link.list", R"({"status":"all"})"))
-                == Permission::write));
+    BOOST_TEST((
+        registry.resolve_permission(request("link.list", R"({"status":"all"})"))
+        == Permission::write));
     BOOST_TEST((registry.resolve_permission(
                     request("link.list", R"({"status":"deleted"})"))
                 == Permission::write));
@@ -414,7 +417,8 @@ BOOST_AUTO_TEST_CASE(resolve_permission_link_export_path_raises)
 //   link.list is used for the execute checks because it is sync, so no job is
 //   submitted as a side effect of exercising the allow direction.
 // Boundaries: resolve_permission and execute both route through the one
-//   effective_permission helper (command_registry.cpp:98), so they cannot drift.
+//   effective_permission helper (command_registry.cpp:98), so they cannot
+//   drift.
 // On failure first check: did execute and resolve_permission diverge on a raise
 //   (the exact 2026-11-19 HIGH x2 gap c770499/ec1cfe7)?
 BOOST_AUTO_TEST_CASE(preflight_matches_executed_effective_permission)
@@ -444,12 +448,12 @@ BOOST_AUTO_TEST_CASE(preflight_matches_executed_effective_permission)
         BOOST_TEST((registry.resolve_permission(tuple.req) == tuple.expected),
                    "resolve_permission mismatch for " << tuple.req.command);
 
-        // 2. A User is denied by execute exactly when the resolved permission is
-        // write (the deny direction never dispatches, so no job is submitted).
+        // 2. A User is denied by execute exactly when the resolved permission
+        // is write (the deny direction never dispatches, so no job is
+        // submitted).
         const CommandResponse user_response =
             registry.execute(caller(ControlSet::User), tuple.req);
-        const bool user_denied =
-            !user_response.ok
+        const bool user_denied = !user_response.ok
             && user_response.error.code == CommandErrorCode::not_authorized;
         BOOST_TEST(user_denied == (tuple.expected == Permission::write),
                    "User enforcement disagrees with preflight for "

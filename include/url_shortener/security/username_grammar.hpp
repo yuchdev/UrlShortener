@@ -31,8 +31,9 @@ bool isCanonicalUsername(std::string_view username);
  *
  * The admin REST routes end in literal `enable`/`disable`/`reset-password`
  * sub-paths (`POST .../{username}/disable` etc.); reserving those words as
- * usernames removes any future ambiguity between a username segment and a suffix.
- * The comparison is case-sensitive against the already-lower-cased candidate.
+ * usernames removes any future ambiguity between a username segment and a
+ * suffix. The comparison is case-sensitive against the already-lower-cased
+ * candidate.
  *
  * @param username The candidate username (lower-cased).
  * @return `true` when @p username is `enable`, `disable`, or `reset-password`.
@@ -44,15 +45,15 @@ bool isReservedUsername(std::string_view username);
  * grammar and the reserved-word list (T-191).
  *
  * The single normalization entry point for by-body/by-flag usernames
- * (`user.create`, the first-admin CLI): every ASCII upper-case byte is folded to
- * lower case, then the reserved-word and grammar checks are applied to the
- * folded value. Usernames are stored lower-cased, so this is also the value that
- * is compared and inserted.
+ * (`user.create`, the first-admin CLI): every ASCII upper-case byte is folded
+ * to lower case, then the reserved-word and grammar checks are applied to the
+ * folded value. Usernames are stored lower-cased, so this is also the value
+ * that is compared and inserted.
  *
  * @param raw The candidate username as supplied (may contain upper-case ASCII).
- * @return The normalized lower-case username when it is non-reserved and matches
- * the canonical grammar; `std::nullopt` otherwise (reserved word, bad charset,
- * or out-of-range length).
+ * @return The normalized lower-case username when it is non-reserved and
+ * matches the canonical grammar; `std::nullopt` otherwise (reserved word, bad
+ * charset, or out-of-range length).
  */
 std::optional<std::string> normalizeUsername(std::string_view raw);
 

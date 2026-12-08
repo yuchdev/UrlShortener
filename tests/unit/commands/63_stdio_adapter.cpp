@@ -68,7 +68,7 @@ namespace
 /// A clock frozen at the epoch; the runner only reads it for timestamps.
 ManualClock make_clock()
 {
-    return ManualClock(std::chrono::system_clock::time_point{});
+    return ManualClock(std::chrono::system_clock::time_point {});
 }
 
 /// A one-shot gate: a body blocks in wait() until the test calls open(). Pure
@@ -117,23 +117,25 @@ using BodyMaker = std::function<JobBody()>;
 /// set, also registers a `test.job` job command whose body comes from it.
 void add_commands(CommandRegistry& registry, BodyMaker body_maker = nullptr)
 {
-    registry.add(sync_command(
-        "test.echo", Permission::read,
-        [](CommandContext&, const ArgsView&) -> CommandResult
-        {
-            CommandResult result;
-            result.result_json = R"({"ok":true})";
-            return result;
-        }));
+    registry.add(
+        sync_command("test.echo",
+                     Permission::read,
+                     [](CommandContext&, const ArgsView&) -> CommandResult
+                     {
+                         CommandResult result;
+                         result.result_json = R"({"ok":true})";
+                         return result;
+                     }));
 
-    registry.add(sync_command(
-        "test.write", Permission::write,
-        [](CommandContext&, const ArgsView&) -> CommandResult
-        {
-            CommandResult result;
-            result.result_json = R"({"written":true})";
-            return result;
-        }));
+    registry.add(
+        sync_command("test.write",
+                     Permission::write,
+                     [](CommandContext&, const ArgsView&) -> CommandResult
+                     {
+                         CommandResult result;
+                         result.result_json = R"({"written":true})";
+                         return result;
+                     }));
 
     if (body_maker) {
         CommandDescriptor job;
@@ -141,10 +143,8 @@ void add_commands(CommandRegistry& registry, BodyMaker body_maker = nullptr)
         job.summary = "a test job command";
         job.permission = Permission::read;
         job.kind = ExecutionKind::job;
-        job.job_factory =
-            [body_maker](const CommandContext&,
-                         const ArgsView&) -> std::variant<JobBody, CommandError>
-        { return body_maker(); };
+        job.job_factory = [body_maker](const CommandContext&, const ArgsView&)
+            -> std::variant<JobBody, CommandError> { return body_maker(); };
         registry.add(std::move(job));
     }
 }
@@ -164,8 +164,8 @@ JobBody gated_body(Gate& gate, std::promise<void>& running)
     };
 }
 
-/// A cooperative body that records progress, signals it is running, spins on the
-/// cancel flag, then returns cancelled with a partial result.
+/// A cooperative body that records progress, signals it is running, spins on
+/// the cancel flag, then returns cancelled with a partial result.
 JobBody cooperative_body(std::promise<void>& running, std::uint64_t partial)
 {
     return [&running, partial](IJobContext& ctx)
@@ -209,10 +209,7 @@ class throwing_ostreambuf final : public std::streambuf
 protected:
     int_type overflow(int_type) override { throw 42; }
 
-    std::streamsize xsputn(const char*, std::streamsize) override
-    {
-        throw 42;
-    }
+    std::streamsize xsputn(const char*, std::streamsize) override { throw 42; }
 };
 
 /// A streambuf that fails every byte once @p max_lines newlines were emitted,
@@ -220,7 +217,10 @@ protected:
 class capped_ostreambuf final : public std::streambuf
 {
 public:
-    explicit capped_ostreambuf(std::size_t max_lines) : max_lines_(max_lines) {}
+    explicit capped_ostreambuf(std::size_t max_lines)
+        : max_lines_(max_lines)
+    {
+    }
 
     std::string data;
     std::size_t lines = 0;
@@ -245,8 +245,8 @@ protected:
     std::streamsize xsputn(const char* s, std::streamsize n) override
     {
         for (std::streamsize i = 0; i < n; ++i) {
-            if (overflow(traits_type::to_int_type(s[i]))
-                == traits_type::eof()) {
+            if (overflow(traits_type::to_int_type(s[i])) == traits_type::eof())
+            {
                 return i;
             }
         }
@@ -283,7 +283,8 @@ BOOST_AUTO_TEST_CASE(clean_eof_no_jobs_returns_zero)
     CommandRegistry registry;
     add_commands(registry);
 
-    std::istringstream in(R"({"v":1,"id":"a","command":"test.echo"})" "\n");
+    std::istringstream in(R"({"v":1,"id":"a","command":"test.echo"})"
+                          "\n");
     std::ostringstream out;
     TransportOptions options;  // job_runner == nullptr
     StdioAdapter adapter(in, out, options);
@@ -302,13 +303,14 @@ BOOST_AUTO_TEST_CASE(clean_eof_no_jobs_returns_zero)
 //   drain wait and only returns after the gate opens and the job succeeds.
 // Boundaries: run() does not return before the gate opens (asserted); long
 //   drain_timeout so the wait never times out.
-// On failure first check: drain_jobs graceful wait_idle(drain_timeout), and that
+// On failure first check: drain_jobs graceful wait_idle(drain_timeout), and
+// that
 //   the session returned eof (not output_failed).
 BOOST_AUTO_TEST_CASE(eof_waits_for_running_job_then_succeeds)
 {
     ManualClock clock = make_clock();
     auto runner =
-        std::make_shared<JobRunner>(clock, JobRunnerOptions{1, 4, 256});
+        std::make_shared<JobRunner>(clock, JobRunnerOptions {1, 4, 256});
 
     Gate gate;
     std::promise<void> running;
@@ -316,7 +318,8 @@ BOOST_AUTO_TEST_CASE(eof_waits_for_running_job_then_succeeds)
     add_commands(registry, [&] { return gated_body(gate, running); });
     registry.set_job_submitter(runner);
 
-    std::istringstream in(R"({"v":1,"id":"a","command":"test.job"})" "\n");
+    std::istringstream in(R"({"v":1,"id":"a","command":"test.job"})"
+                          "\n");
     std::ostringstream out;
     TransportOptions options;
     options.drain_timeout = std::chrono::seconds(10);
@@ -325,8 +328,7 @@ BOOST_AUTO_TEST_CASE(eof_waits_for_running_job_then_succeeds)
 
     std::promise<int> rc_promise;
     std::future<int> rc_future = rc_promise.get_future();
-    std::thread worker(
-        [&] { rc_promise.set_value(adapter.run(registry)); });
+    std::thread worker([&] { rc_promise.set_value(adapter.run(registry)); });
 
     running.get_future().wait();  // the job body is running
     // run() must be blocked draining the running job: it has not returned.
@@ -353,14 +355,15 @@ BOOST_AUTO_TEST_CASE(drain_timeout_cancels_cooperative_job_returns_zero)
 {
     ManualClock clock = make_clock();
     auto runner =
-        std::make_shared<JobRunner>(clock, JobRunnerOptions{1, 4, 256});
+        std::make_shared<JobRunner>(clock, JobRunnerOptions {1, 4, 256});
 
     std::promise<void> running;
     CommandRegistry registry;
     add_commands(registry, [&] { return cooperative_body(running, 3); });
     registry.set_job_submitter(runner);
 
-    std::istringstream in(R"({"v":1,"id":"a","command":"test.job"})" "\n");
+    std::istringstream in(R"({"v":1,"id":"a","command":"test.job"})"
+                          "\n");
     std::ostringstream out;
     TransportOptions options;
     options.drain_timeout = std::chrono::milliseconds(50);
@@ -369,10 +372,10 @@ BOOST_AUTO_TEST_CASE(drain_timeout_cancels_cooperative_job_returns_zero)
 
     std::promise<int> rc_promise;
     std::future<int> rc_future = rc_promise.get_future();
-    std::thread worker(
-        [&] { rc_promise.set_value(adapter.run(registry)); });
+    std::thread worker([&] { rc_promise.set_value(adapter.run(registry)); });
 
-    running.get_future().wait();  // ensure the body is running before EOF drains
+    running.get_future()
+        .wait();  // ensure the body is running before EOF drains
     worker.join();
 
     BOOST_TEST(rc_future.get() == 0);
@@ -388,20 +391,22 @@ BOOST_AUTO_TEST_CASE(drain_timeout_cancels_cooperative_job_returns_zero)
 //   cannot be delivered; run() returns 4 and the already-submitted cooperative
 //   job is cancelled during the failure drain.
 // Boundaries: output_failed -> 4; cancel_all on the failure path.
-// On failure first check: drain_jobs(graceful=false) cancel-immediately path and
+// On failure first check: drain_jobs(graceful=false) cancel-immediately path
+// and
 //   the output_failed -> 4 mapping.
 BOOST_AUTO_TEST_CASE(output_failure_cancels_job_returns_four)
 {
     ManualClock clock = make_clock();
     auto runner =
-        std::make_shared<JobRunner>(clock, JobRunnerOptions{1, 4, 256});
+        std::make_shared<JobRunner>(clock, JobRunnerOptions {1, 4, 256});
 
     std::promise<void> running;
     CommandRegistry registry;
     add_commands(registry, [&] { return cooperative_body(running, 5); });
     registry.set_job_submitter(runner);
 
-    std::istringstream in(R"({"v":1,"id":"a","command":"test.job"})" "\n");
+    std::istringstream in(R"({"v":1,"id":"a","command":"test.job"})"
+                          "\n");
     capped_ostreambuf buf(0);  // refuse the very first byte
     std::ostream out(&buf);
     TransportOptions options;
@@ -417,7 +422,8 @@ BOOST_AUTO_TEST_CASE(output_failure_cancels_job_returns_four)
 }
 
 // Type: unit (invalid input: hard read error -> 4).
-// Scenario: an input stream already in badbit yields input_failed; run() returns
+// Scenario: an input stream already in badbit yields input_failed; run()
+// returns
 //   4 and writes nothing.
 // Boundaries: input_failed -> 4 with an idle runner (drain is a no-op).
 // On failure first check: the input_failed -> 4 mapping.
@@ -425,12 +431,13 @@ BOOST_AUTO_TEST_CASE(badbit_input_returns_four)
 {
     ManualClock clock = make_clock();
     auto runner =
-        std::make_shared<JobRunner>(clock, JobRunnerOptions{1, 4, 256});
+        std::make_shared<JobRunner>(clock, JobRunnerOptions {1, 4, 256});
 
     CommandRegistry registry;
     add_commands(registry);
 
-    std::istringstream in(R"({"v":1,"id":"a","command":"test.echo"})" "\n");
+    std::istringstream in(R"({"v":1,"id":"a","command":"test.echo"})"
+                          "\n");
     in.setstate(std::ios::badbit);
     std::ostringstream out;
     TransportOptions options;
@@ -455,9 +462,10 @@ BOOST_AUTO_TEST_CASE(read_only_denies_write_allows_read)
     CommandRegistry registry;
     add_commands(registry);
 
-    std::istringstream in(
-        R"({"v":1,"id":"w","command":"test.write"})" "\n"
-        R"({"v":1,"id":"r","command":"test.echo"})" "\n");
+    std::istringstream in(R"({"v":1,"id":"w","command":"test.write"})"
+                          "\n"
+                          R"({"v":1,"id":"r","command":"test.echo"})"
+                          "\n");
     std::ostringstream out;
     TransportOptions options;
     options.read_only = true;
@@ -486,7 +494,8 @@ BOOST_AUTO_TEST_CASE(admin_default_allows_write)
     CommandRegistry registry;
     add_commands(registry);
 
-    std::istringstream in(R"({"v":1,"id":"w","command":"test.write"})" "\n");
+    std::istringstream in(R"({"v":1,"id":"w","command":"test.write"})"
+                          "\n");
     std::ostringstream out;
     TransportOptions options;  // read_only == false
     StdioAdapter adapter(in, out, options);
@@ -498,7 +507,8 @@ BOOST_AUTO_TEST_CASE(admin_default_allows_write)
 }
 
 // Type: unit (no runner wired: no drain).
-// Scenario: with job_runner == nullptr the adapter performs no drain and returns
+// Scenario: with job_runner == nullptr the adapter performs no drain and
+// returns
 //   0 at EOF.
 // Boundaries: the null-runner guard in drain_jobs.
 // On failure first check: the job_runner == nullptr early return.
@@ -507,7 +517,8 @@ BOOST_AUTO_TEST_CASE(null_runner_no_drain_returns_zero)
     CommandRegistry registry;
     add_commands(registry);
 
-    std::istringstream in(R"({"v":1,"id":"a","command":"test.echo"})" "\n");
+    std::istringstream in(R"({"v":1,"id":"a","command":"test.echo"})"
+                          "\n");
     std::ostringstream out;
     TransportOptions options;
     options.job_runner = nullptr;
@@ -525,10 +536,12 @@ BOOST_AUTO_TEST_CASE(null_runner_no_drain_returns_zero)
 //   output (a banner/log leak) or uses a different caller.
 BOOST_AUTO_TEST_CASE(output_is_only_envelope_lines)
 {
-    const std::string input =
-        R"({"v":1,"id":"a","command":"test.echo"})" "\n"
-        R"({"v":1,"id":"b","command":"test.write"})" "\n"
-        R"({"v":1,"id":"c","command":"test.echo"})" "\n";
+    const std::string input = R"({"v":1,"id":"a","command":"test.echo"})"
+                              "\n"
+                              R"({"v":1,"id":"b","command":"test.write"})"
+                              "\n"
+                              R"({"v":1,"id":"c","command":"test.echo"})"
+                              "\n";
 
     // Expected: a bare session over the same input with the exact caller the
     // adapter builds (local-operator / stdio / Admin).
@@ -556,13 +569,16 @@ BOOST_AUTO_TEST_CASE(output_is_only_envelope_lines)
     BOOST_CHECK_EQUAL(out.str(), expected_out.str());
 }
 
-// Type: unit (bounded shutdown on a non-cooperative body, carry-forward 3 / T-88).
-// Scenario: a job whose body ignores its cancel flag and blocks on a latch is
+// Type: unit (bounded shutdown on a non-cooperative body, carry-forward 3 /
+// T-88). Scenario: a job whose body ignores its cancel flag and blocks on a
+// latch is
 //   running at EOF. The short drain_timeout elapses, cancel_all has no effect,
 //   the 5 s grace elapses, and run() still RETURNS (skipping the blocking join)
 //   rather than hanging forever. Only after asserting that bound does the test
-//   release the latch, so the body's termination cannot be what unblocked run().
-// Boundaries: 50 ms drain_timeout + 5 s grace; run() returns with the body still
+//   release the latch, so the body's termination cannot be what unblocked
+//   run().
+// Boundaries: 50 ms drain_timeout + 5 s grace; run() returns with the body
+// still
 //   wedged; the skipped join is completed by a later shutdown().
 // On failure first check: drain_jobs' idle check — a non-idle runner must skip
 //   runner.shutdown() (the unconditional join) and warn stdio_drain_abandoned.
@@ -570,7 +586,7 @@ BOOST_AUTO_TEST_CASE(hung_body_drain_is_bounded_returns_zero)
 {
     ManualClock clock = make_clock();
     auto runner =
-        std::make_shared<JobRunner>(clock, JobRunnerOptions{1, 4, 256});
+        std::make_shared<JobRunner>(clock, JobRunnerOptions {1, 4, 256});
 
     Gate gate;
     std::promise<void> running;
@@ -578,7 +594,8 @@ BOOST_AUTO_TEST_CASE(hung_body_drain_is_bounded_returns_zero)
     add_commands(registry, [&] { return uncooperative_body(gate, running); });
     registry.set_job_submitter(runner);
 
-    std::istringstream in(R"({"v":1,"id":"a","command":"test.job"})" "\n");
+    std::istringstream in(R"({"v":1,"id":"a","command":"test.job"})"
+                          "\n");
     std::ostringstream out;
     TransportOptions options;
     options.drain_timeout = std::chrono::milliseconds(50);
@@ -587,10 +604,10 @@ BOOST_AUTO_TEST_CASE(hung_body_drain_is_bounded_returns_zero)
 
     std::promise<int> rc_promise;
     std::future<int> rc_future = rc_promise.get_future();
-    std::thread worker(
-        [&] { rc_promise.set_value(adapter.run(registry)); });
+    std::thread worker([&] { rc_promise.set_value(adapter.run(registry)); });
 
-    running.get_future().wait();  // the hung body is running, blocked on the gate
+    running.get_future()
+        .wait();  // the hung body is running, blocked on the gate
     // The bound: run() returns after drain_timeout + the 5 s cancel grace even
     // though the body never observes its cancel flag. A generous 60 s ceiling
     // distinguishes "bounded" from "hung forever".
@@ -606,10 +623,11 @@ BOOST_AUTO_TEST_CASE(hung_body_drain_is_bounded_returns_zero)
     runner->shutdown();
 }
 
-// Type: unit (a non-std exception escaping the session is caught, carry-forward 2).
-// Scenario: the output stream's buffer throws a non-std exception type (int) on
-//   the first write, and its exception mask makes that throw propagate out of the
-//   session. run() must catch it in the trailing catch(...), not reach
+// Type: unit (a non-std exception escaping the session is caught, carry-forward
+// 2). Scenario: the output stream's buffer throws a non-std exception type
+// (int) on
+//   the first write, and its exception mask makes that throw propagate out of
+//   the session. run() must catch it in the trailing catch(...), not reach
 //   std::terminate, and map to exit 4.
 // Boundaries: catch(...) (not catch(std::exception&)); output exit 4.
 // On failure first check: the trailing catch(...) in StdioAdapter::run and that
@@ -619,7 +637,8 @@ BOOST_AUTO_TEST_CASE(non_std_exception_is_caught_returns_four)
     CommandRegistry registry;
     add_commands(registry);
 
-    std::istringstream in(R"({"v":1,"id":"a","command":"test.echo"})" "\n");
+    std::istringstream in(R"({"v":1,"id":"a","command":"test.echo"})"
+                          "\n");
     throwing_ostreambuf buf;
     std::ostream out(&buf);
     out.exceptions(std::ios::badbit);  // make the non-std throw propagate

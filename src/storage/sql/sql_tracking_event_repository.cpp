@@ -1,17 +1,16 @@
-#include "url_shortener/storage/sql/sql_tracking_event_repository.hpp"
-
 #include <algorithm>
 #include <cstdint>
 #include <string>
 #include <vector>
 
+#include "url_shortener/storage/sql/sql_tracking_event_repository.hpp"
+
 #include <soci/postgresql/soci-postgresql.h>
 #include <soci/soci.h>
 #include <soci/sqlite3/soci-sqlite3.h>
 
-#include "url_shortener/storage/identity_id.hpp"
-
 #include "sql_identity_internal.hpp"
+#include "url_shortener/storage/identity_id.hpp"
 
 namespace url_shortener
 {
@@ -86,14 +85,12 @@ bool SqlTrackingEventRepository::Insert(const TrackingEventRecord& record,
             soci::use(link_id, "link_id"),
             soci::use(visitor, visitor_ind, "visitor"),
             soci::use(fingerprint, fingerprint_ind, "fingerprint"),
-            soci::use(ip, ip_ind, "ip"),
-            soci::use(risk_score, "risk_score"),
+            soci::use(ip, ip_ind, "ip"), soci::use(risk_score, "risk_score"),
             soci::use(risk_level, "risk_level"),
             soci::use(referrer, "referrer"),
             soci::use(occurred_at, "occurred_at");
         return true;
-    }
-    catch (const std::exception& ex) {
+    } catch (const std::exception& ex) {
         if (error != nullptr) {
             *error = ex.what();
         }
@@ -111,16 +108,15 @@ bool SqlTrackingEventRepository::HasAny(bool* out, std::string* error)
     }
     std::lock_guard<std::mutex> lock(mutex_);
     try {
-        // Cheap indexed existence probe: LIMIT 1 subquery counted to 0/1, never a
-        // whole-table COUNT(*) (T-173). Portable across SQLite/PostgreSQL.
+        // Cheap indexed existence probe: LIMIT 1 subquery counted to 0/1, never
+        // a whole-table COUNT(*) (T-173). Portable across SQLite/PostgreSQL.
         long long present = 0;
         session_ << "SELECT COUNT(*) FROM (SELECT 1 FROM tracking_event "
                     "LIMIT 1) t",
             soci::into(present);
         *out = present > 0;
         return true;
-    }
-    catch (const std::exception& ex) {
+    } catch (const std::exception& ex) {
         if (error != nullptr) {
             *error = ex.what();
         }
@@ -145,13 +141,13 @@ bool SqlTrackingEventRepository::PerSlugCounts(
         return true;
     }
 
-    // Per-slug distinct/risk aggregate, scoped to the half-open range (Task 06.0
-    // defect 6: the figures must follow the requested window). The slug is ALWAYS
-    // a bound parameter (never concatenated), and the aggregate uses the
-    // `(slug, occurred_at)` index prefix, so each read is indexed, time-bounded,
-    // and injection-proof (T-170/T-172). N is bounded by the page size (<= 500,
-    // C3). A `to <= 0` upper bound is treated as unbounded above. Counts are exact
-    // (no small-cohort suppression — owner ruling).
+    // Per-slug distinct/risk aggregate, scoped to the half-open range (Task
+    // 06.0 defect 6: the figures must follow the requested window). The slug is
+    // ALWAYS a bound parameter (never concatenated), and the aggregate uses the
+    // `(slug, occurred_at)` index prefix, so each read is indexed,
+    // time-bounded, and injection-proof (T-170/T-172). N is bounded by the page
+    // size (<= 500, C3). A `to <= 0` upper bound is treated as unbounded above.
+    // Counts are exact (no small-cohort suppression — owner ruling).
     const long long from = range.from_epoch_seconds;
     const long long to = range.to_epoch_seconds;
     const int to_set = to > 0 ? 1 : 0;
@@ -190,12 +186,12 @@ bool SqlTrackingEventRepository::PerSlugCounts(
             c.unique_ips = static_cast<std::uint64_t>(ui < 0 ? 0 : ui);
             c.unique_fingerprints = static_cast<std::uint64_t>(uf < 0 ? 0 : uf);
             c.total_events = static_cast<std::uint64_t>(total < 0 ? 0 : total);
-            c.suspicious_events = static_cast<std::uint64_t>(susp < 0 ? 0 : susp);
+            c.suspicious_events =
+                static_cast<std::uint64_t>(susp < 0 ? 0 : susp);
             (*out)[slug_in] = c;
         }
         return true;
-    }
-    catch (const std::exception& ex) {
+    } catch (const std::exception& ex) {
         if (error != nullptr) {
             *error = ex.what();
         }
@@ -234,8 +230,7 @@ bool SqlTrackingEventRepository::HasVisitorFingerprintEvent(
             soci::use(visitor, "v"), soci::use(fp, "f"), soci::into(present);
         *out = present > 0;
         return true;
-    }
-    catch (const std::exception& ex) {
+    } catch (const std::exception& ex) {
         if (error != nullptr) {
             *error = ex.what();
         }
@@ -271,8 +266,7 @@ bool SqlTrackingEventRepository::HasVisitorIpEvent(
             soci::use(visitor, "v"), soci::use(ip, "i"), soci::into(present);
         *out = present > 0;
         return true;
-    }
-    catch (const std::exception& ex) {
+    } catch (const std::exception& ex) {
         if (error != nullptr) {
             *error = ex.what();
         }
@@ -314,12 +308,12 @@ bool SqlTrackingEventRepository::DistinctIdentityCounts(
             soci::use(to_b, "to"), soci::use(slug_set_b, "slug_set"),
             soci::use(slug, "slug"), soci::into(uv), soci::into(uf),
             soci::into(ui);
-        out->unique_visitor_profiles = static_cast<std::uint64_t>(uv < 0 ? 0 : uv);
+        out->unique_visitor_profiles =
+            static_cast<std::uint64_t>(uv < 0 ? 0 : uv);
         out->unique_fingerprints = static_cast<std::uint64_t>(uf < 0 ? 0 : uf);
         out->unique_ips = static_cast<std::uint64_t>(ui < 0 ? 0 : ui);
         return true;
-    }
-    catch (const std::exception& ex) {
+    } catch (const std::exception& ex) {
         if (error != nullptr) {
             *error = ex.what();
         }
@@ -344,8 +338,9 @@ bool SqlTrackingEventRepository::RiskCounts(const AnalyticsRange& range,
     std::lock_guard<std::mutex> lock(mutex_);
     try {
         // suspicious / bot / tampering over tracking_event (bot and tampering
-        // through an indexed EXISTS on fingerprint_signal); regeneration attempts
-        // over fingerprint_regeneration_event. All range- (and slug-) bounded.
+        // through an indexed EXISTS on fingerprint_signal); regeneration
+        // attempts over fingerprint_regeneration_event. All range- (and slug-)
+        // bounded.
         {
             std::string slug = range.slug;
             long long from_b = from;
@@ -355,25 +350,27 @@ bool SqlTrackingEventRepository::RiskCounts(const AnalyticsRange& range,
             long long susp = 0;
             long long bot = 0;
             long long tamper = 0;
-            session_ << "SELECT "
-                        "COUNT(CASE WHEN risk_level <> 'low' THEN 1 END) AS susp, "
-                        "COUNT(CASE WHEN EXISTS (SELECT 1 FROM fingerprint_signal "
-                        "fs WHERE fs.fingerprint_id = te.fingerprint_id "
-                        "AND fs.signal_name = 'bot' "
-                        "AND fs.signal_value_bounded = '1') THEN 1 END) AS bot, "
-                        "COUNT(CASE WHEN EXISTS (SELECT 1 FROM fingerprint_signal "
-                        "fs WHERE fs.fingerprint_id = te.fingerprint_id "
-                        "AND fs.signal_name = 'tampering' "
-                        "AND fs.signal_value_bounded = '1') THEN 1 END) AS tamper "
-                        "FROM tracking_event te "
-                        "WHERE te.occurred_at >= :from "
-                        "AND (:to_set = 0 OR te.occurred_at < :to) "
-                        "AND (:slug_set = 0 OR te.slug = :slug)",
+            session_
+                << "SELECT "
+                   "COUNT(CASE WHEN risk_level <> 'low' THEN 1 END) AS susp, "
+                   "COUNT(CASE WHEN EXISTS (SELECT 1 FROM fingerprint_signal "
+                   "fs WHERE fs.fingerprint_id = te.fingerprint_id "
+                   "AND fs.signal_name = 'bot' "
+                   "AND fs.signal_value_bounded = '1') THEN 1 END) AS bot, "
+                   "COUNT(CASE WHEN EXISTS (SELECT 1 FROM fingerprint_signal "
+                   "fs WHERE fs.fingerprint_id = te.fingerprint_id "
+                   "AND fs.signal_name = 'tampering' "
+                   "AND fs.signal_value_bounded = '1') THEN 1 END) AS tamper "
+                   "FROM tracking_event te "
+                   "WHERE te.occurred_at >= :from "
+                   "AND (:to_set = 0 OR te.occurred_at < :to) "
+                   "AND (:slug_set = 0 OR te.slug = :slug)",
                 soci::use(from_b, "from"), soci::use(to_set_b, "to_set"),
                 soci::use(to_b, "to"), soci::use(slug_set_b, "slug_set"),
                 soci::use(slug, "slug"), soci::into(susp), soci::into(bot),
                 soci::into(tamper);
-            out->suspicious_events = static_cast<std::uint64_t>(susp < 0 ? 0 : susp);
+            out->suspicious_events =
+                static_cast<std::uint64_t>(susp < 0 ? 0 : susp);
             out->bot_events = static_cast<std::uint64_t>(bot < 0 ? 0 : bot);
             out->tampering_events =
                 static_cast<std::uint64_t>(tamper < 0 ? 0 : tamper);
@@ -381,10 +378,10 @@ bool SqlTrackingEventRepository::RiskCounts(const AnalyticsRange& range,
         {
             // Regeneration attempts are counted GLOBALLY (time-window only),
             // never per slug, BY DESIGN: fingerprint_regeneration_event has no
-            // slug column (regeneration is a property of a fingerprint's history,
-            // not of any one short link), and no caller passes a slug for this
-            // figure. A slug-scoped regeneration count would require a join that
-            // is intentionally not built here.
+            // slug column (regeneration is a property of a fingerprint's
+            // history, not of any one short link), and no caller passes a slug
+            // for this figure. A slug-scoped regeneration count would require a
+            // join that is intentionally not built here.
             long long from_b = from;
             long long to_b = to;
             int to_set_b = to_set;
@@ -398,8 +395,7 @@ bool SqlTrackingEventRepository::RiskCounts(const AnalyticsRange& range,
                 static_cast<std::uint64_t>(regen < 0 ? 0 : regen);
         }
         return true;
-    }
-    catch (const std::exception& ex) {
+    } catch (const std::exception& ex) {
         if (error != nullptr) {
             *error = ex.what();
         }
@@ -447,25 +443,29 @@ bool SqlTrackingEventRepository::SuspiciousSeries(
         // UTC epoch-aligned bucket via integer floor division (portable across
         // SQLite/PostgreSQL). Only non-empty buckets are returned (the service
         // zero-fills across the range as it does for the redirect series). The
-        // bucket/COUNT columns are computed (no declared type), so they are read
-        // through explicit typed `into` binds — a dynamic `soci::row::get<>` would
-        // throw `std::bad_cast` on an expression column. CAST pins the bucket to an
-        // integer for the bind.
+        // bucket/COUNT columns are computed (no declared type), so they are
+        // read through explicit typed `into` binds — a dynamic
+        // `soci::row::get<>` would throw `std::bad_cast` on an expression
+        // column. CAST pins the bucket to an integer for the bind.
         long long b = 0;
         long long c = 0;
         soci::statement st =
-            (session_.prepare
-                 << "SELECT CAST((occurred_at / :width) * :width AS INTEGER) AS b, "
-                    "COUNT(*) AS c FROM tracking_event "
-                    "WHERE risk_level <> 'low' "
-                    "AND occurred_at >= :from "
-                    "AND (:to_set = 0 OR occurred_at < :to) "
-                    "AND (:slug_set = 0 OR slug = :slug) "
-                    "GROUP BY b ORDER BY b ASC",
-             soci::use(width_b, "width"), soci::use(from_b, "from"),
-             soci::use(to_set_b, "to_set"), soci::use(to_b, "to"),
-             soci::use(slug_set_b, "slug_set"), soci::use(slug, "slug"),
-             soci::into(b), soci::into(c));
+            (session_.prepare << "SELECT CAST((occurred_at / :width) * :width "
+                                 "AS INTEGER) AS b, "
+                                 "COUNT(*) AS c FROM tracking_event "
+                                 "WHERE risk_level <> 'low' "
+                                 "AND occurred_at >= :from "
+                                 "AND (:to_set = 0 OR occurred_at < :to) "
+                                 "AND (:slug_set = 0 OR slug = :slug) "
+                                 "GROUP BY b ORDER BY b ASC",
+             soci::use(width_b, "width"),
+             soci::use(from_b, "from"),
+             soci::use(to_set_b, "to_set"),
+             soci::use(to_b, "to"),
+             soci::use(slug_set_b, "slug_set"),
+             soci::use(slug, "slug"),
+             soci::into(b),
+             soci::into(c));
         st.execute(false);
         while (st.fetch()) {
             AnalyticsSeriesPoint point;
@@ -474,8 +474,7 @@ bool SqlTrackingEventRepository::SuspiciousSeries(
             out->push_back(point);
         }
         return true;
-    }
-    catch (const std::exception& ex) {
+    } catch (const std::exception& ex) {
         if (error != nullptr) {
             *error = ex.what();
         }
@@ -543,8 +542,8 @@ bool SqlTrackingEventRepository::LinkVisitors(const AnalyticsRange& range,
         // The aggregate columns (MIN/MAX/COUNT) carry no declared type, so they
         // are read through explicit typed `into` binds — a dynamic
         // `soci::row::get<long long>` would throw `std::bad_cast` on them.
-        // `risk_level` comes from a LEFT JOIN and may be NULL (visitor row not yet
-        // written), so it carries an indicator and degrades to "low".
+        // `risk_level` comes from a LEFT JOIN and may be NULL (visitor row not
+        // yet written), so it carries an indicator and degrades to "low".
         std::string vid;
         long long first_seen = 0;
         long long last_seen = 0;
@@ -568,11 +567,17 @@ bool SqlTrackingEventRepository::LinkVisitors(const AnalyticsRange& range,
                                  "ORDER BY MAX(te.occurred_at) DESC, "
                                  "te.visitor_profile_id DESC "
                                  "LIMIT :limit OFFSET :offset",
-             soci::use(slug, "slug"), soci::use(from_b, "from"),
-             soci::use(to_set_b, "to_set"), soci::use(to_b, "to"),
-             soci::use(lim, "limit"), soci::use(off, "offset"),
-             soci::into(vid), soci::into(first_seen), soci::into(last_seen),
-             soci::into(redirects), soci::into(risk_level, risk_ind));
+             soci::use(slug, "slug"),
+             soci::use(from_b, "from"),
+             soci::use(to_set_b, "to_set"),
+             soci::use(to_b, "to"),
+             soci::use(lim, "limit"),
+             soci::use(off, "offset"),
+             soci::into(vid),
+             soci::into(first_seen),
+             soci::into(last_seen),
+             soci::into(redirects),
+             soci::into(risk_level, risk_ind));
         st.execute(false);
         while (st.fetch()) {
             VisitorSummary s;
@@ -582,13 +587,12 @@ bool SqlTrackingEventRepository::LinkVisitors(const AnalyticsRange& range,
             s.redirect_count =
                 static_cast<std::uint64_t>(redirects < 0 ? 0 : redirects);
             s.risk_level = (risk_ind == soci::i_ok && !risk_level.empty())
-                               ? risk_level
-                               : "low";
+                ? risk_level
+                : "low";
             out->items.push_back(std::move(s));
         }
         return true;
-    }
-    catch (const std::exception& ex) {
+    } catch (const std::exception& ex) {
         if (error != nullptr) {
             *error = ex.what();
         }

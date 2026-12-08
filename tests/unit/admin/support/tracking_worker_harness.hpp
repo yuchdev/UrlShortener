@@ -2,8 +2,8 @@
 
 // Shared, header-only harness for the Task 06.0 tracking-worker unit tests
 // (admin__40, admin__43). Provides a minimal in-test ILinkStore and helpers to
-// build provider payloads + ingest items, so each test wires the worker over the
-// in-memory identity repositories without a database.
+// build provider payloads + ingest items, so each test wires the worker over
+// the in-memory identity repositories without a database.
 
 #include <map>
 #include <optional>

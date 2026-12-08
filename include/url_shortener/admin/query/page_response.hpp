@@ -18,8 +18,8 @@ namespace admin
  * Serializes to exactly `{"items":[...],"total":n,"page":n,"page_size":n}`. The
  * items are carried as the **already-serialized** JSON array text produced by
  * the underlying command (e.g. `link.list`'s `items` array), embedded verbatim
- * so no item is ever re-encoded (the command layer is the single source of truth
- * for item shape, contract C1). `total` is the command's reported total;
+ * so no item is ever re-encoded (the command layer is the single source of
+ * truth for item shape, contract C1). `total` is the command's reported total;
  * `page`/`page_size` are echoed from the (clamped) request, so the client sees
  * the page size that was actually applied.
  */
@@ -45,17 +45,17 @@ struct PageResponse
 
     ///< Optional top-level `tracking.available` flag (Task 04.0/02 ruling a).
     ///< Set only for list routes whose command carries a top-level
-    ///< `tracking.available` (`analytics.links`, `analytics.link_visitors`), so a
-    ///< console never infers "not collected" from zeros; absent (and so **not**
-    ///< serialized) for every other list route (e.g. `url-pairs`), keeping their
-    ///< wire shape unchanged.
+    ///< `tracking.available` (`analytics.links`, `analytics.link_visitors`), so
+    ///< a console never infers "not collected" from zeros; absent (and so
+    ///< **not** serialized) for every other list route (e.g. `url-pairs`),
+    ///< keeping their wire shape unchanged.
     std::optional<bool> tracking_available;
 
     ///< Optional top-level `truncated` flag (Task 04.0/02). Set only for list
     ///< routes whose command carries a top-level `truncated` boolean
-    ///< (`analytics.link_referrers`), signalling the bounded scan stopped before
-    ///< reading every matching event; absent (not serialized) for every other
-    ///< list route.
+    ///< (`analytics.link_referrers`), signalling the bounded scan stopped
+    ///< before reading every matching event; absent (not serialized) for every
+    ///< other list route.
     std::optional<bool> truncated;
 
     /**

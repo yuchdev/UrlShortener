@@ -27,10 +27,10 @@ void ExportJobRegistry::record(const std::string& job_id,
 
     // Oldest-first eviction, in step with the JobRunner's own record retention
     // (threat model T-230): once the table holds more than k_max_entries, drop
-    // whole entries from the front of the insertion order (the oldest ids) until
-    // it is back at the cap. order_ can briefly name an id no longer in entries_
-    // (a defensive re-record overwrites the map entry without moving its order
-    // slot), so the erase of a missing id is a harmless no-op.
+    // whole entries from the front of the insertion order (the oldest ids)
+    // until it is back at the cap. order_ can briefly name an id no longer in
+    // entries_ (a defensive re-record overwrites the map entry without moving
+    // its order slot), so the erase of a missing id is a harmless no-op.
     while (order_.size() > k_max_entries) {
         const std::string oldest = order_.front();
         order_.pop_front();
@@ -55,8 +55,8 @@ ExportResultAccess ExportJobRegistry::authorize(
     // The creating permission must be satisfied by the reader's CURRENT role: a
     // `write` result (raw-event export) requires `canWrite` (Admin), a `read`
     // result is satisfiable by any role. Re-checking the current role (not the
-    // role captured at submit) revokes a raw-event result from a user demoted to
-    // read-only after submitting it, keeping the write gate end to end.
+    // role captured at submit) revokes a raw-event result from a user demoted
+    // to read-only after submitting it, keeping the write gate end to end.
     bool role_ok = false;
     switch (entry.required_permission) {
         case commands::Permission::read:
@@ -76,8 +76,8 @@ ExportResultAccess ExportJobRegistry::authorize(
     // Ownership is the console USER principal, not the session: the same user
     // reading their own job from a new session is still the owner (signing in
     // again never orphans a running export).
-    const bool owner_ok = !principal.empty()
-        && entry.owner_principal == principal;
+    const bool owner_ok =
+        !principal.empty() && entry.owner_principal == principal;
 
     if (role_ok && owner_ok) {
         return ExportResultAccess::allowed;
@@ -87,8 +87,7 @@ ExportResultAccess ExportJobRegistry::authorize(
 }
 
 TerminalAuditClaim ExportJobRegistry::beginTerminalAudit(
-    const std::string& job_id,
-    std::string* command_out)
+    const std::string& job_id, std::string* command_out)
 {
     const std::lock_guard<std::mutex> lock(mutex_);
     const auto it = entries_.find(job_id);
@@ -104,8 +103,8 @@ TerminalAuditClaim ExportJobRegistry::beginTerminalAudit(
             break;
     }
     // Claim the write: advance none -> writing. The row is NOT yet considered
-    // written — only settleTerminalAudit(true) advances to `written`, so a failed
-    // append reverts to `none` and is retried on the next read (L1 fix).
+    // written — only settleTerminalAudit(true) advances to `written`, so a
+    // failed append reverts to `none` and is retried on the next read (L1 fix).
     it->second.terminal_audit = TerminalAuditState::writing;
     if (command_out != nullptr) {
         *command_out = it->second.command;
@@ -122,11 +121,11 @@ void ExportJobRegistry::settleTerminalAudit(const std::string& job_id,
         return;  // evicted between begin and settle: nothing to settle
     }
     if (it->second.terminal_audit != TerminalAuditState::writing) {
-        return;  // not mid-write: a stray/double settle cannot corrupt the state
+        return;  // not mid-write: a stray/double settle cannot corrupt the
+                 // state
     }
-    it->second.terminal_audit = appended
-        ? TerminalAuditState::written
-        : TerminalAuditState::none;
+    it->second.terminal_audit =
+        appended ? TerminalAuditState::written : TerminalAuditState::none;
 }
 
 std::size_t ExportJobRegistry::size() const

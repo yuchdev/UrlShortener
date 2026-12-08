@@ -44,13 +44,14 @@ bool needs_quoting(const std::string& value)
 }
 
 /**
- * @brief Computes the masked value of one `export.events` column, using the SAME
- * transforms as @ref admin::appendMaskedClickEventJson (single masking path).
+ * @brief Computes the masked value of one `export.events` column, using the
+ * SAME transforms as @ref admin::appendMaskedClickEventJson (single masking
+ * path).
  * @param column One name from @ref MaskingService::clickEventColumns.
  * @param event The redirect event.
  * @param max_field_length The hard cap on each untrusted text column.
- * @param[out] numeric Set `true` when the value is a bare integer (not quoted or
- * neutralised); `false` for a text column.
+ * @param[out] numeric Set `true` when the value is a bare integer (not quoted
+ * or neutralised); `false` for a text column.
  * @return The column's string value (before CSV quoting/neutralisation).
  */
 std::string event_column_value(const std::string& column,
@@ -93,9 +94,9 @@ std::string event_column_value(const std::string& column,
 
 std::string exportCsvField(const std::string& value)
 {
-    // Formula-injection neutralisation FIRST, so the apostrophe lives inside any
-    // quotes (G6/T-223): a cell leading with `= + - @`, TAB or CR gets a single
-    // leading `'`.
+    // Formula-injection neutralisation FIRST, so the apostrophe lives inside
+    // any quotes (G6/T-223): a cell leading with `= + - @`, TAB or CR gets a
+    // single leading `'`.
     std::string neutralised;
     neutralised.reserve(value.size() + 3);
     if (!value.empty() && is_formula_lead(value.front())) {

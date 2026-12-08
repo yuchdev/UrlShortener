@@ -4,7 +4,6 @@
 #include <utility>
 
 #include <boost/test/unit_test.hpp>
-
 #include <url_shortener/tui/router.hpp>
 #include <url_shortener/tui/screen_id.hpp>
 
@@ -64,12 +63,9 @@ BOOST_AUTO_TEST_CASE(starts_at_dashboard)
 BOOST_AUTO_TEST_CASE(is_legal_matches_d11_edge_table_exhaustively)
 {
     const auto& edges = expected_edges();
-    for (ScreenId from : all_screen_ids())
-    {
-        for (ScreenId to : all_screen_ids())
-        {
-            const bool expected =
-                edges.count(std::make_pair(from, to)) != 0;
+    for (ScreenId from : all_screen_ids()) {
+        for (ScreenId to : all_screen_ids()) {
+            const bool expected = edges.count(std::make_pair(from, to)) != 0;
             BOOST_TEST(Router::is_legal(from, to) == expected,
                        "edge " << static_cast<int>(from) << "->"
                                << static_cast<int>(to));
@@ -136,13 +132,16 @@ BOOST_AUTO_TEST_CASE(navigate_tab_covers_all_tabs)
 {
     Router router;
     const std::pair<char, ScreenId> cases[] = {
-        {'1', ScreenId::dashboard},     {'2', ScreenId::links},
-        {'3', ScreenId::tables},        {'4', ScreenId::import_export},
-        {'5', ScreenId::jobs},          {'6', ScreenId::analytics},
-        {'7', ScreenId::settings},      {':', ScreenId::palette},
+        {'1', ScreenId::dashboard},
+        {'2', ScreenId::links},
+        {'3', ScreenId::tables},
+        {'4', ScreenId::import_export},
+        {'5', ScreenId::jobs},
+        {'6', ScreenId::analytics},
+        {'7', ScreenId::settings},
+        {':', ScreenId::palette},
     };
-    for (const auto& c : cases)
-    {
+    for (const auto& c : cases) {
         BOOST_TEST(router.navigate_tab(c.first));
         BOOST_TEST((router.current() == c.second));
         BOOST_TEST((router.active_tab() == c.second));
@@ -171,7 +170,8 @@ BOOST_AUTO_TEST_CASE(confirm_return_target_restored_for_link_form)
 }
 
 // ---------------------------------------------------------------------------
-// A palette/generic-form confirm returns to Dashboard (D11 Confirm --> Dashboard).
+// A palette/generic-form confirm returns to Dashboard (D11 Confirm -->
+// Dashboard).
 // ---------------------------------------------------------------------------
 BOOST_AUTO_TEST_CASE(confirm_return_target_restored_for_generic_form)
 {

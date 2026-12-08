@@ -2,17 +2,17 @@
 // 06; threat model T-211 / T-213).
 //
 // Type: unit (worker over the in-memory identity repositories with the process
-// logger routed to a private temp file; a failing tracking-event repo drives the
-// backend-fail path; the ingest front end drives drop-overflow; the public
+// logger routed to a private temp file; a failing tracking-event repo drives
+// the backend-fail path; the ingest front end drives drop-overflow; the public
 // handler drives a validation error body). Scenario: across the accept/written,
 // drop-overflow, normalize-fail, and backend-fail paths, no raw IP / UA /
 // provider payload / visitor id / fingerprint value / identity salt / provider
 // request id appears in any captured log line; ingest/worker metrics are
 // count-only atomics with no identifying label; a handler validation failure
 // reflects no raw input. Boundaries: the four paths; every PII sentinel swept
-// against the log file and the error body. On failure first check: log_drop() in
-// src/tracking/tracking_ingest_worker.cpp (it must emit a fixed reason only) and
-// reject_response() in src/tracking/tracking_handlers.cpp.
+// against the log file and the error body. On failure first check: log_drop()
+// in src/tracking/tracking_ingest_worker.cpp (it must emit a fixed reason only)
+// and reject_response() in src/tracking/tracking_handlers.cpp.
 
 #define BOOST_TEST_MODULE tracking_log_pii_scan
 #include <chrono>
@@ -27,7 +27,6 @@
 
 #include <boost/beast/http.hpp>
 #include <boost/test/unit_test.hpp>
-
 #include <url_shortener/analytics/identity_hasher.hpp>
 #include <url_shortener/core/clock.hpp>
 #include <url_shortener/core/config.hpp>
@@ -64,11 +63,11 @@ namespace
 // PII sentinels that must never reach a log line, a metric label, or an error
 // body. Each is a distinctive token so a leak is unambiguous. These are fake
 // test values, not real credentials.
-const char* k_raw_ip = "198.51.100.23";                 // RFC 5737 raw peer IP
-const char* k_user_agent = "UA-sentinel-value-9a1";     // transient UA
-const char* k_visitor_id = "VIS-sentinel-value-7b2";    // raw client visitor id
-const char* k_fingerprint = "FP-sentinel-value-3c4";    // raw client fp value
-const char* k_salt_value = "identity-salt-sentinel-d5"; // the HMAC salt
+const char* k_raw_ip = "198.51.100.23";  // RFC 5737 raw peer IP
+const char* k_user_agent = "UA-sentinel-value-9a1";  // transient UA
+const char* k_visitor_id = "VIS-sentinel-value-7b2";  // raw client visitor id
+const char* k_fingerprint = "FP-sentinel-value-3c4";  // raw client fp value
+const char* k_salt_value = "identity-salt-sentinel-d5";  // the HMAC salt
 const char* k_pro_request_id = "pro-req-sentinel-f60";  // provider request id
 
 /// @brief A tracking-event repo whose Insert always fails, to drive the
@@ -78,7 +77,8 @@ class FailingTrackingEventRepository final
     : public storage::ITrackingEventRepository
 {
 public:
-    bool Insert(const storage::TrackingEventRecord&, std::string* error) override
+    bool Insert(const storage::TrackingEventRecord&,
+                std::string* error) override
     {
         if (error != nullptr) {
             *error = "forced_backend_failure";  // value-free reason
@@ -102,15 +102,19 @@ public:
         }
         return true;
     }
-    bool HasVisitorFingerprintEvent(const std::string&, const std::string&,
-                                    bool* out, std::string*) override
+    bool HasVisitorFingerprintEvent(const std::string&,
+                                    const std::string&,
+                                    bool* out,
+                                    std::string*) override
     {
         if (out != nullptr) {
             *out = false;
         }
         return true;
     }
-    bool HasVisitorIpEvent(const std::string&, const std::string&, bool* out,
+    bool HasVisitorIpEvent(const std::string&,
+                           const std::string&,
+                           bool* out,
                            std::string*) override
     {
         if (out != nullptr) {
@@ -134,12 +138,13 @@ fs::path unique_log_path()
     return dir / ("tracking_pii_" + std::to_string(::getpid()) + ".log");
 }
 
-/// @brief An item carrying every PII sentinel in its transient fields + payload.
+/// @brief An item carrying every PII sentinel in its transient fields +
+/// payload.
 tracking::TrackingIngestItem sentinelItem(const std::string& slug,
                                           const std::string& payload)
 {
-    auto item = makeItem(slug, "thumbmark", payload, k_raw_ip,
-                         "https://ref.example.com/p?q=1");
+    auto item = makeItem(
+        slug, "thumbmark", payload, k_raw_ip, "https://ref.example.com/p?q=1");
     item.user_agent = k_user_agent;
     item.provider_request_id = k_pro_request_id;
     return item;
@@ -172,7 +177,8 @@ BOOST_AUTO_TEST_CASE(no_pii_in_logs_across_all_paths)
         storage::InMemoryTrackingEventRepository events;
         analytics::IdentityHasher hasher {k_salt_value};
         fingerprint::FingerprintNormalizer normalizer;
-        fingerprint::SuspicionAnalyzer analyzer {fingerprint::RiskThresholds {}};
+        fingerprint::SuspicionAnalyzer analyzer {
+            fingerprint::RiskThresholds {}};
         FakeLinkStore links;
         links.addLive("live", "link-1");
         ManualClock clock {std::chrono::system_clock::from_time_t(1700000000)};
@@ -182,13 +188,21 @@ BOOST_AUTO_TEST_CASE(no_pii_in_logs_across_all_paths)
         queue.try_enqueue(
             sentinelItem("live", makePayload(k_visitor_id, k_fingerprint)));
         // normalize-fail path: a payload that is not a JSON object.
-        auto bad = sentinelItem("live", "this-is-" + std::string(k_visitor_id)
-                                            + "-not-json");
+        auto bad = sentinelItem(
+            "live", "this-is-" + std::string(k_visitor_id) + "-not-json");
         queue.try_enqueue(bad);
 
-        tracking::TrackingIngestWorker worker(queue, visitors, fingerprints, ips,
-                                              events, hasher, normalizer, analyzer,
-                                              links, clock, 16,
+        tracking::TrackingIngestWorker worker(queue,
+                                              visitors,
+                                              fingerprints,
+                                              ips,
+                                              events,
+                                              hasher,
+                                              normalizer,
+                                              analyzer,
+                                              links,
+                                              clock,
+                                              16,
                                               std::chrono::milliseconds(5));
         worker.flush_once();
         BOOST_TEST(worker.metrics().written.load() == 1u);
@@ -203,7 +217,8 @@ BOOST_AUTO_TEST_CASE(no_pii_in_logs_across_all_paths)
         FailingTrackingEventRepository events;
         analytics::IdentityHasher hasher {k_salt_value};
         fingerprint::FingerprintNormalizer normalizer;
-        fingerprint::SuspicionAnalyzer analyzer {fingerprint::RiskThresholds {}};
+        fingerprint::SuspicionAnalyzer analyzer {
+            fingerprint::RiskThresholds {}};
         FakeLinkStore links;
         links.addLive("live", "link-1");
         ManualClock clock {std::chrono::system_clock::from_time_t(1700000000)};
@@ -211,9 +226,17 @@ BOOST_AUTO_TEST_CASE(no_pii_in_logs_across_all_paths)
         queue.try_enqueue(
             sentinelItem("live", makePayload(k_visitor_id, k_fingerprint)));
 
-        tracking::TrackingIngestWorker worker(queue, visitors, fingerprints, ips,
-                                              events, hasher, normalizer, analyzer,
-                                              links, clock, 16,
+        tracking::TrackingIngestWorker worker(queue,
+                                              visitors,
+                                              fingerprints,
+                                              ips,
+                                              events,
+                                              hasher,
+                                              normalizer,
+                                              analyzer,
+                                              links,
+                                              clock,
+                                              16,
                                               std::chrono::milliseconds(5));
         worker.flush_once();
         BOOST_TEST(worker.metrics().dropped_backend_fail.load() == 1u);
@@ -241,9 +264,12 @@ BOOST_AUTO_TEST_CASE(no_pii_in_logs_across_all_paths)
     // The log must be non-empty (the drop paths DID log a values-free reason),
     // so the absence-of-PII assertions below are not vacuous.
     BOOST_TEST(logs.find("tracking item dropped") != std::string::npos);
-    for (const char* pii :
-         {k_raw_ip, k_user_agent, k_visitor_id, k_fingerprint, k_salt_value,
-          k_pro_request_id})
+    for (const char* pii : {k_raw_ip,
+                            k_user_agent,
+                            k_visitor_id,
+                            k_fingerprint,
+                            k_salt_value,
+                            k_pro_request_id})
     {
         BOOST_TEST(logs.find(pii) == std::string::npos,
                    "PII sentinel leaked into the log: " << pii);
@@ -262,7 +288,8 @@ BOOST_AUTO_TEST_CASE(validation_error_body_reflects_no_input)
     http::Router router = http::RouterBuilder::buildApplicationRouter(&service);
     ServerConfig config;
 
-    // A bad slug carrying PII sentinels in the body; the 400 must echo none of it.
+    // A bad slug carrying PII sentinels in the body; the 400 must echo none of
+    // it.
     bhttp::request<bhttp::string_body> req {
         bhttp::verb::post, "/api/v1/tracking/fingerprint", 11};
     req.set(bhttp::field::host, "127.0.0.1");

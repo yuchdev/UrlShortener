@@ -164,10 +164,10 @@ struct NormalizedSignal
  * **Raw identifier values, never hashes (G1 / T-206, binding).** @ref
  * visitor_id_value and @ref fingerprint_value are the provider's **raw**
  * identifier strings; the write pipeline (subtask 06) computes every stored
- * `*_hash` from them via `analytics::IdentityHasher::hash(Kind, value)` over the
- * server salt. This envelope carries **no** `*_hash` field, and the normalizer
- * ignores any inbound field whose name ends in `_hash`, so a client can never
- * assert a stored join key.
+ * `*_hash` from them via `analytics::IdentityHasher::hash(Kind, value)` over
+ * the server salt. This envelope carries **no** `*_hash` field, and the
+ * normalizer ignores any inbound field whose name ends in `_hash`, so a client
+ * can never assert a stored join key.
  */
 struct ClientFingerprintEnvelope
 {
@@ -180,8 +180,8 @@ struct ClientFingerprintEnvelope
     std::string provider_request_id;
 
     ///< The provider's **raw** visitor identifier string (control-stripped,
-    ///< bounded). Hashed server-side by the worker into `visitor_id_hash`; never
-    ///< itself a hash and never persisted verbatim.
+    ///< bounded). Hashed server-side by the worker into `visitor_id_hash`;
+    ///< never itself a hash and never persisted verbatim.
     std::string visitor_id_value;
 
     ///< The provider's **raw** fingerprint identifier string (control-stripped,
@@ -195,12 +195,13 @@ struct ClientFingerprintEnvelope
     double confidence = 0.0;
 
     ///< `true` only when this identity was genuinely server-verified by a live
-    ///< Fingerprint Pro result (never this milestone — no outbound HTTP, T-216).
-    ///< Keyed on verification, **not** the provider label: the suspicion
-    ///< analyzer's unverified-identity cap (D1 / T-204) applies whenever this is
-    ///< `false`, so a client-asserted `fingerprint_pro` (which carries
-    ///< `pro_verified == false`) is capped exactly like `thumbmark`/`noop` and
-    ///< cannot reach `critical` on client signals alone (close-review H2). Set by
+    ///< Fingerprint Pro result (never this milestone — no outbound HTTP,
+    ///< T-216). Keyed on verification, **not** the provider label: the
+    ///< suspicion analyzer's unverified-identity cap (D1 / T-204) applies
+    ///< whenever this is `false`, so a client-asserted `fingerprint_pro` (which
+    ///< carries `pro_verified == false`) is capped exactly like
+    ///< `thumbmark`/`noop` and cannot reach `critical` on client signals alone
+    ///< (close-review H2). Set by
     ///< @ref FingerprintNormalizer from the authoritative provider outcome.
     bool pro_verified = false;
 

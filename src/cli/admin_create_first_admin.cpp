@@ -1,5 +1,3 @@
-#include "url_shortener/cli/admin_create_first_admin.hpp"
-
 #include <chrono>
 #include <csignal>
 #include <cstddef>
@@ -8,6 +6,8 @@
 #include <iostream>
 #include <optional>
 #include <string>
+
+#include "url_shortener/cli/admin_create_first_admin.hpp"
 
 #include <openssl/crypto.h>
 
@@ -91,19 +91,13 @@ public:
         g_termios_saved = 1;
     }
 
-    ~EchoOffGuard()
-    {
-        restore();
-    }
+    ~EchoOffGuard() { restore(); }
 
     EchoOffGuard(const EchoOffGuard&) = delete;
     EchoOffGuard& operator=(const EchoOffGuard&) = delete;
 
     ///< `true` when stdin is an interactive terminal with echo suppressed.
-    bool is_tty() const
-    {
-        return is_tty_;
-    }
+    bool is_tty() const { return is_tty_; }
 
 private:
     void restore()
@@ -128,7 +122,10 @@ private:
 class SecretScrubber
 {
 public:
-    explicit SecretScrubber(std::string& secret) : secret_(secret) {}
+    explicit SecretScrubber(std::string& secret)
+        : secret_(secret)
+    {
+    }
     ~SecretScrubber()
     {
         if (!secret_.empty()) {
@@ -176,8 +173,7 @@ bool read_password_from_stdin(std::string& password, bool& too_long)
         if (password.size() >= kMaxPasswordLength) {
             too_long = true;
             // Drain the remainder of the line so nothing is left on stdin.
-            while (std::cin.get(ch) && ch != '\n') {
-            }
+            while (std::cin.get(ch) && ch != '\n') {}
             break;
         }
         password.push_back(ch);
@@ -207,8 +203,8 @@ bool read_password_from_stdin(std::string& password, bool& too_long)
 bool is_blank(const std::string& value)
 {
     for (const unsigned char ch : value) {
-        if (ch != ' ' && ch != '\t' && ch != '\r' && ch != '\n'
-            && ch != '\f' && ch != '\v')
+        if (ch != ' ' && ch != '\t' && ch != '\r' && ch != '\n' && ch != '\f'
+            && ch != '\v')
         {
             return false;
         }
@@ -239,9 +235,10 @@ int RunAdminCreateFirstAdmin(const AdminCreateFirstAdminOptions& options,
     const std::optional<std::string> username =
         url_shortener::security::normalizeUsername(options.username);
     if (!username.has_value()) {
-        std::cerr << "admin-create-first-admin: --username must match "
-                     "^[a-z0-9][a-z0-9._-]{2,63}$ (3-64 bytes, lower-cased) and "
-                     "must not be a reserved word\n";
+        std::cerr
+            << "admin-create-first-admin: --username must match "
+               "^[a-z0-9][a-z0-9._-]{2,63}$ (3-64 bytes, lower-cased) and "
+               "must not be a reserved word\n";
         return 2;
     }
 
@@ -286,38 +283,36 @@ int RunAdminCreateFirstAdmin(const AdminCreateFirstAdminOptions& options,
         AuthAuditLogRepository broker_audit(store.session());
         FirstAdminBootstrap bootstrap(users, hasher, broker_audit);
 
-        // Atomic check-then-create (review #8): BEGIN IMMEDIATE takes the SQLite
-        // write lock up front, so two concurrent bootstraps with DIFFERENT
-        // usernames cannot both pass the "no admin" check - the second blocks on
-        // the lock, then sees the committed admin and is refused.
+        // Atomic check-then-create (review #8): BEGIN IMMEDIATE takes the
+        // SQLite write lock up front, so two concurrent bootstraps with
+        // DIFFERENT usernames cannot both pass the "no admin" check - the
+        // second blocks on the lock, then sees the committed admin and is
+        // refused.
         store.session() << "BEGIN IMMEDIATE";
         try {
             if (users.activeAdminExists()) {
                 store.session() << "ROLLBACK";
-                std::cerr << "admin-create-first-admin: an active admin already "
-                             "exists\n";
+                std::cerr
+                    << "admin-create-first-admin: an active admin already "
+                       "exists\n";
                 return 3;
             }
             // createFirstAdmin ignores its return (the passwordHash is never
             // printed).
             bootstrap.createFirstAdmin(*username, password);
             store.session() << "COMMIT";
-        }
-        catch (...) {
+        } catch (...) {
             store.session() << "ROLLBACK";
             throw;
         }
-    }
-    catch (const AdminAlreadyExistsError&) {
+    } catch (const AdminAlreadyExistsError&) {
         std::cerr << "admin-create-first-admin: an active admin already "
                      "exists\n";
         return 3;
-    }
-    catch (const admin::AdminAuthStoreError& ex) {
+    } catch (const admin::AdminAuthStoreError& ex) {
         std::cerr << "admin-create-first-admin: " << ex.what() << '\n';
         return 4;
-    }
-    catch (const std::exception&) {
+    } catch (const std::exception&) {
         // Value-free: never surface a SOCI/DSN message.
         std::cerr << "admin-create-first-admin: failed to create the first "
                      "admin\n";
@@ -330,9 +325,10 @@ int RunAdminCreateFirstAdmin(const AdminCreateFirstAdminOptions& options,
     try {
         storage::sql::SqlAdminAuditRepository audit(store_path);
         storage::AdminAuditRecord row;
-        row.occurred_at = std::chrono::duration_cast<std::chrono::seconds>(
-                              std::chrono::system_clock::now().time_since_epoch())
-                              .count();
+        row.occurred_at =
+            std::chrono::duration_cast<std::chrono::seconds>(
+                std::chrono::system_clock::now().time_since_epoch())
+                .count();
         row.console_user = *username;
         row.transport = "cli";
         row.action = "admin.create_first_admin";
@@ -344,8 +340,7 @@ int RunAdminCreateFirstAdmin(const AdminCreateFirstAdminOptions& options,
             std::cerr << "admin-create-first-admin: warning: audit write "
                          "failed\n";
         }
-    }
-    catch (const std::exception&) {
+    } catch (const std::exception&) {
         std::cerr << "admin-create-first-admin: warning: audit write failed\n";
     }
 

@@ -1,17 +1,17 @@
 // tracking__01 - public tracking ingest handler contract (Task 06.0 subtask
 // 03).
 //
-// Type: integration (the public RouteRegistry router + the ingest front end over
-// a BoundedTrackingQueue; no database, no worker). Scenario: a well-formed POST
-// validates and is accepted (enqueued) with a non-committal 204; validation
-// failures (wrong Content-Type, oversize body, bad slug, unknown provider) are
-// rejected with a generic 4xx that reflects no input and never enqueue; a POST
-// carrying Sec-GPC/DNT gets the SAME 204 but is dropped before enqueue; with
-// tracking off (null service) the routes are not registered and a tracking POST
-// answers exactly like an unmatched route (404). The accepted response is
-// byte-identical across accepted / GPC-dropped (no oracle). On failure first
-// check: tracking_handlers.cpp and RouterBuilder's conditional route
-// registration.
+// Type: integration (the public RouteRegistry router + the ingest front end
+// over a BoundedTrackingQueue; no database, no worker). Scenario: a well-formed
+// POST validates and is accepted (enqueued) with a non-committal 204;
+// validation failures (wrong Content-Type, oversize body, bad slug, unknown
+// provider) are rejected with a generic 4xx that reflects no input and never
+// enqueue; a POST carrying Sec-GPC/DNT gets the SAME 204 but is dropped before
+// enqueue; with tracking off (null service) the routes are not registered and a
+// tracking POST answers exactly like an unmatched route (404). The accepted
+// response is byte-identical across accepted / GPC-dropped (no oracle). On
+// failure first check: tracking_handlers.cpp and RouterBuilder's conditional
+// route registration.
 
 #define BOOST_TEST_MODULE tracking_api
 #include <ctime>
@@ -19,7 +19,6 @@
 
 #include <boost/beast/http.hpp>
 #include <boost/test/unit_test.hpp>
-
 #include <url_shortener/core/config.hpp>
 #include <url_shortener/http/router.hpp>
 #include <url_shortener/http/router_builder.hpp>
@@ -32,10 +31,10 @@ using namespace url_shortener;
 namespace
 {
 
-bhttp::request<bhttp::string_body> post(const std::string& target,
-                                        const std::string& body,
-                                        const std::string& content_type
-                                        = "application/json")
+bhttp::request<bhttp::string_body> post(
+    const std::string& target,
+    const std::string& body,
+    const std::string& content_type = "application/json")
 {
     bhttp::request<bhttp::string_body> r {bhttp::verb::post, target, 11};
     r.set(bhttp::field::host, "127.0.0.1");
@@ -58,8 +57,7 @@ BOOST_AUTO_TEST_CASE(valid_post_is_accepted_and_enqueued)
 {
     tracking::BoundedTrackingQueue queue {16};
     tracking::TrackingIngestService service {queue};
-    http::Router router =
-        http::RouterBuilder::buildApplicationRouter(&service);
+    http::Router router = http::RouterBuilder::buildApplicationRouter(&service);
     ServerConfig config;
 
     auto req = post("/api/v1/tracking/fingerprint", k_valid_body);
@@ -74,8 +72,7 @@ BOOST_AUTO_TEST_CASE(beacon_endpoint_accepts_and_enqueues)
 {
     tracking::BoundedTrackingQueue queue {16};
     tracking::TrackingIngestService service {queue};
-    http::Router router =
-        http::RouterBuilder::buildApplicationRouter(&service);
+    http::Router router = http::RouterBuilder::buildApplicationRouter(&service);
     ServerConfig config;
 
     auto req = post("/api/v1/tracking/redirect-beacon", k_valid_body);
@@ -88,8 +85,7 @@ BOOST_AUTO_TEST_CASE(wrong_content_type_is_rejected_without_enqueue)
 {
     tracking::BoundedTrackingQueue queue {16};
     tracking::TrackingIngestService service {queue};
-    http::Router router =
-        http::RouterBuilder::buildApplicationRouter(&service);
+    http::Router router = http::RouterBuilder::buildApplicationRouter(&service);
     ServerConfig config;
 
     auto req = post("/api/v1/tracking/fingerprint", k_valid_body, "text/plain");
@@ -103,8 +99,7 @@ BOOST_AUTO_TEST_CASE(bad_slug_is_rejected_without_enqueue)
 {
     tracking::BoundedTrackingQueue queue {16};
     tracking::TrackingIngestService service {queue};
-    http::Router router =
-        http::RouterBuilder::buildApplicationRouter(&service);
+    http::Router router = http::RouterBuilder::buildApplicationRouter(&service);
     ServerConfig config;
 
     auto req = post("/api/v1/tracking/fingerprint",
@@ -118,8 +113,7 @@ BOOST_AUTO_TEST_CASE(unknown_provider_is_rejected_without_enqueue)
 {
     tracking::BoundedTrackingQueue queue {16};
     tracking::TrackingIngestService service {queue};
-    http::Router router =
-        http::RouterBuilder::buildApplicationRouter(&service);
+    http::Router router = http::RouterBuilder::buildApplicationRouter(&service);
     ServerConfig config;
 
     auto req = post("/api/v1/tracking/fingerprint",
@@ -133,8 +127,7 @@ BOOST_AUTO_TEST_CASE(oversize_body_is_rejected_without_enqueue)
 {
     tracking::BoundedTrackingQueue queue {16};
     tracking::TrackingIngestService service {queue};
-    http::Router router =
-        http::RouterBuilder::buildApplicationRouter(&service);
+    http::Router router = http::RouterBuilder::buildApplicationRouter(&service);
     ServerConfig config;
     config.fingerprint.tracking_max_body_bytes = 64;  // tighten for the test
 
@@ -151,8 +144,7 @@ BOOST_AUTO_TEST_CASE(gpc_or_dnt_is_dropped_before_enqueue_same_response)
 {
     tracking::BoundedTrackingQueue queue {16};
     tracking::TrackingIngestService service {queue};
-    http::Router router =
-        http::RouterBuilder::buildApplicationRouter(&service);
+    http::Router router = http::RouterBuilder::buildApplicationRouter(&service);
     ServerConfig config;
 
     auto gpc = post("/api/v1/tracking/fingerprint", k_valid_body);
@@ -175,8 +167,7 @@ BOOST_AUTO_TEST_CASE(accepted_and_gpc_responses_are_byte_identical)
 {
     tracking::BoundedTrackingQueue queue {16};
     tracking::TrackingIngestService service {queue};
-    http::Router router =
-        http::RouterBuilder::buildApplicationRouter(&service);
+    http::Router router = http::RouterBuilder::buildApplicationRouter(&service);
     ServerConfig config;
 
     auto accepted = post("/api/v1/tracking/fingerprint", k_valid_body);
@@ -198,8 +189,7 @@ BOOST_AUTO_TEST_CASE(numeric_stale_collected_at_is_rejected)
 {
     tracking::BoundedTrackingQueue queue {16};
     tracking::TrackingIngestService service {queue};
-    http::Router router =
-        http::RouterBuilder::buildApplicationRouter(&service);
+    http::Router router = http::RouterBuilder::buildApplicationRouter(&service);
     ServerConfig config;
 
     const long long now = static_cast<long long>(std::time(nullptr));
@@ -217,8 +207,7 @@ BOOST_AUTO_TEST_CASE(numeric_future_collected_at_is_rejected)
 {
     tracking::BoundedTrackingQueue queue {16};
     tracking::TrackingIngestService service {queue};
-    http::Router router =
-        http::RouterBuilder::buildApplicationRouter(&service);
+    http::Router router = http::RouterBuilder::buildApplicationRouter(&service);
     ServerConfig config;
 
     const long long now = static_cast<long long>(std::time(nullptr));
@@ -236,8 +225,7 @@ BOOST_AUTO_TEST_CASE(valid_numeric_collected_at_is_accepted)
 {
     tracking::BoundedTrackingQueue queue {16};
     tracking::TrackingIngestService service {queue};
-    http::Router router =
-        http::RouterBuilder::buildApplicationRouter(&service);
+    http::Router router = http::RouterBuilder::buildApplicationRouter(&service);
     ServerConfig config;
 
     const long long now = static_cast<long long>(std::time(nullptr));
@@ -257,8 +245,7 @@ BOOST_AUTO_TEST_CASE(string_collected_at_is_rejected)
 {
     tracking::BoundedTrackingQueue queue {16};
     tracking::TrackingIngestService service {queue};
-    http::Router router =
-        http::RouterBuilder::buildApplicationRouter(&service);
+    http::Router router = http::RouterBuilder::buildApplicationRouter(&service);
     ServerConfig config;
 
     const char* body =
@@ -277,8 +264,7 @@ BOOST_AUTO_TEST_CASE(fractional_collected_at_is_rejected)
 {
     tracking::BoundedTrackingQueue queue {16};
     tracking::TrackingIngestService service {queue};
-    http::Router router =
-        http::RouterBuilder::buildApplicationRouter(&service);
+    http::Router router = http::RouterBuilder::buildApplicationRouter(&service);
     ServerConfig config;
 
     const char* body =

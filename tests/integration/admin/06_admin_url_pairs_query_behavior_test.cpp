@@ -1,11 +1,10 @@
 #define BOOST_TEST_MODULE admin_url_pairs_query_behavior_test
-#include <boost/test/unit_test.hpp>
-
 #include <chrono>
 #include <optional>
 #include <string>
 
 #include <boost/beast/http.hpp>
+#include <boost/test/unit_test.hpp>
 #include <soci/soci.h>
 #include <soci/sqlite3/soci-sqlite3.h>
 
@@ -91,8 +90,8 @@ struct Harness
     Harness()
     {
         createSchema(db);
-        users.createUser("admin", hasher.hashPassword("secret"),
-                         ControlSet::Admin);
+        users.createUser(
+            "admin", hasher.hashPassword("secret"), ControlSet::Admin);
         config.admin.csrf_key = k_key;
         config.admin.port = 9000;
         config.admin.bind_address = "127.0.0.1";
@@ -116,7 +115,8 @@ struct Harness
         req.command = command;
         req.args_json = args.str();
         const auto res = runtime.registry->execute(caller, req);
-        BOOST_REQUIRE_MESSAGE(res.ok, command + " failed: " + res.error.message);
+        BOOST_REQUIRE_MESSAGE(res.ok,
+                              command + " failed: " + res.error.message);
     }
 
     void createLink(const std::string& slug, const std::string& url)
@@ -140,10 +140,10 @@ struct Harness
         return router->dispatch(req, config, false, std::nullopt);
     }
 
-    static bhttp::request<bhttp::string_body> req(bhttp::verb method,
-                                                  const std::string& target,
-                                                  const std::string& host
-                                                  = "127.0.0.1:9000")
+    static bhttp::request<bhttp::string_body> req(
+        bhttp::verb method,
+        const std::string& target,
+        const std::string& host = "127.0.0.1:9000")
     {
         bhttp::request<bhttp::string_body> r {method, target, 11};
         r.set(bhttp::field::host, host);
@@ -166,10 +166,10 @@ struct Harness
         return s.substr(start, end - start);
     }
 
-    bhttp::response<bhttp::string_body> get(const std::string& token,
-                                            const std::string& query,
-                                            const std::string& host
-                                            = "127.0.0.1:9000")
+    bhttp::response<bhttp::string_body> get(
+        const std::string& token,
+        const std::string& query,
+        const std::string& host = "127.0.0.1:9000")
     {
         auto r = req(bhttp::verb::get, "/admin/api/v1/url-pairs" + query, host);
         r.set(bhttp::field::cookie, "admin_session=" + token);
@@ -190,8 +190,8 @@ long long total_of(const std::string& body)
 
 // q=%0A decodes once to a newline (a control byte) and is rejected; q=%250A
 // decodes once to the printable literal "%0A" and is accepted. A second decode
-// would have turned "%0A" into a newline - so acceptance here proves exactly-one
-// percent-decode.
+// would have turned "%0A" into a newline - so acceptance here proves
+// exactly-one percent-decode.
 BOOST_AUTO_TEST_CASE(percent_decoded_exactly_once)
 {
     Harness h;

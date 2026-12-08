@@ -5,12 +5,13 @@
 // injected ManualClock). Scenario: at write the worker stores a hostile
 // `referrer` origin-only, a `provider` only from the allowlisted set (never a
 // free client string), and every persisted signal value StripControl-ed and
-// length-capped to 128 bytes; no table carries a user-agent column, so a hostile
-// UA carried transiently never reaches any stored string. Boundaries: markup /
-// control bytes / over-long value in the referrer and a signal; a free provider
-// claim vs. an allowlisted one. On failure first check: the referrer reduction,
-// provider stamping (fp::to_string(env.provider)), and the AppendSignal loop in
-// TrackingIngestWorker::process_one, plus FingerprintNormalizer's strip_and_cap.
+// length-capped to 128 bytes; no table carries a user-agent column, so a
+// hostile UA carried transiently never reaches any stored string. Boundaries:
+// markup / control bytes / over-long value in the referrer and a signal; a free
+// provider claim vs. an allowlisted one. On failure first check: the referrer
+// reduction, provider stamping (fp::to_string(env.provider)), and the
+// AppendSignal loop in TrackingIngestWorker::process_one, plus
+// FingerprintNormalizer's strip_and_cap.
 
 #define BOOST_TEST_MODULE tracking_string_hardening
 #include <algorithm>
@@ -19,7 +20,6 @@
 #include <string>
 
 #include <boost/test/unit_test.hpp>
-
 #include <url_shortener/analytics/identity_hasher.hpp>
 #include <url_shortener/core/clock.hpp>
 #include <url_shortener/fingerprint/fingerprint_normalizer.hpp>
@@ -42,7 +42,8 @@ using url_shortener::tracking_test::makePayload;
 namespace
 {
 
-/// @brief Bundles the repos + collaborators; writes one item then exposes reads.
+/// @brief Bundles the repos + collaborators; writes one item then exposes
+/// reads.
 struct Rig
 {
     storage::InMemoryVisitorProfileRepository visitors;
@@ -60,9 +61,18 @@ struct Rig
 
     void flush()
     {
-        tracking::TrackingIngestWorker worker(
-            queue, visitors, fingerprints, ips, events, hasher, normalizer,
-            analyzer, links, clock, 16, std::chrono::milliseconds(5));
+        tracking::TrackingIngestWorker worker(queue,
+                                              visitors,
+                                              fingerprints,
+                                              ips,
+                                              events,
+                                              hasher,
+                                              normalizer,
+                                              analyzer,
+                                              links,
+                                              clock,
+                                              16,
+                                              std::chrono::milliseconds(5));
         worker.flush_once();
     }
 
@@ -84,9 +94,9 @@ struct Rig
 /// @brief Whether @p s contains any ASCII control byte (< 0x20 or 0x7f).
 bool has_control(const std::string& s)
 {
-    return std::any_of(s.begin(), s.end(), [](unsigned char c) {
-        return c < 0x20 || c == 0x7f;
-    });
+    return std::any_of(s.begin(),
+                       s.end(),
+                       [](unsigned char c) { return c < 0x20 || c == 0x7f; });
 }
 
 }  // namespace
@@ -99,7 +109,9 @@ BOOST_AUTO_TEST_CASE(referrer_is_stored_origin_only)
 {
     Rig rig;
     rig.queue.try_enqueue(makeItem(
-        "live", "thumbmark", makePayload("fp-vis-1", "fp-print-1"),
+        "live",
+        "thumbmark",
+        makePayload("fp-vis-1", "fp-print-1"),
         "203.0.113.5",
         "https://evil.example.com/<script>alert(1)</script>?token=secret"));
     rig.flush();
@@ -118,7 +130,8 @@ BOOST_AUTO_TEST_CASE(provider_is_allowlisted_never_a_free_string)
 {
     {
         Rig rig;
-        rig.queue.try_enqueue(makeItem("live", "thumbmark",
+        rig.queue.try_enqueue(makeItem("live",
+                                       "thumbmark",
                                        makePayload("fp-vis-a", "fp-print-a"),
                                        "203.0.113.5"));
         rig.flush();
@@ -128,9 +141,10 @@ BOOST_AUTO_TEST_CASE(provider_is_allowlisted_never_a_free_string)
         // A free, non-allowlisted provider claim folds to the safe default
         // (noop), never stored as the attacker string.
         Rig rig;
-        rig.queue.try_enqueue(
-            makeItem("live", "<img src=x onerror=alert(1)>",
-                     makePayload("fp-vis-b", "fp-print-b"), "203.0.113.5"));
+        rig.queue.try_enqueue(makeItem("live",
+                                       "<img src=x onerror=alert(1)>",
+                                       makePayload("fp-vis-b", "fp-print-b"),
+                                       "203.0.113.5"));
         rig.flush();
         const std::string provider = rig.onlyFingerprint().provider;
         BOOST_TEST((provider == "noop" || provider == "thumbmark"
@@ -140,20 +154,23 @@ BOOST_AUTO_TEST_CASE(provider_is_allowlisted_never_a_free_string)
     }
 }
 
-// Scenario: a persisted signal value with markup + control bytes + over-length is
+// Scenario: a persisted signal value with markup + control bytes + over-length
+// is
 //   StripControl-ed and capped to 128 bytes.
 // Boundaries: control bytes removed; length <= 128.
 BOOST_AUTO_TEST_CASE(signal_value_is_stripped_and_capped)
 {
     Rig rig;
     // browser_family is a persisted signal. Pack markup, JSON-escaped control
-    // bytes (\u0001\u0002), and >128 printable chars; expect StripControl + cap.
+    // bytes (\u0001\u0002), and >128 printable chars; expect StripControl +
+    // cap.
     std::string value = "<img src=x onerror=alert(1)>\\u0001\\u0002";
     value.append(200, 'A');
     rig.queue.try_enqueue(makeItem(
-        "live", "thumbmark",
-        makePayload("fp-vis-s", "fp-print-s",
-                    "\"browser_family\":\"" + value + "\""),
+        "live",
+        "thumbmark",
+        makePayload(
+            "fp-vis-s", "fp-print-s", "\"browser_family\":\"" + value + "\""),
         "203.0.113.5"));
     rig.flush();
 
@@ -174,15 +191,18 @@ BOOST_AUTO_TEST_CASE(signal_value_is_stripped_and_capped)
     BOOST_TEST(!has_control(bf->value));
 }
 
-// Scenario: no table carries a user-agent column, so a hostile transient UA never
-//   reaches any stored string (T-211). A sentinel UA is swept across every stored
-//   field of every identity/tracking row.
+// Scenario: no table carries a user-agent column, so a hostile transient UA
+// never
+//   reaches any stored string (T-211). A sentinel UA is swept across every
+//   stored field of every identity/tracking row.
 BOOST_AUTO_TEST_CASE(user_agent_is_never_stored)
 {
     Rig rig;
     const std::string ua_sentinel = "UA-SENTINEL-must-not-be-stored-9f3c";
-    auto item = makeItem("live", "thumbmark",
-                         makePayload("fp-vis-ua", "fp-print-ua"), "203.0.113.5");
+    auto item = makeItem("live",
+                         "thumbmark",
+                         makePayload("fp-vis-ua", "fp-print-ua"),
+                         "203.0.113.5");
     item.user_agent = ua_sentinel;
     rig.queue.try_enqueue(item);
     rig.flush();

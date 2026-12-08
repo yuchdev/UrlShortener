@@ -1,7 +1,7 @@
-#include "url_shortener/admin/service/admin_auth_service.hpp"
-
 #include <chrono>
 #include <utility>
+
+#include "url_shortener/admin/service/admin_auth_service.hpp"
 
 #include "url_shortener/admin/http/admin_http_util.hpp"
 #include "url_shortener/admin/service/persistent_audit_sink.hpp"
@@ -64,10 +64,7 @@ LoginThrottleOutcome check_login_throttle(IRateLimiter& limiter,
 {
     RateLimitError error = RateLimitError::none;
     const RateLimitDecision decision =
-        limiter.Allow(key,
-                      limit,
-                      std::chrono::seconds(window_seconds),
-                      &error);
+        limiter.Allow(key, limit, std::chrono::seconds(window_seconds), &error);
     if (error != RateLimitError::none) {
         // Could not record the attempt. Fail CLOSED for login (not the generic
         // fail-open), so a backend/lock error never yields a free uncounted
@@ -84,22 +81,25 @@ LoginThrottleOutcome check_login_throttle(IRateLimiter& limiter,
 
 std::string adminRoleString(ControlSet role)
 {
-    // Admin-API role vocabulary (ADR 0004 §5), distinct from security::toString.
+    // Admin-API role vocabulary (ADR 0004 §5), distinct from
+    // security::toString.
     return role == ControlSet::Admin ? "admin" : "read-only";
 }
 
 std::vector<std::string> permissionsForRole(ControlSet role)
 {
-    // Documented UI-permission hint set (ADR 0004 §5, amended 2026-12-03). Order
-    // is stable so the SPA and the conformance corpus see a deterministic array.
-    // The read-only (`User`) role gets exactly the hints §5 maps to the registry
-    // `read` permission; everything the §5 table marks Admin-only — the identity
-    // overlays (`visitor_profiles:read`/`fingerprints:read`/`ips:read`, whose
+    // Documented UI-permission hint set (ADR 0004 §5, amended 2026-12-03).
+    // Order is stable so the SPA and the conformance corpus see a deterministic
+    // array. The read-only (`User`) role gets exactly the hints §5 maps to the
+    // registry `read` permission; everything the §5 table marks Admin-only —
+    // the identity overlays
+    // (`visitor_profiles:read`/`fingerprints:read`/`ips:read`, whose
     // `:read` labels are UI-facing but gate a `write`/Admin surface),
     // `url_pairs:write`, `exports:create_raw`, `console_users:manage`, and the
     // now Admin-only `audit_log:read` (Task 07.0, T-192) — is appended only for
     // Admins.
-    std::vector<std::string> perms = {"analytics:read", "url_pairs:read",
+    std::vector<std::string> perms = {"analytics:read",
+                                      "url_pairs:read",
                                       "settings:read",
                                       "exports:create_aggregate"};
     if (role == ControlSet::Admin) {
@@ -198,15 +198,18 @@ LoginOutcome AdminAuthService::login(const std::string& peer,
         // bounds a password spray that rotates usernames. Either over-limit
         // refuses with 429 BEFORE any credential check, so the throttle reveals
         // nothing about whether a username exists.
-        const std::string per_user_key =
-            "admin_login:" + peer + ":" + username;
+        const std::string per_user_key = "admin_login:" + peer + ":" + username;
         const std::string per_peer_key = "admin_login_peer:" + peer;
-        const LoginThrottleOutcome user_tc = check_login_throttle(
-            login_limiter_, per_user_key, login_rate_limit_,
-            login_rate_window_seconds_);
-        const LoginThrottleOutcome peer_tc = check_login_throttle(
-            login_limiter_, per_peer_key, login_rate_limit_,
-            login_rate_window_seconds_);
+        const LoginThrottleOutcome user_tc =
+            check_login_throttle(login_limiter_,
+                                 per_user_key,
+                                 login_rate_limit_,
+                                 login_rate_window_seconds_);
+        const LoginThrottleOutcome peer_tc =
+            check_login_throttle(login_limiter_,
+                                 per_peer_key,
+                                 login_rate_limit_,
+                                 login_rate_window_seconds_);
 
         // Fail CLOSED when either dimension's bookkeeping could not be recorded
         // (close-review R2-L3): refuse with `busy` BEFORE any credential check,
@@ -223,21 +226,26 @@ LoginOutcome AdminAuthService::login(const std::string& peer,
             return outcome;
         }
         if (user_tc == LoginThrottleOutcome::over_limit
-            || peer_tc == LoginThrottleOutcome::over_limit) {
+            || peer_tc == LoginThrottleOutcome::over_limit)
+        {
             outcome.rate_limited = true;
             if (audit_sink_ != nullptr) {
                 // Username-free, and bounded to at most one row per peer per
                 // throttle window so a spray cannot flood the trail (T-144).
                 const std::string peer_hash = hash_peer(peer, ip_hash_salt_);
-                storage::AdminAuditRecord row = make_event_record(
-                    peer, std::string(), ip_hash_salt_, "login.throttled",
-                    "rate_limited");
+                storage::AdminAuditRecord row =
+                    make_event_record(peer,
+                                      std::string(),
+                                      ip_hash_salt_,
+                                      "login.throttled",
+                                      "rate_limited");
                 // One shared dedup-key construction with the middleware: prefer
                 // the hashed peer, fall back to the raw peer when hashing is
                 // disabled (empty salt), so a spray is still bounded per peer.
                 audit_sink_->recordTransportEventBounded(
                     row,
-                    boundedAuditDedupKey("login.throttled", peer_hash, peer, {}),
+                    boundedAuditDedupKey(
+                        "login.throttled", peer_hash, peer, {}),
                     static_cast<std::int64_t>(login_rate_window_seconds_));
             }
             return outcome;

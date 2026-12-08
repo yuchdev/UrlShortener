@@ -21,11 +21,12 @@ namespace sql
  * (ADR 0004 §12, Task 05.0).
  *
  * Opens its own SOCI session (serialized by an internal mutex) and assumes the
- * schema exists (`SqlIdentitySchema::Bootstrap` is the single owner; this adapter
- * does not bootstrap). `HasAny` is a cheap `LIMIT 1` existence probe (never a
- * whole-table `COUNT(*)`). `PerSlugCounts` issues **one** query binding exactly N
- * `:sN` placeholders (N = slug count), built from the bound count and never from
- * slug text (T-172), with fixed-literal `GROUP BY`. Counts are exact (no
+ * schema exists (`SqlIdentitySchema::Bootstrap` is the single owner; this
+ * adapter does not bootstrap). `HasAny` is a cheap `LIMIT 1` existence probe
+ * (never a whole-table `COUNT(*)`). `PerSlugCounts` issues **one** query
+ * binding exactly N
+ * `:sN` placeholders (N = slug count), built from the bound count and never
+ * from slug text (T-172), with fixed-literal `GROUP BY`. Counts are exact (no
  * small-cohort suppression — owner ruling).
  *
  * Thread-safety: the owned session is used only under @ref mutex_.
@@ -75,10 +76,12 @@ public:
      * counts ignore NULL identity links. Not on @ref ITrackingEventRepository
      * (the admin-analytics adapter owns this concrete object and the in-memory
      * analytics adapter is fixture-driven), so it is a concrete method here.
-     * @param range The half-open window (`from <= occurred_at < to`; `to <= 0` is
-     * unbounded above). Scoped further by @ref AnalyticsRange::slug when set.
+     * @param range The half-open window (`from <= occurred_at < to`; `to <= 0`
+     * is unbounded above). Scoped further by @ref AnalyticsRange::slug when
+     * set.
      * @param[out] out Receives the counts; must be non-null.
-     * @param[out] error If non-null and the call fails, receives a backend reason.
+     * @param[out] error If non-null and the call fails, receives a backend
+     * reason.
      * @return `true` on success; `false` on a backend failure or a null @p out.
      */
     bool DistinctIdentityCounts(const AnalyticsRange& range,
@@ -86,18 +89,19 @@ public:
                                 std::string* error);
 
     /**
-     * @brief Risk-event counts over the `tracking_event` join for @p range (backs
-     * `analytics.overview`; Task 06.0 defect 4).
+     * @brief Risk-event counts over the `tracking_event` join for @p range
+     * (backs `analytics.overview`; Task 06.0 defect 4).
      *
      * Definitions (Task 06.0): `suspicious_events` = events with
      * `risk_level <> 'low'`; `bot_events` / `tampering_events` = events whose
      * fingerprint currently carries a stored `bot='1'` / `tampering='1'` signal
-     * (an indexed `EXISTS` over `fingerprint_signal`); `fingerprint_regeneration_
-     * attempts` = `fingerprint_regeneration_event` rows in range (by
-     * `occurred_at`). All bounded by @p range.
+     * (an indexed `EXISTS` over `fingerprint_signal`);
+     * `fingerprint_regeneration_ attempts` = `fingerprint_regeneration_event`
+     * rows in range (by `occurred_at`). All bounded by @p range.
      * @param range The half-open window.
      * @param[out] out Receives the counts; must be non-null.
-     * @param[out] error If non-null and the call fails, receives a backend reason.
+     * @param[out] error If non-null and the call fails, receives a backend
+     * reason.
      * @return `true` on success; `false` on a backend failure or a null @p out.
      */
     bool RiskCounts(const AnalyticsRange& range,
@@ -112,9 +116,10 @@ public:
      * non-empty buckets are returned, ordered by bucket start.
      * @param range The half-open window.
      * @param bucket The bucket granularity.
-     * @param[out] out Receives the (possibly empty) series; cleared then filled.
-     * Must be non-null.
-     * @param[out] error If non-null and the call fails, receives a backend reason.
+     * @param[out] out Receives the (possibly empty) series; cleared then
+     * filled. Must be non-null.
+     * @param[out] error If non-null and the call fails, receives a backend
+     * reason.
      * @return `true` on success; `false` on a backend failure or a null @p out.
      */
     bool SuspiciousSeries(const AnalyticsRange& range,
@@ -124,19 +129,21 @@ public:
 
     /**
      * @brief Paged masked associated-visitor summaries for the exact
-     * @ref AnalyticsRange::slug (backs `analytics.link_visitors`; Task 06.0 defect
-     * 5).
+     * @ref AnalyticsRange::slug (backs `analytics.link_visitors`; Task 06.0
+     * defect 5).
      *
      * Returns one row per distinct visitor seen on the slug, with per-link
-     * aggregates (first/last sighting on the link, redirect count on the link) and
-     * the visitor's current risk level; ordered by last sighting descending. Only
-     * the opaque surrogate `visitor_id` — never a hash (T-168). Time-bounded by
+     * aggregates (first/last sighting on the link, redirect count on the link)
+     * and the visitor's current risk level; ordered by last sighting
+     * descending. Only the opaque surrogate `visitor_id` — never a hash
+     * (T-168). Time-bounded by
      * @p range when `to_epoch_seconds > 0`, else all-time for the slug.
      * @param range The slug scope (and optional window).
      * @param offset Visitor rows to skip.
      * @param limit Maximum visitor rows to return.
      * @param[out] out Receives the page; cleared then filled. Must be non-null.
-     * @param[out] error If non-null and the call fails, receives a backend reason.
+     * @param[out] error If non-null and the call fails, receives a backend
+     * reason.
      * @return `true` on success (including an empty page); `false` on a backend
      * failure or a null @p out.
      */

@@ -3,7 +3,6 @@
 #include <functional>
 
 #include <ftxui/component/screen_interactive.hpp>
-
 #include <url_shortener/tui/async_caller.hpp>
 
 namespace url_shortener::tui

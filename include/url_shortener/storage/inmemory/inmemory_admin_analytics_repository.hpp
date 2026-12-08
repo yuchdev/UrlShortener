@@ -13,7 +13,8 @@ namespace storage
 {
 
 /**
- * @brief Fixture-driven in-memory @ref IAdminAnalyticsRepository (ADR 0004 §12).
+ * @brief Fixture-driven in-memory @ref IAdminAnalyticsRepository (ADR 0004
+ * §12).
  *
  * Holds a single @ref IdentityCounts, @ref RiskCounts, and suspicious series
  * that each read returns verbatim, so tests can feed the counts the identity

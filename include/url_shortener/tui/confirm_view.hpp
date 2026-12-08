@@ -2,7 +2,6 @@
 
 #include <ftxui/component/component_base.hpp>
 #include <ftxui/dom/elements.hpp>
-
 #include <url_shortener/tui/confirm.hpp>
 #include <url_shortener/tui/theme.hpp>
 
@@ -36,8 +35,8 @@ ftxui::Element render_confirm(const ConfirmModel& model, const Theme& theme);
  * it appends typed characters to a single-line token input and deletes on
  * Backspace (keeping the raw bytes for the comparison); `Enter` submits only
  * when @ref ConfirmModel::can_submit is `true` (ignored otherwise) and `Esc`
- * cancels. Once the model has a @ref ConfirmModel::result it renders nothing and
- * ignores input.
+ * cancels. Once the model has a @ref ConfirmModel::result it renders nothing
+ * and ignores input.
  *
  * @param model The dialog state to drive; a reference captured for the
  * component's lifetime, so it must outlive the returned component.

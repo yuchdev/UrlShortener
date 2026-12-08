@@ -1,7 +1,7 @@
-#include "url_shortener/admin/query/page_request.hpp"
-
 #include <optional>
 #include <string>
+
+#include "url_shortener/admin/query/page_request.hpp"
 
 #include "admin_query_internal.hpp"
 
@@ -32,18 +32,21 @@ bool PageRequest::parse(const std::vector<http::query_param>& params,
     if (const std::optional<std::string> raw = find_param(params, "page")) {
         const std::optional<long long> value = parse_nonneg_int(*raw);
         if (!value.has_value() || *value < 1) {
-            *error = invalid(req, config, is_tls, "page must be an integer >= 1");
+            *error =
+                invalid(req, config, is_tls, "page must be an integer >= 1");
             return false;
         }
         parsed.page = *value;
     }
 
-    // page_size: 1..500; a value above 500 is CAPPED (ruling), below 1 rejected.
-    if (const std::optional<std::string> raw = find_param(params, "page_size")) {
+    // page_size: 1..500; a value above 500 is CAPPED (ruling), below 1
+    // rejected.
+    if (const std::optional<std::string> raw = find_param(params, "page_size"))
+    {
         const std::optional<long long> value = parse_nonneg_int(*raw);
         if (!value.has_value() || *value < 1) {
-            *error =
-                invalid(req, config, is_tls, "page_size must be an integer >= 1");
+            *error = invalid(
+                req, config, is_tls, "page_size must be an integer >= 1");
             return false;
         }
         parsed.page_size =
@@ -56,14 +59,17 @@ bool PageRequest::parse(const std::vector<http::query_param>& params,
     const std::optional<std::string> sort_dir =
         find_param(params, "sort_direction");
     if (sort_by.has_value() != sort_dir.has_value()) {
-        *error = invalid(req, config, is_tls,
-                         "sort_by and sort_direction must be supplied together");
+        *error =
+            invalid(req,
+                    config,
+                    is_tls,
+                    "sort_by and sort_direction must be supplied together");
         return false;
     }
     if (sort_by.has_value()) {
         if (*sort_dir != "asc" && *sort_dir != "desc") {
-            *error = invalid(req, config, is_tls,
-                             "sort_direction must be asc or desc");
+            *error = invalid(
+                req, config, is_tls, "sort_direction must be asc or desc");
             return false;
         }
         parsed.sort.present = true;

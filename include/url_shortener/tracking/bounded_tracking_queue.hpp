@@ -47,8 +47,8 @@ struct QueueStats
  * @brief Bounded, mutex-protected FIFO of @ref TrackingIngestItem with
  * drop-on-overflow semantics (ADR 0004 §10; Task 06.0 subtask 06).
  *
- * Modelled on `analytics::BoundedClickEventQueue` but a **separate** type over a
- * different item: it decouples the public ingest handler (producer, on the
+ * Modelled on `analytics::BoundedClickEventQueue` but a **separate** type over
+ * a different item: it decouples the public ingest handler (producer, on the
  * `io_context` thread) from @ref TrackingIngestWorker (consumer, on its own
  * thread). Once at capacity, @ref try_enqueue drops the new item rather than
  * blocking the producer or evicting an existing one, so a tracking flood never
@@ -74,7 +74,8 @@ public:
      * @ref EnqueueResult::enqueued, discarded otherwise.
      * @return @ref EnqueueResult::enqueued when there was room and the move
      * succeeded; @ref EnqueueResult::dropped_full when the queue was already at
-     * capacity or the move threw (the exception is swallowed, never propagated).
+     * capacity or the move threw (the exception is swallowed, never
+     * propagated).
      */
     EnqueueResult try_enqueue(TrackingIngestItem item) noexcept;
 

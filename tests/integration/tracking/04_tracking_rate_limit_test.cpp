@@ -5,14 +5,14 @@
 // stem (04; 03 is the redirect-isolation test).
 //
 // Type: integration (the public application router + the ingest front end, with
-// a test-controlled IRateLimiter installed on the process command runtime so the
-// handler's `apply_tracking_throttle` consults a limiter the test owns).
+// a test-controlled IRateLimiter installed on the process command runtime so
+// the handler's `apply_tracking_throttle` consults a limiter the test owns).
 // Scenario: the throttle key is `tracking:<TCP peer>` and is derived from the
 // resolved peer ONLY - an X-Forwarded-For / Forwarded header never changes it;
 // over-limit returns a generic 429 with no enqueue; a peerless request shares a
 // fixed fallback bucket rather than bypassing the throttle. On failure first
-// check: apply_tracking_throttle in src/http/command_bridge.cpp and the throttle
-// step ordering in src/tracking/tracking_handlers.cpp.
+// check: apply_tracking_throttle in src/http/command_bridge.cpp and the
+// throttle step ordering in src/tracking/tracking_handlers.cpp.
 
 #define BOOST_TEST_MODULE tracking_rate_limit
 #include <chrono>
@@ -24,7 +24,6 @@
 #include <boost/asio/ip/address.hpp>
 #include <boost/beast/http.hpp>
 #include <boost/test/unit_test.hpp>
-
 #include <url_shortener/app/link_backend.hpp>
 #include <url_shortener/composition/command_runtime.hpp>
 #include <url_shortener/composition/link_backend_bootstrap.hpp>
@@ -110,7 +109,10 @@ public:
 class AllowThenDenyRateLimiter final : public IRateLimiter
 {
 public:
-    explicit AllowThenDenyRateLimiter(int allow) : m_allow_(allow) {}
+    explicit AllowThenDenyRateLimiter(int allow)
+        : m_allow_(allow)
+    {
+    }
 
     RateLimitDecision Allow(const std::string&,
                             std::uint64_t,
@@ -149,8 +151,7 @@ BOOST_AUTO_TEST_CASE(throttle_key_is_tcp_peer_never_a_header)
 
     tracking::BoundedTrackingQueue queue {16};
     tracking::TrackingIngestService service {queue};
-    http::Router router =
-        http::RouterBuilder::buildApplicationRouter(&service);
+    http::Router router = http::RouterBuilder::buildApplicationRouter(&service);
     ServerConfig config;  // default tracking_rate_limit = 60 (throttle active)
 
     auto req = post("/api/v1/tracking/fingerprint", k_valid_body);
@@ -176,8 +177,7 @@ BOOST_AUTO_TEST_CASE(throttle_peerless_shares_fixed_bucket)
 
     tracking::BoundedTrackingQueue queue {16};
     tracking::TrackingIngestService service {queue};
-    http::Router router =
-        http::RouterBuilder::buildApplicationRouter(&service);
+    http::Router router = http::RouterBuilder::buildApplicationRouter(&service);
     ServerConfig config;
 
     auto req = post("/api/v1/tracking/fingerprint", k_valid_body);
@@ -196,19 +196,24 @@ BOOST_AUTO_TEST_CASE(over_limit_returns_429_without_enqueue)
 
     tracking::BoundedTrackingQueue queue {16};
     tracking::TrackingIngestService service {queue};
-    http::Router router =
-        http::RouterBuilder::buildApplicationRouter(&service);
+    http::Router router = http::RouterBuilder::buildApplicationRouter(&service);
     ServerConfig config;
 
-    const auto a = router.dispatch(
-        post("/api/v1/tracking/fingerprint", k_valid_body), config, false,
-        peer("203.0.113.5"));
-    const auto b = router.dispatch(
-        post("/api/v1/tracking/fingerprint", k_valid_body), config, false,
-        peer("203.0.113.5"));
-    const auto c = router.dispatch(
-        post("/api/v1/tracking/fingerprint", k_valid_body), config, false,
-        peer("203.0.113.5"));
+    const auto a =
+        router.dispatch(post("/api/v1/tracking/fingerprint", k_valid_body),
+                        config,
+                        false,
+                        peer("203.0.113.5"));
+    const auto b =
+        router.dispatch(post("/api/v1/tracking/fingerprint", k_valid_body),
+                        config,
+                        false,
+                        peer("203.0.113.5"));
+    const auto c =
+        router.dispatch(post("/api/v1/tracking/fingerprint", k_valid_body),
+                        config,
+                        false,
+                        peer("203.0.113.5"));
 
     BOOST_TEST(a.result_int() == 204);
     BOOST_TEST(b.result_int() == 204);
@@ -222,9 +227,9 @@ BOOST_AUTO_TEST_CASE(over_limit_returns_429_without_enqueue)
 }
 
 // Code-review fix: the GPC/DNT consent backstop runs BEFORE the per-peer
-// throttle, so an over-budget peer that opts out still gets the uniform 204 (not
-// 429), is never enqueued, and consumes no throttle budget. Without the opt-out
-// the same over-budget peer is throttled (429).
+// throttle, so an over-budget peer that opts out still gets the uniform 204
+// (not 429), is never enqueued, and consumes no throttle budget. Without the
+// opt-out the same over-budget peer is throttled (429).
 BOOST_AUTO_TEST_CASE(opt_out_answers_204_before_throttle)
 {
     // A limiter that always denies: anything that reaches the throttle is 429.
@@ -233,14 +238,15 @@ BOOST_AUTO_TEST_CASE(opt_out_answers_204_before_throttle)
 
     tracking::BoundedTrackingQueue queue {16};
     tracking::TrackingIngestService service {queue};
-    http::Router router =
-        http::RouterBuilder::buildApplicationRouter(&service);
+    http::Router router = http::RouterBuilder::buildApplicationRouter(&service);
     ServerConfig config;
 
     // Baseline: over-budget peer WITHOUT an opt-out is throttled.
-    const auto denied = router.dispatch(
-        post("/api/v1/tracking/fingerprint", k_valid_body), config, false,
-        peer("203.0.113.5"));
+    const auto denied =
+        router.dispatch(post("/api/v1/tracking/fingerprint", k_valid_body),
+                        config,
+                        false,
+                        peer("203.0.113.5"));
     BOOST_TEST(denied.result_int() == 429);
 
     // Same over-budget peer WITH Sec-GPC: 1 -> uniform 204 (consent before
@@ -275,8 +281,7 @@ BOOST_AUTO_TEST_CASE(beacon_endpoint_is_throttled_on_the_peer)
 
     tracking::BoundedTrackingQueue queue {16};
     tracking::TrackingIngestService service {queue};
-    http::Router router =
-        http::RouterBuilder::buildApplicationRouter(&service);
+    http::Router router = http::RouterBuilder::buildApplicationRouter(&service);
     ServerConfig config;
 
     auto req = post("/api/v1/tracking/redirect-beacon", k_valid_body);

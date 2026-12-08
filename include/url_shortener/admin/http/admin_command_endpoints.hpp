@@ -25,7 +25,7 @@ namespace commands
 {
 class CommandRegistry;
 struct scan_result;
-}
+}  // namespace commands
 
 namespace admin
 {
@@ -38,22 +38,23 @@ class PersistentAuditSink;
  *
  * A thin transport adapter (contract C1): it holds **no** per-command logic. A
  * route is described entirely by a declarative @ref AdminListRoute descriptor
- * (command name, sort allowlist, accepted filter set + arg mapping + fold rules,
- * and whether it accepts the time-range keys and how they map). For each matched
- * route the adapter parses the query string into the shared query primitives
+ * (command name, sort allowlist, accepted filter set + arg mapping + fold
+ * rules, and whether it accepts the time-range keys and how they map). For each
+ * matched route the adapter parses the query string into the shared query
+ * primitives
  * (@ref PageRequest, @ref AdminFilter, @ref TimeRange), translates them into a
  * `commands::args_builder` via @ref AdminQueryTranslator using only the
  * descriptor's data, runs the named command against the one registry as the
- * session-derived caller, and renders the result as the shared @ref PageResponse
- * envelope (or the command's error through the as-built error-code -> HTTP
- * table). Registration is append-only: later Tasks 03.0-08.0 build an
- * @ref AdminListRoute and call @ref registerListRoute; the mechanics here do not
- * change (see @ref AdminListRoute for the recipe).
+ * session-derived caller, and renders the result as the shared @ref
+ * PageResponse envelope (or the command's error through the as-built error-code
+ * -> HTTP table). Registration is append-only: later Tasks 03.0-08.0 build an
+ * @ref AdminListRoute and call @ref registerListRoute; the mechanics here do
+ * not change (see @ref AdminListRoute for the recipe).
  *
  * **Accepted parameters are per route.** The accepted query-parameter set for a
  * route is exactly the pagination keys, the sort keys, that route's declared
- * filters, and — when the route accepts a time range — the four time-range keys.
- * ANY other name, including a shared-vocabulary filter the route does not
+ * filters, and — when the route accepts a time range — the four time-range
+ * keys. ANY other name, including a shared-vocabulary filter the route does not
  * declare, is `400 invalid_request` exactly like an unknown parameter.
  *
  * Every query parameter is treated as untrusted: the adapter percent-decodes
@@ -83,12 +84,12 @@ class PersistentAuditSink;
  *   guards every method with a `shared_mutex`; the SQL adapter opens a fresh
  *   session per operation, so no connection is shared across threads);
  * - the admin `CommandRegistry` is a **separate** registry object from the
- *   public one (built by the one builder with admin options) and is touched only
- *   by the admin thread; its descriptors are immutable after construction;
+ *   public one (built by the one builder with admin options) and is touched
+ * only by the admin thread; its descriptors are immutable after construction;
  * - the owned list rate limiter is only ever reached from the admin thread, but
  *   @ref InMemoryRateLimiter is internally synchronised regardless;
- * - the audit sink is reached only from the admin thread (list is a read command
- *   and emits no mutation audit anyway).
+ * - the audit sink is reached only from the admin thread (list is a read
+ * command and emits no mutation audit anyway).
  *
  * **Write-path thread-safety audit (Task 04.0, mutation routes).** A mutation
  * route (`PATCH /admin/api/v1/url-pairs/{slug}` -> `link.update`) now runs on
@@ -99,8 +100,8 @@ class PersistentAuditSink;
  *   `ILinkStore::update`, the one serialized write entry point. The in-memory
  *   `IMetadataRepository` guards every method (read and write) with a
  *   `shared_mutex`, so an admin `update` and a concurrent public `findBySlug`
- *   cannot tear; the SQL adapter opens a fresh SOCI session per operation, so no
- *   connection is shared across the admin and public threads;
+ *   cannot tear; the SQL adapter opens a fresh SOCI session per operation, so
+ * no connection is shared across the admin and public threads;
  * - cache-aside invalidation happens **inside** `ILinkStore::update` (the
  *   store's own `Delete`/`invalidateCache`), which is internally synchronised
  *   and fail-open, so the admin write and a public cache read do not race on a
@@ -124,8 +125,9 @@ class PersistentAuditSink;
  * carries the single @ref k_admin_slug_token segment is matched segment-wise:
  * the request path is split on `/`, literal segments compared by exact string
  * equality, and the one `{slug}` segment captured and percent-decoded **exactly
- * once**. Exact (non-template) routes take precedence over templates; a trailing
- * slash (empty final segment) does not match. The captured segment is rejected
+ * once**. Exact (non-template) routes take precedence over templates; a
+ * trailing slash (empty final segment) does not match. The captured segment is
+ * rejected
  * (`400 invalid_request`, before any command or store access) when it contains
  * `/`, `\`, `%` (a surviving/encoded separator), NUL, a control byte, is a `.`/
  * `..` dot-segment, is empty or over-long, or fails `isValidSlug`. A path that
@@ -160,18 +162,18 @@ public:
      * must outlive this object. Inject a `ManualClock` to drive the windows
      * deterministically in tests.
      * @param audit_sink Sink used to write the bounded `audit.read`
-     * audit-of-audit row for the `GET /admin/api/v1/audit-log` route (T-198) and
-     * the bounded values-free identity read-audit rows (T-174); may be `nullptr`
-     * (then no audit row is written, e.g. in unit tests). Not owned; must outlive
-     * this object when non-null.
+     * audit-of-audit row for the `GET /admin/api/v1/audit-log` route (T-198)
+     * and the bounded values-free identity read-audit rows (T-174); may be
+     * `nullptr` (then no audit row is written, e.g. in unit tests). Not owned;
+     * must outlive this object when non-null.
      * @param ip_hash_salt HMAC salt used to hash the peer address into the
-     * `source_ip_hash` of an identity read-audit / audit-of-audit row (Task 05.0,
-     * T-174). The **same** salt and the **same** mechanism
-     * (`analytics::ClientIdHasher`) the login/`permission_denied` audit rows use —
-     * not a second hashing scheme. A secret: never logged, and the derived hash
-     * (not the raw peer) is all that is ever stored. Empty disables the hash (the
-     * row then carries no `source_ip_hash`, e.g. in unit tests); copied, not
-     * retained by reference.
+     * `source_ip_hash` of an identity read-audit / audit-of-audit row (Task
+     * 05.0, T-174). The **same** salt and the **same** mechanism
+     * (`analytics::ClientIdHasher`) the login/`permission_denied` audit rows
+     * use — not a second hashing scheme. A secret: never logged, and the
+     * derived hash (not the raw peer) is all that is ever stored. Empty
+     * disables the hash (the row then carries no `source_ip_hash`, e.g. in unit
+     * tests); copied, not retained by reference.
      */
     AdminCommandEndpoints(commands::CommandRegistry& registry,
                           const AdminConfig& admin,
@@ -198,12 +200,13 @@ public:
      * @brief Registers a declarative single-object read route (ADR 0004 §7).
      *
      * Same strict, per-route accepted-parameter rule, session gate, per-session
-     * rate limit, and security-header choke point as a list route; the command's
-     * `result_json` object is returned unchanged (validated to be a JSON object,
-     * else `500 internal_error`). Same registration-time validation as
+     * rate limit, and security-header choke point as a list route; the
+     * command's `result_json` object is returned unchanged (validated to be a
+     * JSON object, else `500 internal_error`). Same registration-time
+     * validation as
      * @ref registerListRoute (empty `arg`, duplicate `param`, time-range route
-     * with an empty time-range arg name, duplicate method+path across both route
-     * tables) — all throw.
+     * with an empty time-range arg name, duplicate method+path across both
+     * route tables) — all throw.
      * @param route The object route descriptor; copied into the route table.
      * @throws std::invalid_argument when @p route fails the validation above.
      */
@@ -228,10 +231,11 @@ public:
      * @brief Registers a declarative job route (`POST /exports/{kind}` -> a job
      * command; Task 08.0 subtask 02 extension point).
      *
-     * Registration-time validation (fail-fast; a bad descriptor is a programming
-     * error): a method other than `post`, an empty `command`, a `max_body_bytes`
-     * of `0`, or a method+path already registered on any route table all throw.
-     * A job route's path is always exact (the export paths carry no token).
+     * Registration-time validation (fail-fast; a bad descriptor is a
+     * programming error): a method other than `post`, an empty `command`, a
+     * `max_body_bytes` of `0`, or a method+path already registered on any route
+     * table all throw. A job route's path is always exact (the export paths
+     * carry no token).
      * @param route The job route descriptor; copied into the route table.
      * @throws std::invalid_argument when @p route fails the validation above.
      */
@@ -244,16 +248,17 @@ public:
      * The single slug boundary for every template route. Rejects @p raw when,
      * before or after the single percent-decode, it contains `/`, `\`, `%`
      * (a surviving/encoded separator), NUL or any control byte; when it is the
-     * `.` or `..` dot-segment; when it is empty or longer than the decode bound;
-     * or when the decoded value fails `isValidSlug`
-     * (`^[A-Za-z0-9][A-Za-z0-9_-]{2,63}$`). On success @p out holds the decoded,
-     * validated slug and the function returns `true`. No store/command access
-     * happens here; a `false` maps to `400 invalid_request`. Reserved slugs are
+     * `.` or `..` dot-segment; when it is empty or longer than the decode
+     * bound; or when the decoded value fails `isValidSlug`
+     * (`^[A-Za-z0-9][A-Za-z0-9_-]{2,63}$`). On success @p out holds the
+     * decoded, validated slug and the function returns `true`. No store/command
+     * access happens here; a `false` maps to `400 invalid_request`. Reserved
+     * slugs are
      * **not** special-cased (only the grammar is applied).
      * @param raw The captured, still-encoded path segment (one `/`-delimited
      * segment of the request path).
-     * @param[out] out Receives the decoded, validated slug on success; untouched
-     * on failure. Must be non-null.
+     * @param[out] out Receives the decoded, validated slug on success;
+     * untouched on failure. Must be non-null.
      * @return `true` with @p out set when @p raw decodes to a valid slug;
      * `false` on any rejected segment.
      */
@@ -269,10 +274,10 @@ public:
      * literal tails. The shared decode (single percent-decode; rejection of a
      * surviving `/`, `\`, `%`, NUL, control byte, or `.`/`..` dot-segment; the
      * decode-length bound) is identical for every kind; only the final grammar
-     * predicate differs and is selected by @p kind from the one token-kind table.
-     * Adding a new kind is a single table entry, never a change to this adapter
-     * (e.g. Task 05.0 adds `{"id", isValidIdentityId}`). The `username` kind
-     * does **not** case-fold: an upper-case segment fails the canonical
+     * predicate differs and is selected by @p kind from the one token-kind
+     * table. Adding a new kind is a single table entry, never a change to this
+     * adapter (e.g. Task 05.0 adds `{"id", isValidIdentityId}`). The `username`
+     * kind does **not** case-fold: an upper-case segment fails the canonical
      * lower-case grammar and is rejected (the reserved routing words
      * `enable`/`disable`/`reset-password` are rejected too).
      * @param kind The registered token-kind name (the inner text of a template
@@ -371,8 +376,8 @@ private:
      * @param source_ip_hash The pre-computed hashed peer for an identity
      * read-audit row (empty when no peer/salt); written only for an identity
      * route.
-     * @return The fully-rendered response (the command's object body, rate-limit
-     * `429`, or error envelope).
+     * @return The fully-rendered response (the command's object body,
+     * rate-limit `429`, or error envelope).
      */
     http::BeastResponse runObjectRoute(const AdminObjectRoute& route,
                                        const http::BeastRequest& req,
@@ -392,12 +397,13 @@ private:
      * @param req The incoming request (its body is the command args source).
      * @param config Server configuration.
      * @param is_tls `true` on a TLS admin connection.
-     * @param caller The session-derived caller (authorization is the registry's).
+     * @param caller The session-derived caller (authorization is the
+     * registry's).
      * @param session_id The per-session mutation-rate-limit key.
      * @param capture The captured template path parameter to inject, or
      * `nullptr` for an exact mutation route.
-     * @return The fully-rendered response (the updated object body, `400`/`429`/
-     * error envelope).
+     * @return The fully-rendered response (the updated object body,
+     * `400`/`429`/ error envelope).
      */
     http::BeastResponse runMutationRoute(const AdminMutationRoute& route,
                                          const http::BeastRequest& req,
@@ -416,21 +422,22 @@ private:
      * EXACTLY the declared parameters (paging keys, `from`/`to`, and the five
      * exact-match filters `user`/`action`/`result`/`target_type`/`target_id`) —
      * any other name, including `sort_by`, is `400 invalid_request` — forwards
-     * them to the Admin-only `audit.list` command as the session-derived caller,
-     * and reshapes the result into the shared @ref PageResponse. A successful or
-     * `not_authorized`-denied read writes at most ONE bounded, values-free
-     * `audit.read` row per session per window via @ref audit_sink_ (reading the
-     * trail must not flood it); a `400` (bad parameters, before the command ran)
-     * writes nothing.
+     * them to the Admin-only `audit.list` command as the session-derived
+     * caller, and reshapes the result into the shared @ref PageResponse. A
+     * successful or `not_authorized`-denied read writes at most ONE bounded,
+     * values-free `audit.read` row per session per window via @ref audit_sink_
+     * (reading the trail must not flood it); a `400` (bad parameters, before
+     * the command ran) writes nothing.
      * @param req The incoming request.
      * @param config Server configuration.
      * @param is_tls `true` on a TLS admin connection.
      * @param caller The session-derived caller (`manage_users` gate is the
      * registry's; `principal` is the audit-of-audit `console_user`).
-     * @param session_id The per-session rate-limit AND audit-of-audit dedup key.
+     * @param session_id The per-session rate-limit AND audit-of-audit dedup
+     * key.
      * @param source_ip_hash The pre-computed hashed peer written into the
-     * audit-of-audit row's `source_ip_hash` (empty when no peer/salt); never the
-     * raw peer.
+     * audit-of-audit row's `source_ip_hash` (empty when no peer/salt); never
+     * the raw peer.
      * @return The fully-rendered response (success page, `400`/`429`/error
      * envelope).
      */
@@ -443,7 +450,8 @@ private:
         const std::string& source_ip_hash) const;
 
     /**
-     * @brief Runs the `POST /admin/api/v1/exports/{kind}` job pipeline for a matched
+     * @brief Runs the `POST /admin/api/v1/exports/{kind}` job pipeline for a
+     * matched
      * @ref AdminJobRoute (Task 08.0 subtask 02).
      *
      * Mutation-rate-limit -> reject query params -> body-size cap -> scan body
@@ -456,12 +464,14 @@ private:
      * @param req The incoming request (its body is the command args source).
      * @param config Server configuration.
      * @param is_tls `true` on a TLS admin connection.
-     * @param caller The session-derived caller (authorization is the registry's).
+     * @param caller The session-derived caller (authorization is the
+     * registry's).
      * @param session_id The per-session mutation-rate-limit key, the export-job
      * owner, and the audit dedup subject.
-     * @param source_ip_hash The pre-computed hashed peer for the submit audit row
-     * (empty when no peer/salt); never the raw peer.
-     * @return The fully-rendered response (`202`/`400`/`403`/`429`/`503`/error).
+     * @param source_ip_hash The pre-computed hashed peer for the submit audit
+     * row (empty when no peer/salt); never the raw peer.
+     * @return The fully-rendered response
+     * (`202`/`400`/`403`/`429`/`503`/error).
      */
     http::BeastResponse runJobRoute(const AdminJobRoute& route,
                                     const http::BeastRequest& req,
@@ -472,19 +482,20 @@ private:
                                     const std::string& source_ip_hash) const;
 
     /**
-     * @brief Runs the bespoke `GET /admin/api/v1/exports/{id}` export-result read
-     * with the D3 ownership/permission re-check (Task 08.0 subtask 02; T-219).
+     * @brief Runs the bespoke `GET /admin/api/v1/exports/{id}` export-result
+     * read with the D3 ownership/permission re-check (Task 08.0 subtask 02;
+     * T-219).
      *
      * Read-rate-limited, then the registry check runs BEFORE the job store is
      * touched: @ref ExportJobRegistry::authorize re-checks the recorded owner
      * **principal** (so a new session of the same user still reads the job) and
      * the recorded permission against the caller's **current** role (so a
-     * demotion revokes a raw-event result). Every refusal — unknown/evicted id, a
-     * job owned by another principal, or an insufficient role — answers one
+     * demotion revokes a raw-event result). Every refusal — unknown/evicted id,
+     * a job owned by another principal, or an insufficient role — answers one
      * uniform `404 not_found` (byte-identical apart from the request id) so the
-     * response is no existence oracle (ids are sequential), and writes a bounded
-     * values-free denied retrieval audit row so probing is visible. Only on
-     * success does it run `job.get {id}`, write the one-shot terminal
+     * response is no existence oracle (ids are sequential), and writes a
+     * bounded values-free denied retrieval audit row so probing is visible.
+     * Only on success does it run `job.get {id}`, write the one-shot terminal
      * completion/failure audit row (D4, @ref writeTerminalExportAudit) and the
      * values-free successful retrieval row, then return the record body (incl.
      * `result.data`) verbatim.
@@ -494,7 +505,8 @@ private:
      * @param is_tls `true` on a TLS admin connection.
      * @param caller The session-derived caller (its role is the current-role
      * check and its principal the ownership check).
-     * @param session_id The reader's session id (the retrieval-audit dedup key).
+     * @param session_id The reader's session id (the retrieval-audit dedup
+     * key).
      * @param source_ip_hash The pre-computed hashed peer for the audit rows
      * (empty when no peer/salt).
      * @return The fully-rendered response (`200` record / `404` / `429`).
@@ -513,15 +525,16 @@ private:
      * for a terminal export job, admin-side so the row carries the job id, and
      * reports whether the result body may now be returned.
      *
-     * A job body cannot know its own `j-` id (allocated after the factory runs),
-     * so completion/failure auditing lives here, where the id is known; this also
-     * audits the reused `link.export` without touching that shared command. Reads
-     * the record's top-level `state` (and, on a terminal state, the `result` row
-     * count or the `error` code) off @p record, claims the registry's three-state
-     * latch (@ref ExportJobRegistry::beginTerminalAudit) so repeated polls never
-     * duplicate the row, appends `<command>.completed` (result `ok`, `{"rows":n}`)
-     * or `<command>.failed` (result the error-code name), then settles the latch
-     * on the append's success (@ref ExportJobRegistry::settleTerminalAudit).
+     * A job body cannot know its own `j-` id (allocated after the factory
+     * runs), so completion/failure auditing lives here, where the id is known;
+     * this also audits the reused `link.export` without touching that shared
+     * command. Reads the record's top-level `state` (and, on a terminal state,
+     * the `result` row count or the `error` code) off @p record, claims the
+     * registry's three-state latch (@ref ExportJobRegistry::beginTerminalAudit)
+     * so repeated polls never duplicate the row, appends `<command>.completed`
+     * (result `ok`, `{"rows":n}`) or `<command>.failed` (result the error-code
+     * name), then settles the latch on the append's success (@ref
+     * ExportJobRegistry::settleTerminalAudit).
      *
      * Fail-closed on the audit (close-review L1): the latch is advanced to
      * `written` only after a *successful* append, so a transient append failure
@@ -530,19 +543,20 @@ private:
      * body with the completion/failure row permanently missing. A concurrent
      * reader that finds the latch mid-write likewise gets `false`.
      *
-     * Argument NAMES only; the job id and row count are identifiers/counts, never
-     * argument values.
+     * Argument NAMES only; the job id and row count are identifiers/counts,
+     * never argument values.
      * @param job_id The job id (the row's `target_id`).
      * @param record The scanned `job.get` record (its top-level members).
      * @param request_id The request id to stamp on the row (may be empty).
-     * @param caller The session-derived caller (its principal is `console_user`).
+     * @param caller The session-derived caller (its principal is
+     * `console_user`).
      * @param source_ip_hash The pre-computed hashed peer (empty when none).
      * @return `true` when the body may be returned — the audit sink is null (no
      * auditing), the job is not yet terminal (no row owed), the row was already
-     * written by an earlier read, or this call appended it successfully; `false`
-     * when the completion/failure row could not be durably recorded this attempt
-     * (append failed, or a concurrent reader's append is in flight), so the
-     * caller must fail closed (no body).
+     * written by an earlier read, or this call appended it successfully;
+     * `false` when the completion/failure row could not be durably recorded
+     * this attempt (append failed, or a concurrent reader's append is in
+     * flight), so the caller must fail closed (no body).
      */
     bool writeTerminalExportAudit(const std::string& job_id,
                                   const commands::scan_result& record,
@@ -620,17 +634,18 @@ private:
                             const std::string& path) const;
 
     /**
-     * @brief Writes at most one bounded, values-free identity read-audit row per
+     * @brief Writes at most one bounded, values-free identity read-audit row
+     * per
      * `(session, command)` per identity window (Task 05.0, T-174).
      *
      * Reuses the as-built bounded transport-audit mechanism
      * (@ref PersistentAuditSink::recordTransportEventBounded) — not a second
-     * audit path. Called on **both** success and `not_authorized` for an identity
-     * route; the row carries `console_user`, `transport = "admin"`, `action`
-     * (the command name), `target_type`, the surrogate `target_id` (empty for a
-     * list), `result`, `source_ip_hash` (the hashed peer, never the raw IP;
-     * T-174), and `request_id` — **never** a hash join key, a filter value, or a
-     * result body. A no-op when @ref audit_sink_ is null.
+     * audit path. Called on **both** success and `not_authorized` for an
+     * identity route; the row carries `console_user`, `transport = "admin"`,
+     * `action` (the command name), `target_type`, the surrogate `target_id`
+     * (empty for a list), `result`, `source_ip_hash` (the hashed peer, never
+     * the raw IP; T-174), and `request_id` — **never** a hash join key, a
+     * filter value, or a result body. A no-op when @ref audit_sink_ is null.
      * @param target_type The route's `visitor`/`fingerprint`/`ip` label.
      * @param action The command name (`visitor.list`/`visitor.get`/
      * `visitor.related`/`fingerprint.*`/`ip.*`).
@@ -674,10 +689,10 @@ private:
     ///< registration order (Task 08.0 subtask 02). Exact paths only.
     std::vector<AdminJobRoute> job_routes_;
 
-    ///< The admin-transport export-job ownership side table (D3), owned here and
-    ///< consulted by @ref runExportResultRoute. Held by `unique_ptr` so this
-    ///< endpoints object (which owns a non-movable mutex via the registry) stays
-    ///< move-constructible for the router builder. Never null after
+    ///< The admin-transport export-job ownership side table (D3), owned here
+    ///< and consulted by @ref runExportResultRoute. Held by `unique_ptr` so
+    ///< this endpoints object (which owns a non-movable mutex via the registry)
+    ///< stays move-constructible for the router builder. Never null after
     ///< construction.
     std::unique_ptr<ExportJobRegistry> export_jobs_;
 
@@ -707,8 +722,8 @@ private:
     std::uint32_t list_rate_window_seconds_;
 
     ///< Per-session admin-mutation-route request limit within
-    ///< @ref mutation_rate_window_seconds_; a value of `0` disables the mutation
-    ///< throttle. Sourced from `--admin-mutation-rate-limit` (T-162).
+    ///< @ref mutation_rate_window_seconds_; a value of `0` disables the
+    ///< mutation throttle. Sourced from `--admin-mutation-rate-limit` (T-162).
     std::uint64_t mutation_rate_limit_;
 
     ///< Length in seconds of the admin-mutation-route rate-limit fixed window.
@@ -726,14 +741,15 @@ private:
     ///< `--admin-identity-rate-limit`.
     std::uint64_t identity_rate_limit_;
 
-    ///< Length in seconds of the admin-identity-route rate-limit fixed window AND
-    ///< the identity read-audit dedup window. Sourced from
+    ///< Length in seconds of the admin-identity-route rate-limit fixed window
+    ///< AND the identity read-audit dedup window. Sourced from
     ///< `--admin-identity-rate-window-seconds`.
     std::uint32_t identity_rate_window_seconds_;
 
     ///< Sink for the bounded `audit.read` audit-of-audit row written by the
     ///< `GET /admin/api/v1/audit-log` route (T-198). Not owned; may be null (no
-    ///< audit-of-audit row is written then). Reached only from the admin thread.
+    ///< audit-of-audit row is written then). Reached only from the admin
+    ///< thread.
     PersistentAuditSink* audit_sink_;
 
     ///< HMAC salt used to hash the peer address into an identity read-audit /

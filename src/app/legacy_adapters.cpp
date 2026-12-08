@@ -155,8 +155,8 @@ Result<LinkStatsView> LegacyLinkStatsReader::read(
 
     analytics::AggregateQuery aggregate_query;
     aggregate_query.slug = query.slug;
-    aggregate_query.from =
-        std::chrono::system_clock::time_point {std::chrono::seconds(*from_epoch)};
+    aggregate_query.from = std::chrono::system_clock::time_point {
+        std::chrono::seconds(*from_epoch)};
     aggregate_query.to =
         std::chrono::system_clock::time_point {std::chrono::seconds(*to_epoch)};
     long long bucket_width_seconds = 0;
@@ -183,13 +183,13 @@ Result<LinkStatsView> LegacyLinkStatsReader::read(
     // detail, never range_too_large. The span is computed in whole seconds
     // directly from the two validated int64 epochs — NOT by subtracting
     // system_clock time_points, whose nanosecond resolution would overflow for
-    // extreme epochs and could wrap negative, skipping this cap. Both epochs are
-    // bounded to [0, k_max_epoch_seconds] and `*from_epoch < *to_epoch` holds
-    // here, so the subtraction is non-negative and far inside `long long`; the
-    // count is (to - from) / width, exactly the number of whole buckets the span
-    // covers. Over the cap -> a fixed, value-free detail that never echoes the
-    // requested range (contract C6). Shared by REST GET .../stats and
-    // link.stats, so the cap is identical for both (parity).
+    // extreme epochs and could wrap negative, skipping this cap. Both epochs
+    // are bounded to [0, k_max_epoch_seconds] and `*from_epoch < *to_epoch`
+    // holds here, so the subtraction is non-negative and far inside `long
+    // long`; the count is (to - from) / width, exactly the number of whole
+    // buckets the span covers. Over the cap -> a fixed, value-free detail that
+    // never echoes the requested range (contract C6). Shared by REST GET
+    // .../stats and link.stats, so the cap is identical for both (parity).
     const long long span_seconds = *to_epoch - *from_epoch;
     if (span_seconds / bucket_width_seconds > k_max_stat_buckets) {
         return {std::nullopt,

@@ -1,5 +1,3 @@
-#include "url_shortener/admin/http/admin_session_middleware.hpp"
-
 #include <algorithm>
 #include <cctype>
 #include <cstdint>
@@ -7,6 +5,8 @@
 #include <string_view>
 #include <utility>
 #include <vector>
+
+#include "url_shortener/admin/http/admin_session_middleware.hpp"
 
 #include "url_shortener/admin/http/admin_csrf.hpp"
 #include "url_shortener/admin/http/admin_http_util.hpp"
@@ -37,7 +37,10 @@ namespace bhttp = boost::beast::http;
  */
 std::string to_lower(std::string s)
 {
-    std::transform(s.begin(), s.end(), s.begin(), [](unsigned char c)
+    std::transform(s.begin(),
+                   s.end(),
+                   s.begin(),
+                   [](unsigned char c)
                    { return static_cast<char>(std::tolower(c)); });
     return s;
 }
@@ -85,12 +88,12 @@ bool isAllowedAdminAuthority(const AdminConfig& admin,
         return false;
     }
     const std::string port = std::to_string(admin.port);
-    const std::vector<std::string> allowed = {
-        "127.0.0.1:" + port,
-        "[::1]:" + port,
-        "localhost:" + port,
-        admin.bind_address + ":" + port};
-    return std::find(allowed.begin(), allowed.end(), authority) != allowed.end();
+    const std::vector<std::string> allowed = {"127.0.0.1:" + port,
+                                              "[::1]:" + port,
+                                              "localhost:" + port,
+                                              admin.bind_address + ":" + port};
+    return std::find(allowed.begin(), allowed.end(), authority)
+        != allowed.end();
 }
 
 AdminSessionMiddleware::AdminSessionMiddleware(AdminAuthService& auth,
@@ -150,12 +153,12 @@ AdminAuthDecision AdminSessionMiddleware::authorize(
     // path emit a rate-bounded `permission_denied` row carrying the fixed deny
     // reason (no attacker free text) and a HASHED peer (never a raw IP), so the
     // trail records refused access without a flood vector (ADR §8, R16/C7).
-    // @p console_user names the session's user ONLY when the session has already
-    // been validated by the time of the deny (the mutating-method defences:
-    // content-type, origin, CSRF). For the pre-session denials (host, no cookie,
-    // inactive/expired session) there is no trustworthy user, so it stays empty.
-    // This closes the gap where a CSRF-refused request from a VALID session was
-    // audited with an empty `console_user`.
+    // @p console_user names the session's user ONLY when the session has
+    // already been validated by the time of the deny (the mutating-method
+    // defences: content-type, origin, CSRF). For the pre-session denials (host,
+    // no cookie, inactive/expired session) there is no trustworthy user, so it
+    // stays empty. This closes the gap where a CSRF-refused request from a
+    // VALID session was audited with an empty `console_user`.
     const auto emit_denied =
         [&](const std::string& reason, const std::string& console_user)
     {
@@ -186,20 +189,23 @@ AdminAuthDecision AdminSessionMiddleware::authorize(
         row.metadata_json =
             PersistentAuditSink::buildMetadataJson({{"reason", reason}});
         // One shared dedup-key construction with AdminAuthService: prefer the
-        // hashed peer, fall back to the raw peer when hashing is disabled (R16).
-        // The validated session user (empty for a pre-session denial) is the key
-        // subject, so one user's bounded deny row cannot suppress another user's
-        // on the shared loopback peer; an anonymous (user-less) deny stays
-        // peer-keyed and so remains bounded per peer per reason (D2).
+        // hashed peer, fall back to the raw peer when hashing is disabled
+        // (R16). The validated session user (empty for a pre-session denial) is
+        // the key subject, so one user's bounded deny row cannot suppress
+        // another user's on the shared loopback peer; an anonymous (user-less)
+        // deny stays peer-keyed and so remains bounded per peer per reason
+        // (D2).
         audit_sink_->recordTransportEventBounded(
             row,
-            boundedAuditDedupKey("denied", peer_hash, peer_raw, reason,
-                                 console_user),
+            boundedAuditDedupKey(
+                "denied", peer_hash, peer_raw, reason, console_user),
             static_cast<std::int64_t>(admin_.login_rate_window_seconds));
     };
-    const auto deny = [&](unsigned status, const char* code, const char* msg,
-                          const std::string& console_user = {})
-        -> AdminAuthDecision
+    const auto deny =
+        [&](unsigned status,
+            const char* code,
+            const char* msg,
+            const std::string& console_user = {}) -> AdminAuthDecision
     {
         decision.status = status;
         decision.error_code = code;
@@ -256,11 +262,13 @@ AdminAuthDecision AdminSessionMiddleware::authorize(
     //    (R3), CSRF (T-133/R4).
     if (isMutatingMethod(req.method())) {
         const auto content_type = req[bhttp::field::content_type];
-        if (!detail::is_application_json(std::string_view(content_type.data(),
-                                                         content_type.size())))
+        if (!detail::is_application_json(
+                std::string_view(content_type.data(), content_type.size())))
         {
-            return deny(415, "unsupported_media_type",
-                        "Content-Type must be application/json", view.username);
+            return deny(415,
+                        "unsupported_media_type",
+                        "Content-Type must be application/json",
+                        view.username);
         }
 
         // Origin (or, absent it, Referer): if present it must be an allowed
@@ -281,15 +289,15 @@ AdminAuthDecision AdminSessionMiddleware::authorize(
         if (!present_authority.empty()
             && !isAllowedAdminAuthority(admin_, present_authority))
         {
-            return deny(401, "not_authenticated", "not authenticated",
-                        view.username);
+            return deny(
+                401, "not_authenticated", "not authenticated", view.username);
         }
 
         const auto csrf_hdr = req["X-CSRF-Token"];
         const std::string presented(csrf_hdr.data(), csrf_hdr.size());
         if (!verifyCsrfToken(admin_.csrf_key, view.session_id, presented)) {
-            return deny(403, "csrf_failed", "csrf validation failed",
-                        view.username);
+            return deny(
+                403, "csrf_failed", "csrf validation failed", view.username);
         }
     }
 

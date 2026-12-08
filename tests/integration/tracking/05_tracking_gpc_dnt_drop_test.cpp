@@ -14,8 +14,9 @@
 //
 // Type: integration (public application router -> ingest front end -> off-
 // io_context worker -> in-memory admin identity repos -> admin read surface).
-// On failure first check: consent_opt_out() in src/tracking/tracking_handlers.cpp
-// (it must drop before enqueue) and TrackingIngestWorker::process_one.
+// On failure first check: consent_opt_out() in
+// src/tracking/tracking_handlers.cpp (it must drop before enqueue) and
+// TrackingIngestWorker::process_one.
 
 #define BOOST_TEST_MODULE tracking_gpc_dnt_drop
 #include <chrono>
@@ -24,7 +25,6 @@
 #include <boost/asio/ip/address.hpp>
 #include <boost/beast/http.hpp>
 #include <boost/test/unit_test.hpp>
-
 #include <url_shortener/analytics/identity_hasher.hpp>
 #include <url_shortener/core/clock.hpp>
 #include <url_shortener/core/config.hpp>
@@ -89,8 +89,7 @@ struct Pipeline
     fingerprint::SuspicionAnalyzer analyzer {fingerprint::RiskThresholds {}};
     FakeLinkStore links;
     ManualClock clock {std::chrono::system_clock::from_time_t(1700000000)};
-    http::Router router =
-        http::RouterBuilder::buildApplicationRouter(&service);
+    http::Router router = http::RouterBuilder::buildApplicationRouter(&service);
     ServerConfig config;
 
     Pipeline() { links.addLive("promo", "link-promo"); }
@@ -138,9 +137,11 @@ BOOST_AUTO_TEST_SUITE(tracking_gpc_dnt_drop)
 BOOST_AUTO_TEST_CASE(gpc_post_persists_no_identity_row)
 {
     Pipeline p;
-    const auto res = p.router.dispatch(
-        post("Sec-GPC", "1"), p.config, false,
-        boost::asio::ip::make_address("203.0.113.5"));
+    const auto res =
+        p.router.dispatch(post("Sec-GPC", "1"),
+                          p.config,
+                          false,
+                          boost::asio::ip::make_address("203.0.113.5"));
 
     BOOST_TEST(res.result_int() == 204);
     BOOST_TEST(p.service.metrics().consent_dropped.load() == 1u);
@@ -157,9 +158,11 @@ BOOST_AUTO_TEST_CASE(gpc_post_persists_no_identity_row)
 BOOST_AUTO_TEST_CASE(dnt_post_persists_no_identity_row)
 {
     Pipeline p;
-    const auto res = p.router.dispatch(
-        post("DNT", "1"), p.config, false,
-        boost::asio::ip::make_address("203.0.113.6"));
+    const auto res =
+        p.router.dispatch(post("DNT", "1"),
+                          p.config,
+                          false,
+                          boost::asio::ip::make_address("203.0.113.6"));
 
     BOOST_TEST(res.result_int() == 204);
     BOOST_TEST(p.service.metrics().consent_dropped.load() == 1u);
@@ -175,9 +178,11 @@ BOOST_AUTO_TEST_CASE(dnt_post_persists_no_identity_row)
 BOOST_AUTO_TEST_CASE(consent_free_post_persists_a_row)
 {
     Pipeline p;
-    const auto res = p.router.dispatch(
-        post("", ""), p.config, false,
-        boost::asio::ip::make_address("203.0.113.7"));
+    const auto res =
+        p.router.dispatch(post("", ""),
+                          p.config,
+                          false,
+                          boost::asio::ip::make_address("203.0.113.7"));
 
     BOOST_TEST(res.result_int() == 204);
     BOOST_TEST(p.service.metrics().accepted.load() == 1u);
@@ -191,19 +196,21 @@ BOOST_AUTO_TEST_CASE(consent_free_post_persists_a_row)
 // Opt-out is checked BEFORE slug/provider/timestamp validation, so a GPC:1 POST
 // carrying an INVALID (malformed, never-valid) slug still answers the SAME
 // uniform empty 204 — dropped before enqueue, no throttle budget, no row. This
-// pins that an opted-out request leaks nothing about slug validity: the response
-// is byte-for-byte the opt-out 204 whether the slug is live, unknown, or
-// malformed (no 400/404 oracle for opted-out requests).
+// pins that an opted-out request leaks nothing about slug validity: the
+// response is byte-for-byte the opt-out 204 whether the slug is live, unknown,
+// or malformed (no 400/404 oracle for opted-out requests).
 BOOST_AUTO_TEST_CASE(gpc_post_with_invalid_slug_still_returns_uniform_204)
 {
     Pipeline p;
-    // "!!" fails the slug grammar (^[A-Za-z0-9][A-Za-z0-9_-]{2,63}$): it would be
-    // a 400 validation failure for a consent-FREE request, but opt-out wins.
+    // "!!" fails the slug grammar (^[A-Za-z0-9][A-Za-z0-9_-]{2,63}$): it would
+    // be a 400 validation failure for a consent-FREE request, but opt-out wins.
     const std::string body =
         R"({"slug":"!!","provider":"thumbmark","visitor_id":"fp-v","fingerprint":"fp-f"})";
-    const auto res = p.router.dispatch(
-        postBody("Sec-GPC", "1", body), p.config, false,
-        boost::asio::ip::make_address("203.0.113.8"));
+    const auto res =
+        p.router.dispatch(postBody("Sec-GPC", "1", body),
+                          p.config,
+                          false,
+                          boost::asio::ip::make_address("203.0.113.8"));
 
     BOOST_TEST(res.result_int() == 204);
     BOOST_TEST(res.body().empty());

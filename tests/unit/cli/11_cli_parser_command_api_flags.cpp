@@ -47,7 +47,7 @@ private:
 ServerConfig parseConfig(std::vector<std::string> args)
 {
     ArgvBuilder argv(std::move(args));
-    return CliParser{}.parse(argv.argc(), argv.argv()).config;
+    return CliParser {}.parse(argv.argc(), argv.argv()).config;
 }
 }  // namespace
 
@@ -134,9 +134,8 @@ BOOST_AUTO_TEST_CASE(role_flag_rejects_other_values)
     BOOST_CHECK_THROW(
         parseConfig({"url_shortener", "--command-api-role", "root"}),
         std::invalid_argument);
-    BOOST_CHECK_THROW(
-        parseConfig({"url_shortener", "--command-api-role", ""}),
-        std::invalid_argument);
+    BOOST_CHECK_THROW(parseConfig({"url_shortener", "--command-api-role", ""}),
+                      std::invalid_argument);
 }
 
 /**
@@ -146,9 +145,12 @@ BOOST_AUTO_TEST_CASE(role_flag_rejects_other_values)
 BOOST_AUTO_TEST_CASE(flags_combine_with_server_options)
 {
     const ServerConfig cfg = parseConfig({"url_shortener",
-        "--http-port", "9000",
-        "--command-api-enabled", "true",
-        "--command-api-role", "admin"});
+                                          "--http-port",
+                                          "9000",
+                                          "--command-api-enabled",
+                                          "true",
+                                          "--command-api-role",
+                                          "admin"});
     BOOST_CHECK_EQUAL(cfg.http_port, 9000);
     BOOST_CHECK_EQUAL(cfg.command_api_enabled, true);
     BOOST_CHECK_EQUAL(cfg.command_api_role, std::string("admin"));
@@ -161,9 +163,12 @@ BOOST_AUTO_TEST_CASE(flags_combine_with_server_options)
  */
 BOOST_AUTO_TEST_CASE(link_short_circuit_is_undisturbed)
 {
-    ArgvBuilder args({"url_shortener", "link", "create",
-        "--url", "https://example.com/path"});
-    const ParseResult result = CliParser{}.parse(args.argc(), args.argv());
+    ArgvBuilder args({"url_shortener",
+                      "link",
+                      "create",
+                      "--url",
+                      "https://example.com/path"});
+    const ParseResult result = CliParser {}.parse(args.argc(), args.argv());
 
     BOOST_REQUIRE(result.command.has_value());
     BOOST_CHECK(result.command->verb == LinkCliVerb::create);
@@ -185,7 +190,7 @@ BOOST_AUTO_TEST_CASE(link_short_circuit_is_undisturbed)
 BOOST_AUTO_TEST_CASE(cmd_short_circuit_is_undisturbed)
 {
     ArgvBuilder args({"url_shortener", "cmd", "link.list"});
-    const ParseResult result = CliParser{}.parse(args.argc(), args.argv());
+    const ParseResult result = CliParser {}.parse(args.argc(), args.argv());
 
     BOOST_REQUIRE(result.cmd.has_value());
     BOOST_CHECK(!result.command.has_value());
@@ -205,7 +210,7 @@ BOOST_AUTO_TEST_CASE(cmd_short_circuit_is_undisturbed)
 BOOST_AUTO_TEST_CASE(help_lists_flags_and_caveats)
 {
     ArgvBuilder args({"url_shortener", "--help"});
-    const ParseResult result = CliParser{}.parse(args.argc(), args.argv());
+    const ParseResult result = CliParser {}.parse(args.argc(), args.argv());
 
     BOOST_REQUIRE(result.help_requested);
     const std::string& help = result.help_text;

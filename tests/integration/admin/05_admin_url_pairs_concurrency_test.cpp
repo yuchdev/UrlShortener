@@ -1,6 +1,4 @@
 #define BOOST_TEST_MODULE admin_url_pairs_concurrency_test
-#include <boost/test/unit_test.hpp>
-
 #include <atomic>
 #include <chrono>
 #include <optional>
@@ -9,6 +7,7 @@
 #include <thread>
 
 #include <boost/beast/http.hpp>
+#include <boost/test/unit_test.hpp>
 #include <soci/soci.h>
 #include <soci/sqlite3/soci-sqlite3.h>
 
@@ -101,8 +100,8 @@ struct Harness
     Harness()
     {
         createSchema(db);
-        users.createUser("admin", hasher.hashPassword("secret"),
-                         ControlSet::Admin);
+        users.createUser(
+            "admin", hasher.hashPassword("secret"), ControlSet::Admin);
         config.admin.csrf_key = k_key;
         config.admin.port = 9000;
         config.admin.bind_address = "127.0.0.1";
@@ -142,7 +141,9 @@ struct Harness
     bhttp::response<bhttp::string_body> listUrlPairs(const std::string& token)
     {
         bhttp::request<bhttp::string_body> r {
-            bhttp::verb::get, "/admin/api/v1/url-pairs?page=1&page_size=50", 11};
+            bhttp::verb::get,
+            "/admin/api/v1/url-pairs?page=1&page_size=50",
+            11};
         r.set(bhttp::field::host, "127.0.0.1:9000");
         r.set(bhttp::field::cookie, "admin_session=" + token);
         return router->dispatch(r, config, false, std::nullopt);
@@ -161,43 +162,45 @@ BOOST_AUTO_TEST_CASE(admin_list_concurrent_with_public_create_and_read)
     std::atomic<bool> writer_done {false};
 
     // Public side: create then immediately read-back each link.
-    std::thread writer([&] {
-        const commands::CallerContext caller = localAdmin();
-        for (int i = 0; i < k_creates; ++i) {
-            commands::args_builder create_args;
-            create_args.add_string("target_url",
-                                   "https://example.com/" + std::to_string(i));
-            create_args.add_string("slug", "conc-" + std::to_string(i));
-            commands::CommandRequest create;
-            create.v = 1;
-            create.id = "w";
-            create.command = "link.create";
-            create.args_json = create_args.str();
-            if (!h.public_runtime.registry->execute(caller, create).ok) {
-                writer_failed = true;
-                return;
-            }
+    std::thread writer(
+        [&]
+        {
+            const commands::CallerContext caller = localAdmin();
+            for (int i = 0; i < k_creates; ++i) {
+                commands::args_builder create_args;
+                create_args.add_string(
+                    "target_url", "https://example.com/" + std::to_string(i));
+                create_args.add_string("slug", "conc-" + std::to_string(i));
+                commands::CommandRequest create;
+                create.v = 1;
+                create.id = "w";
+                create.command = "link.create";
+                create.args_json = create_args.str();
+                if (!h.public_runtime.registry->execute(caller, create).ok) {
+                    writer_failed = true;
+                    return;
+                }
 
-            commands::args_builder get_args;
-            get_args.add_string("slug", "conc-" + std::to_string(i));
-            commands::CommandRequest get;
-            get.v = 1;
-            get.id = "r";
-            get.command = "link.get";
-            get.args_json = get_args.str();
-            if (!h.public_runtime.registry->execute(caller, get).ok) {
-                writer_failed = true;
-                return;
+                commands::args_builder get_args;
+                get_args.add_string("slug", "conc-" + std::to_string(i));
+                commands::CommandRequest get;
+                get.v = 1;
+                get.id = "r";
+                get.command = "link.get";
+                get.args_json = get_args.str();
+                if (!h.public_runtime.registry->execute(caller, get).ok) {
+                    writer_failed = true;
+                    return;
+                }
             }
-        }
-        writer_done = true;
-    });
+            writer_done = true;
+        });
 
     // Admin side: hammer the url-pairs list while the writer runs, then a few
     // more after it finishes. Every response must be a well-formed 200 page
-    // envelope (the list never crashes or tears on the shared store). Yield each
-    // iteration so the writer makes progress and the reader observes the total
-    // climbing (otherwise the admin loop can starve the writer and pass
+    // envelope (the list never crashes or tears on the shared store). Yield
+    // each iteration so the writer makes progress and the reader observes the
+    // total climbing (otherwise the admin loop can starve the writer and pass
     // vacuously).
     int list_calls = 0;
     std::set<long long> observed_totals;
@@ -207,8 +210,7 @@ BOOST_AUTO_TEST_CASE(admin_list_concurrent_with_public_create_and_read)
         BOOST_REQUIRE(res.body().find("\"items\":[") != std::string::npos);
         const auto p_total = res.body().find("\"total\":");
         BOOST_REQUIRE(p_total != std::string::npos);
-        observed_totals.insert(
-            std::stoll(res.body().substr(p_total + 8)));
+        observed_totals.insert(std::stoll(res.body().substr(p_total + 8)));
         ++list_calls;
         std::this_thread::yield();
         if (list_calls > 50000) {
@@ -237,9 +239,9 @@ BOOST_AUTO_TEST_CASE(admin_list_concurrent_with_public_create_and_read)
     count.id = "c";
     count.command = "link.list";
     count.args_json = count_args.str();
-    const auto counted =
-        h.admin_runtime.registry->execute(localAdmin(), count);
+    const auto counted = h.admin_runtime.registry->execute(localAdmin(), count);
     BOOST_REQUIRE(counted.ok);
-    BOOST_TEST(counted.result_json.find("\"total\":" + std::to_string(k_creates))
-               != std::string::npos);
+    BOOST_TEST(
+        counted.result_json.find("\"total\":" + std::to_string(k_creates))
+        != std::string::npos);
 }

@@ -300,9 +300,9 @@ Link makeLink(const std::string& slug)
  * `http::request_runtime()`, which prefers the installed process runtime. This
  * helper builds that runtime over an inactive `LinkBackendHandle`, so the link
  * service binds to `app::LinkBackend::store()` (the fake installed just before
- * this call) and reads flow through it, exactly as production reads flow through
- * the active backend. Must be called after the case's store is installed; the
- * BackendFixture resets it afterwards.
+ * this call) and reads flow through it, exactly as production reads flow
+ * through the active backend. Must be called after the case's store is
+ * installed; the BackendFixture resets it afterwards.
  */
 void installRuntimeOverCurrentBackend()
 {

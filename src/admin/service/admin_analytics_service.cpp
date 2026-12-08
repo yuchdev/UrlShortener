@@ -1,19 +1,17 @@
-#include "url_shortener/admin/service/admin_analytics_service.hpp"
-
-#include "url_shortener/admin/service/masking_service.hpp"
-#include "url_shortener/admin/service/privacy_policy.hpp"
-
 #include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cstdint>
+#include <map>
 #include <string>
 #include <unordered_map>
 #include <utility>
 #include <vector>
 
-#include <map>
+#include "url_shortener/admin/service/admin_analytics_service.hpp"
 
+#include "url_shortener/admin/service/masking_service.hpp"
+#include "url_shortener/admin/service/privacy_policy.hpp"
 #include "url_shortener/analytics/aggregate_stats.hpp"
 #include "url_shortener/analytics/click_event.hpp"
 #include "url_shortener/analytics/click_event_query.hpp"
@@ -95,7 +93,8 @@ storage::AnalyticsBucket to_storage_bucket(AggregateBucket bucket)
  */
 long long to_epoch(std::chrono::system_clock::time_point tp)
 {
-    return std::chrono::duration_cast<std::chrono::seconds>(tp.time_since_epoch())
+    return std::chrono::duration_cast<std::chrono::seconds>(
+               tp.time_since_epoch())
         .count();
 }
 
@@ -140,7 +139,8 @@ void append_suspicious_pct(std::string* out,
 /**
  * @brief Appends an optional string as a JSON string, or `null` when absent.
  */
-void append_opt_string(std::string* out, const std::optional<std::string>& value)
+void append_opt_string(std::string* out,
+                       const std::optional<std::string>& value)
 {
     if (value.has_value()) {
         *out += jsonString(*value);
@@ -296,7 +296,8 @@ AnalyticsOverviewStatus AdminAnalyticsService::overview(
         return AnalyticsOverviewStatus::repository_error;
     }
 
-    // 1. Resolve and validate the inclusive range (shared helper; the default is
+    // 1. Resolve and validate the inclusive range (shared helper; the default
+    // is
     //    the last 24 hours ending at the injected clock's "now"). Far-future
     //    epochs and over-366-day spans are rejected so `to_incl + 1` and bucket
     //    arithmetic can never approach `long long` overflow (review item 2).
@@ -317,7 +318,8 @@ AnalyticsOverviewStatus AdminAnalyticsService::overview(
     result.bucket = bucket_token(query.bucket);
 
     // 2. Real redirect totals + series from the hot-path click aggregate. The
-    //    inclusive wire `to` becomes the half-open `[from, to)` exclusive bound.
+    //    inclusive wire `to` becomes the half-open `[from, to)` exclusive
+    //    bound.
     analytics::AggregateQuery agg;
     agg.from = from_epoch(from_incl);
     agg.to = from_epoch(to_incl + 1);
@@ -338,15 +340,14 @@ AnalyticsOverviewStatus AdminAnalyticsService::overview(
     }
     result.redirects = stats.total_attempts;
     result.successful_redirects = stats.successful_redirects;
-    result.failed_redirects =
-        stats.total_attempts >= stats.successful_redirects
-            ? stats.total_attempts - stats.successful_redirects
-            : 0;
+    result.failed_redirects = stats.total_attempts >= stats.successful_redirects
+        ? stats.total_attempts - stats.successful_redirects
+        : 0;
 
     // Zero-fill the redirect series across every bucket in the range (shared
     // helper, reused by the per-link timeseries so the bucket code lives once).
-    result.series_redirects = buildRedirectSeries(stats.time_buckets, from_incl,
-                                                  to_incl, query.bucket);
+    result.series_redirects = buildRedirectSeries(
+        stats.time_buckets, from_incl, to_incl, query.bucket);
 
     // 3. Active-link count (real).
     app::LinkListQuery link_query;
@@ -362,7 +363,8 @@ AnalyticsOverviewStatus AdminAnalyticsService::overview(
     }
     result.active_url_pairs = static_cast<std::uint64_t>(listed.value->total);
 
-    // 4. Identity/risk overlays (zero until Tasks 05.0/06.0 populate the tables).
+    // 4. Identity/risk overlays (zero until Tasks 05.0/06.0 populate the
+    // tables).
     storage::AnalyticsRange identity_range;
     identity_range.from_epoch_seconds = from_incl;
     identity_range.to_epoch_seconds = to_incl + 1;
@@ -371,8 +373,8 @@ AnalyticsOverviewStatus AdminAnalyticsService::overview(
 
     storage::IdentityCounts identity_counts;
     std::string identity_error;
-    if (!m_identity_.distinctIdentityCounts(identity_range, &identity_counts,
-                                            &identity_error))
+    if (!m_identity_.distinctIdentityCounts(
+            identity_range, &identity_counts, &identity_error))
     {
         if (error != nullptr) {
             *error = "identity count read failed";
@@ -401,7 +403,8 @@ AnalyticsOverviewStatus AdminAnalyticsService::overview(
     std::string suspicious_error;
     if (!m_identity_.suspiciousSeries(identity_range,
                                       to_storage_bucket(query.bucket),
-                                      &suspicious, &suspicious_error))
+                                      &suspicious,
+                                      &suspicious_error))
     {
         if (error != nullptr) {
             *error = "suspicious series read failed";
@@ -436,8 +439,9 @@ AnalyticsOverviewStatus AdminAnalyticsService::overview(
         static std::atomic<bool> logged {false};
         if (!logged.exchange(true)) {
             observability::LoggerFactory::Component("admin_analytics")
-                .warn("tracking availability read failed; reporting unavailable",
-                      {{"component", "admin_analytics"}});
+                .warn(
+                    "tracking availability read failed; reporting unavailable",
+                    {{"component", "admin_analytics"}});
         }
     }
 
@@ -623,7 +627,9 @@ AdminLinkReadStatus AdminAnalyticsService::linksList(
     std::map<std::string, storage::SlugIdentityCounts> counts;
     std::string counts_error;
     if (!m_identity_.perSlugCounts(identity_range_for("", from_incl, to_incl),
-                                   slugs, &counts, &counts_error))
+                                   slugs,
+                                   &counts,
+                                   &counts_error))
     {
         if (error != nullptr) {
             *error = "identity batch read failed";
@@ -674,7 +680,8 @@ AdminLinkReadStatus AdminAnalyticsService::linksList(
     out += ",\"total\":";
     out += std::to_string(page.total);
     out += ",\"tracking\":{\"available\":";
-    out += read_tracking_available(m_identity_, m_tracking_enabled_) ? "true" : "false";
+    out += read_tracking_available(m_identity_, m_tracking_enabled_) ? "true"
+                                                                     : "false";
     out += "}}";
     *out_json = std::move(out);
     return AdminLinkReadStatus::ok;
@@ -703,7 +710,8 @@ AdminLinkReadStatus AdminAnalyticsService::linkDetail(
         return AdminLinkReadStatus::invalid_range;
     }
 
-    // The link store is authoritative for existence + url/status/created/updated.
+    // The link store is authoritative for existence +
+    // url/status/created/updated.
     app::GetLinkQuery get_q;
     get_q.by = app::GetLinkBy::slug;
     get_q.value = query.slug;
@@ -737,8 +745,10 @@ AdminLinkReadStatus AdminAnalyticsService::linkDetail(
     std::map<std::string, storage::SlugIdentityCounts> counts;
     std::string counts_error;
     if (!m_identity_.perSlugCounts(
-            identity_range_for(query.slug, from_incl, to_incl), {query.slug},
-            &counts, &counts_error))
+            identity_range_for(query.slug, from_incl, to_incl),
+            {query.slug},
+            &counts,
+            &counts_error))
     {
         if (error != nullptr) {
             *error = "identity read failed";
@@ -772,7 +782,8 @@ AdminLinkReadStatus AdminAnalyticsService::linkDetail(
     out += ",\"last_redirect\":";
     append_opt_string(&out, view.stats.last_accessed_at);
     out += ",\"tracking\":{\"available\":";
-    out += read_tracking_available(m_identity_, m_tracking_enabled_) ? "true" : "false";
+    out += read_tracking_available(m_identity_, m_tracking_enabled_) ? "true"
+                                                                     : "false";
     out += "}}";
     *out_json = std::move(out);
     return AdminLinkReadStatus::ok;
@@ -867,9 +878,10 @@ AdminLinkReadStatus AdminAnalyticsService::linkReferrers(
         return AdminLinkReadStatus::not_found;
     }
 
-    // Scan the newest matching click events (EXACT slug), counting by the stored
-    // referrer string. Paged so the store mutex is never held across the whole
-    // scan; bounded by scan_cap events and k_referrer_distinct_cap referrers.
+    // Scan the newest matching click events (EXACT slug), counting by the
+    // stored referrer string. Paged so the store mutex is never held across the
+    // whole scan; bounded by scan_cap events and k_referrer_distinct_cap
+    // referrers.
     std::unordered_map<std::string, std::uint64_t> counts;
     bool truncated = false;
     std::size_t scanned = 0;
@@ -914,7 +926,8 @@ AdminLinkReadStatus AdminAnalyticsService::linkReferrers(
                 counts.emplace(key, 1);
             }
             else {
-                truncated = true;  // distinct-referrer cap hit; drop the new key
+                truncated =
+                    true;  // distinct-referrer cap hit; drop the new key
             }
             ++scanned;
         }
@@ -928,14 +941,16 @@ AdminLinkReadStatus AdminAnalyticsService::linkReferrers(
             break;
         }
         if (scanned >= scan_cap && scanned < page.total) {
-            truncated = true;  // event-scan bound hit with more events remaining
+            truncated =
+                true;  // event-scan bound hit with more events remaining
         }
     }
 
     // Order: count desc, then referrer asc (stable tie-break).
     std::vector<std::pair<std::string, std::uint64_t>> rows(counts.begin(),
                                                             counts.end());
-    std::sort(rows.begin(), rows.end(),
+    std::sort(rows.begin(),
+              rows.end(),
               [](const std::pair<std::string, std::uint64_t>& a,
                  const std::pair<std::string, std::uint64_t>& b)
               {
@@ -1036,7 +1051,8 @@ AdminLinkReadStatus AdminAnalyticsService::linkVisitors(
     out += ",\"total\":";
     out += std::to_string(page.total);
     out += ",\"tracking\":{\"available\":";
-    out += read_tracking_available(m_identity_, m_tracking_enabled_) ? "true" : "false";
+    out += read_tracking_available(m_identity_, m_tracking_enabled_) ? "true"
+                                                                     : "false";
     out += "}}";
     *out_json = std::move(out);
     return AdminLinkReadStatus::ok;
@@ -1115,11 +1131,12 @@ AdminLinkReadStatus AdminAnalyticsService::linkEvents(
     // (MaskingService::clickEventColumns) — the same path export.events reuses
     // (subtask 02), so the live read and the export can never drift (C5 single
     // path, T-220/T-222). The column allowlist is EXACTLY these six keys, so
-    // client_id_hash, link_id and slug are omitted by construction (T-158/T-159).
-    // `domain`/`referrer`/`user_agent` are attacker-controlled and are
-    // control-stripped / origin-reduced then length-capped inside the serializer
-    // so a row persisted before ingest sanitisation existed is still bounded.
-    // The live read labels no slug (nullptr); `occurred_at` is UTC epoch seconds.
+    // client_id_hash, link_id and slug are omitted by construction
+    // (T-158/T-159). `domain`/`referrer`/`user_agent` are attacker-controlled
+    // and are control-stripped / origin-reduced then length-capped inside the
+    // serializer so a row persisted before ingest sanitisation existed is still
+    // bounded. The live read labels no slug (nullptr); `occurred_at` is UTC
+    // epoch seconds.
     const MaskingService masking {PrivacyPolicy {PrivacyPolicy::Config {}}};
     std::string out = "{\"items\":[";
     bool first = true;
@@ -1128,8 +1145,8 @@ AdminLinkReadStatus AdminAnalyticsService::linkEvents(
             out += ",";
         }
         first = false;
-        appendMaskedClickEventJson(&out, masking, e, k_event_string_output_cap,
-                                   nullptr);
+        appendMaskedClickEventJson(
+            &out, masking, e, k_event_string_output_cap, nullptr);
     }
     out += "],\"offset\":";
     out += std::to_string(query.offset);

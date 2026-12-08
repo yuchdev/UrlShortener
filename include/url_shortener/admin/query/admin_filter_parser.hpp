@@ -62,16 +62,16 @@ struct AdminFilter
     std::optional<std::string> risk_level;
 
     ///< Fingerprint-provider filter (identity-side, Task 05.0/02). Exact match
-    ///< against the stored provider allowlist (`noop`/`thumbmark`/...): validated
-    ///< here against the conservative token grammar `[a-z0-9_]{1,64}` (non-empty,
-    ///< no control bytes), not forwarded as free text. Consumed by
+    ///< against the stored provider allowlist (`noop`/`thumbmark`/...):
+    ///< validated here against the conservative token grammar `[a-z0-9_]{1,64}`
+    ///< (non-empty, no control bytes), not forwarded as free text. Consumed by
     ///< `fingerprint.list`.
     std::optional<std::string> provider;
 
-    ///< Exact HTTP status-code filter for `analytics.link_events` (Task 04.0/02):
-    ///< validated here as 1..3 ASCII digits; the command enforces the 100..599
-    ///< range. Carried as a string because the generic list route forwards
-    ///< filters as string args.
+    ///< Exact HTTP status-code filter for `analytics.link_events` (Task
+    ///< 04.0/02): validated here as 1..3 ASCII digits; the command enforces the
+    ///< 100..599 range. Carried as a string because the generic list route
+    ///< forwards filters as string args.
     std::optional<std::string> status_code;
 
     /**
@@ -81,11 +81,12 @@ struct AdminFilter
      * the endpoint's concern (pagination/time-range or an unknown-parameter
      * rejection). Each present value is validated: id-shaped fields against
      * `[A-Za-z0-9_-]{1,64}`, hostname-shaped fields (`target_domain`,
-     * `referrer_domain`) against the DNS-label grammar (see @ref isHostnameValue)
-     * and **normalised to lower case**, and the remaining free-text fields
-     * against "at most 128 bytes, no control bytes". A violation renders @p error
-     * via `makeApiErrorResponse` (code `invalid_request`) and returns `false`.
-     * Never trusts the client's own limits (it re-enforces them).
+     * `referrer_domain`) against the DNS-label grammar (see @ref
+     * isHostnameValue) and **normalised to lower case**, and the remaining
+     * free-text fields against "at most 128 bytes, no control bytes". A
+     * violation renders @p error via `makeApiErrorResponse` (code
+     * `invalid_request`) and returns `false`. Never trusts the client's own
+     * limits (it re-enforces them).
      *
      * @param params The decoded query parameters.
      * @param req The incoming admin request, for the error envelope's request
@@ -115,13 +116,13 @@ struct AdminFilter
  *
  * Maps a wire filter name (`short_code`, `status`, `target_domain`, ...) to the
  * corresponding @ref AdminFilter member without the translator needing a
- * hand-written switch per command, so a route's declared filter set alone drives
- * which values are forwarded (review follow-up items 1/3).
+ * hand-written switch per command, so a route's declared filter set alone
+ * drives which values are forwarded (review follow-up items 1/3).
  * @param filter The parsed filter vocabulary.
  * @param name A filter key (one of @ref adminFilterNames).
  * @return A pointer to the member `std::optional<std::string>` for @p name, or
- * `nullptr` when @p name is not a known filter key. The pointer is valid only as
- * long as @p filter is alive.
+ * `nullptr` when @p name is not a known filter key. The pointer is valid only
+ * as long as @p filter is alive.
  */
 const std::optional<std::string>* adminFilterValue(const AdminFilter& filter,
                                                    const std::string& name);
@@ -155,8 +156,8 @@ bool isFreeTextValue(const std::string& value);
  *
  * Stored providers are a fixed allowlist (`noop`, `thumbmark`, ...), so the
  * `provider` filter is validated as a lower-case token rather than free text: a
- * tighter surface than @ref isFreeTextValue (no spaces, no upper case, no control
- * bytes, 1..64 bytes).
+ * tighter surface than @ref isFreeTextValue (no spaces, no upper case, no
+ * control bytes, 1..64 bytes).
  * @param value The candidate provider value.
  * @return `true` when 1..64 chars all in `[a-z0-9_]`; `false` otherwise,
  * including for an empty value.

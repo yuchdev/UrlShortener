@@ -1,8 +1,8 @@
-#include "url_shortener/admin/commands/analytics_commands.hpp"
-
 #include <optional>
 #include <string>
 #include <vector>
+
+#include "url_shortener/admin/commands/analytics_commands.hpp"
 
 #include "url_shortener/admin/service/admin_analytics_service.hpp"
 #include "url_shortener/analytics/aggregate_query.hpp"
@@ -63,7 +63,10 @@ std::vector<ArgSpec> make_overview_args()
     link_id.max_length = k_id_max_length;
     link_id.doc = "Restrict the overview to one link id (slug/id grammar).";
 
-    return {std::move(from), std::move(to), std::move(bucket), std::move(slug),
+    return {std::move(from),
+            std::move(to),
+            std::move(bucket),
+            std::move(slug),
             std::move(link_id)};
 }
 
@@ -144,8 +147,8 @@ commands::CommandResult handle_overview(AdminAnalyticsService& service,
         case AnalyticsOverviewStatus::repository_error:
             break;
     }
-    out.error = commands::make_error(commands::CommandErrorCode::storage_failure,
-                                     "analytics read failed");
+    out.error = commands::make_error(
+        commands::CommandErrorCode::storage_failure, "analytics read failed");
     return out;
 }
 
@@ -175,8 +178,8 @@ commands::CommandResult result_from(AdminLinkReadStatus status,
         case AdminLinkReadStatus::repository_error:
             break;
     }
-    out.error = commands::make_error(commands::CommandErrorCode::storage_failure,
-                                     "analytics read failed");
+    out.error = commands::make_error(
+        commands::CommandErrorCode::storage_failure, "analytics read failed");
     return out;
 }
 
@@ -317,8 +320,7 @@ commands::CommandResult handle_links(AdminAnalyticsService& service,
     if (const std::optional<std::string> tag = args.get_string("tag")) {
         query.tag = *tag;
     }
-    if (const std::optional<std::string> campaign =
-            args.get_string("campaign"))
+    if (const std::optional<std::string> campaign = args.get_string("campaign"))
     {
         query.campaign = *campaign;
     }
@@ -336,7 +338,8 @@ commands::CommandResult handle_links(AdminAnalyticsService& service,
 
     std::string json;
     std::string error;
-    return result_from(service.linksList(query, &json, &error), std::move(json));
+    return result_from(service.linksList(query, &json, &error),
+                       std::move(json));
 }
 
 /**
@@ -417,9 +420,8 @@ commands::CommandResult handle_link_visitors(AdminAnalyticsService& service,
     read_paging(args, &offset, &limit);
     std::string json;
     std::string error;
-    return result_from(
-        service.linkVisitors(slug, offset, limit, &json, &error),
-        std::move(json));
+    return result_from(service.linkVisitors(slug, offset, limit, &json, &error),
+                       std::move(json));
 }
 
 /**
@@ -545,11 +547,16 @@ commands::CommandDescriptor makeAnalyticsLinksDescriptor(
     order.default_value = "\"desc\"";
     order.doc = "Sort direction.";
 
-    std::vector<ArgSpec> args = {std::move(status),   std::move(q),
-                                 std::move(tag),      std::move(campaign),
-                                 std::move(sort),     std::move(order),
-                                 offset_arg(),        limit_arg(),
-                                 from_arg(),          to_arg()};
+    std::vector<ArgSpec> args = {std::move(status),
+                                 std::move(q),
+                                 std::move(tag),
+                                 std::move(campaign),
+                                 std::move(sort),
+                                 std::move(order),
+                                 offset_arg(),
+                                 limit_arg(),
+                                 from_arg(),
+                                 to_arg()};
     commands::CommandDescriptor descriptor = make_read_descriptor(
         "analytics.links",
         "Enriched URL-pair list with per-row redirect and identity figures.",
@@ -561,10 +568,9 @@ commands::CommandDescriptor makeAnalyticsLinksDescriptor(
     // (`link_status_permission`) so the two surfaces can never drift; the
     // transport adds no permission layer of its own.
     descriptor.permission_for = commands::link_status_permission;
-    descriptor.handler =
-        [&service](commands::CommandContext& /*ctx*/,
-                   const commands::ArgsView& args_view) -> commands::CommandResult
-    { return handle_links(service, args_view); };
+    descriptor.handler = [&service](commands::CommandContext& /*ctx*/,
+                                    const commands::ArgsView& args_view)
+        -> commands::CommandResult { return handle_links(service, args_view); };
     return descriptor;
 }
 
@@ -572,13 +578,13 @@ commands::CommandDescriptor makeAnalyticsLinkDescriptor(
     AdminAnalyticsService& service)
 {
     std::vector<ArgSpec> args = {slug_arg(), from_arg(), to_arg()};
-    commands::CommandDescriptor descriptor = make_read_descriptor(
-        "analytics.link", "Per-link analytics detail summary.",
-        std::move(args));
-    descriptor.handler =
-        [&service](commands::CommandContext& /*ctx*/,
-                   const commands::ArgsView& args_view) -> commands::CommandResult
-    { return handle_link(service, args_view); };
+    commands::CommandDescriptor descriptor =
+        make_read_descriptor("analytics.link",
+                             "Per-link analytics detail summary.",
+                             std::move(args));
+    descriptor.handler = [&service](commands::CommandContext& /*ctx*/,
+                                    const commands::ArgsView& args_view)
+        -> commands::CommandResult { return handle_link(service, args_view); };
     return descriptor;
 }
 
@@ -592,14 +598,16 @@ commands::CommandDescriptor makeAnalyticsLinkTimeseriesDescriptor(
     bucket.default_value = "\"day\"";
     bucket.doc = "Series bucket granularity; defaults to day.";
 
-    std::vector<ArgSpec> args = {slug_arg(), from_arg(), to_arg(),
-                                 std::move(bucket)};
-    commands::CommandDescriptor descriptor = make_read_descriptor(
-        "analytics.link_timeseries", "Per-link redirect time series.",
-        std::move(args));
+    std::vector<ArgSpec> args = {
+        slug_arg(), from_arg(), to_arg(), std::move(bucket)};
+    commands::CommandDescriptor descriptor =
+        make_read_descriptor("analytics.link_timeseries",
+                             "Per-link redirect time series.",
+                             std::move(args));
     descriptor.handler =
-        [&service](commands::CommandContext& /*ctx*/,
-                   const commands::ArgsView& args_view) -> commands::CommandResult
+        [&service](
+            commands::CommandContext& /*ctx*/,
+            const commands::ArgsView& args_view) -> commands::CommandResult
     { return handle_link_timeseries(service, args_view); };
     return descriptor;
 }
@@ -607,14 +615,16 @@ commands::CommandDescriptor makeAnalyticsLinkTimeseriesDescriptor(
 commands::CommandDescriptor makeAnalyticsLinkReferrersDescriptor(
     AdminAnalyticsService& service)
 {
-    std::vector<ArgSpec> args = {slug_arg(), from_arg(), to_arg(), offset_arg(),
-                                 limit_arg()};
-    commands::CommandDescriptor descriptor = make_read_descriptor(
-        "analytics.link_referrers", "Per-link referrer breakdown.",
-        std::move(args));
+    std::vector<ArgSpec> args = {
+        slug_arg(), from_arg(), to_arg(), offset_arg(), limit_arg()};
+    commands::CommandDescriptor descriptor =
+        make_read_descriptor("analytics.link_referrers",
+                             "Per-link referrer breakdown.",
+                             std::move(args));
     descriptor.handler =
-        [&service](commands::CommandContext& /*ctx*/,
-                   const commands::ArgsView& args_view) -> commands::CommandResult
+        [&service](
+            commands::CommandContext& /*ctx*/,
+            const commands::ArgsView& args_view) -> commands::CommandResult
     { return handle_link_referrers(service, args_view); };
     return descriptor;
 }
@@ -634,8 +644,9 @@ commands::CommandDescriptor makeAnalyticsLinkVisitorsDescriptor(
     // the per-link summary.
     descriptor.permission = commands::Permission::write;
     descriptor.handler =
-        [&service](commands::CommandContext& /*ctx*/,
-                   const commands::ArgsView& args_view) -> commands::CommandResult
+        [&service](
+            commands::CommandContext& /*ctx*/,
+            const commands::ArgsView& args_view) -> commands::CommandResult
     { return handle_link_visitors(service, args_view); };
     return descriptor;
 }
@@ -649,16 +660,20 @@ commands::CommandDescriptor makeAnalyticsLinkEventsDescriptor(
     status_code.max_length = 3;
     status_code.doc = "Exact HTTP status filter (100..599).";
 
-    std::vector<ArgSpec> args = {slug_arg(),   from_arg(), to_arg(),
-                                 std::move(status_code), offset_arg(),
+    std::vector<ArgSpec> args = {slug_arg(),
+                                 from_arg(),
+                                 to_arg(),
+                                 std::move(status_code),
+                                 offset_arg(),
                                  limit_arg()};
     commands::CommandDescriptor descriptor = make_read_descriptor(
         "analytics.link_events",
         "Per-link recent redirect events (exact slug; no client_id_hash).",
         std::move(args));
     descriptor.handler =
-        [&service](commands::CommandContext& /*ctx*/,
-                   const commands::ArgsView& args_view) -> commands::CommandResult
+        [&service](
+            commands::CommandContext& /*ctx*/,
+            const commands::ArgsView& args_view) -> commands::CommandResult
     { return handle_link_events(service, args_view); };
     return descriptor;
 }

@@ -24,7 +24,7 @@ namespace url_shortener::tui
  * when @p result_json is not a scannable object, has no `backend` object, or
  * that object has no string `metadata` field.
  */
-std::optional<std::string>
-backend_label_from_system_info(std::string_view result_json);
+std::optional<std::string> backend_label_from_system_info(
+    std::string_view result_json);
 
 }  // namespace url_shortener::tui

@@ -4,9 +4,7 @@
 #include <vector>
 
 #include <boost/test/unit_test.hpp>
-
 #include <ftxui/dom/elements.hpp>
-
 #include <url_shortener/tui/command_client.hpp>
 #include <url_shortener/tui/frame_model.hpp>
 #include <url_shortener/tui/frame_view.hpp>
@@ -51,15 +49,12 @@ std::vector<std::string> split(const std::string& text)
 {
     std::vector<std::string> lines;
     std::string line;
-    for (char ch : text)
-    {
-        if (ch == '\n')
-        {
+    for (char ch : text) {
+        if (ch == '\n') {
             lines.push_back(line);
             line.clear();
         }
-        else
-        {
+        else {
             line += ch;
         }
     }
@@ -75,8 +70,8 @@ std::vector<std::string> split(const std::string& text)
 BOOST_AUTO_TEST_CASE(frame_80x24_matches_golden)
 {
     FrameModel model(admin_session(), "sqlite (links.db)", true, "dark");
-    const ftxui::Element frame = render_frame(
-        model, ScreenId::dashboard, dashboard_body(), {}, 80, 24);
+    const ftxui::Element frame =
+        render_frame(model, ScreenId::dashboard, dashboard_body(), {}, 80, 24);
     const std::string actual = render_to_text(frame, 80, 24);
 
     BOOST_TEST(actual.find(kEsc) == std::string::npos);
@@ -89,8 +84,8 @@ BOOST_AUTO_TEST_CASE(frame_80x24_matches_golden)
 BOOST_AUTO_TEST_CASE(frame_with_memory_banner_matches_golden)
 {
     FrameModel model(admin_session(), "memory", false, "dark");
-    const ftxui::Element frame = render_frame(
-        model, ScreenId::dashboard, dashboard_body(), {}, 80, 24);
+    const ftxui::Element frame =
+        render_frame(model, ScreenId::dashboard, dashboard_body(), {}, 80, 24);
     const std::string actual = render_to_text(frame, 80, 24);
 
     BOOST_TEST(actual.find("memory store - data is lost on exit")
@@ -104,8 +99,8 @@ BOOST_AUTO_TEST_CASE(frame_with_memory_banner_matches_golden)
 BOOST_AUTO_TEST_CASE(narrow_terminal_shows_too_small_message)
 {
     FrameModel model(admin_session(), "sqlite", true, "dark");
-    const ftxui::Element frame = render_frame(
-        model, ScreenId::dashboard, dashboard_body(), {}, 60, 20);
+    const ftxui::Element frame =
+        render_frame(model, ScreenId::dashboard, dashboard_body(), {}, 60, 20);
     const std::string actual = render_to_text(frame, 60, 20);
 
     BOOST_TEST(actual.find("terminal too small (need 80x24)")
@@ -121,17 +116,15 @@ BOOST_AUTO_TEST_CASE(narrow_terminal_shows_too_small_message)
 BOOST_AUTO_TEST_CASE(resize_keeps_footer_on_last_row)
 {
     FrameModel model(admin_session(), "sqlite (links.db)", true, "dark");
-    const ftxui::Element frame = render_frame(
-        model, ScreenId::dashboard, dashboard_body(), {}, 100, 30);
+    const ftxui::Element frame =
+        render_frame(model, ScreenId::dashboard, dashboard_body(), {}, 100, 30);
     const std::string actual = render_to_text(frame, 100, 30);
     const std::vector<std::string> lines = split(actual);
 
     // Find the footer row (holds the global "Ctrl-C quit" hint).
     int footer_line = -1;
-    for (int i = 0; i < static_cast<int>(lines.size()); ++i)
-    {
-        if (lines[i].find("Ctrl-C quit") != std::string::npos)
-        {
+    for (int i = 0; i < static_cast<int>(lines.size()); ++i) {
+        if (lines[i].find("Ctrl-C quit") != std::string::npos) {
             footer_line = i;
         }
     }
@@ -147,8 +140,7 @@ BOOST_AUTO_TEST_CASE(resize_keeps_footer_on_last_row)
 // ---------------------------------------------------------------------------
 BOOST_AUTO_TEST_CASE(hostile_backend_label_never_reaches_grid)
 {
-    for (const auto& sample : hostile_samples())
-    {
+    for (const auto& sample : hostile_samples()) {
         FrameModel model(admin_session(), sample.raw, true, "dark");
         const ftxui::Element frame = render_frame(
             model, ScreenId::dashboard, dashboard_body(), {}, 80, 24);
@@ -157,8 +149,7 @@ BOOST_AUTO_TEST_CASE(hostile_backend_label_never_reaches_grid)
                    "ESC reached the grid for sample: " << sample.name);
         // render_to_text joins rows with '\n'; check each rendered line so the
         // row separator is not mistaken for a control byte in a cell.
-        for (const std::string& line : split(grid))
-        {
+        for (const std::string& line : split(grid)) {
             BOOST_TEST(!has_display_hazard(line),
                        "display hazard in a cell for sample: " << sample.name);
         }

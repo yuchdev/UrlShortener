@@ -1,11 +1,10 @@
-#include "url_shortener/tracking/tracking_handlers.hpp"
-
 #include <ctime>
 #include <optional>
 #include <string>
 
-#include <boost/beast/http.hpp>
+#include "url_shortener/tracking/tracking_handlers.hpp"
 
+#include <boost/beast/http.hpp>
 #include <url_shortener/core/config.hpp>
 #include <url_shortener/core/utils.hpp>
 #include <url_shortener/http/request_handlers.hpp>
@@ -35,7 +34,8 @@ constexpr long long k_max_collected_age_seconds = 31LL * 24LL * 60LL * 60LL;
 constexpr long long k_max_collected_skew_seconds = 24LL * 60LL * 60LL;
 
 /**
- * @brief The fixed, non-committal accepted response (`204 No Content`, no body).
+ * @brief The fixed, non-committal accepted response (`204 No Content`, no
+ * body).
  *
  * Byte-identical for an accepted, dropped-on-overflow, or GPC/DNT-dropped POST
  * (no oracle; subtask 03 req 7). Carries no request input.
@@ -67,8 +67,8 @@ BeastResponse reject_response(const BeastRequest& req,
                               unsigned status,
                               const std::string& code)
 {
-    return url_shortener::makeApiErrorResponse(req, config, is_tls, status, code,
-                                               "invalid tracking request");
+    return url_shortener::makeApiErrorResponse(
+        req, config, is_tls, status, code, "invalid tracking request");
 }
 
 /**
@@ -78,7 +78,8 @@ BeastResponse reject_response(const BeastRequest& req,
  */
 bool is_allowed_provider(const std::string& value)
 {
-    return value == "noop" || value == "thumbmark" || value == "fingerprint_pro";
+    return value == "noop" || value == "thumbmark"
+        || value == "fingerprint_pro";
 }
 
 /**
@@ -134,10 +135,12 @@ BeastResponse handle(TrackingItemKind kind,
     const std::string content_type = header_value(req, "Content-Type");
     if (content_type.find("application/json") == std::string::npos) {
         metrics.rejected.fetch_add(1, std::memory_order_relaxed);
-        return reject_response(req, config, is_tls, 415, "unsupported_media_type");
+        return reject_response(
+            req, config, is_tls, 415, "unsupported_media_type");
     }
 
-    // 2. Tracking-route body cap (<= max_request_body_bytes; the session already
+    // 2. Tracking-route body cap (<= max_request_body_bytes; the session
+    // already
     //    rejected anything above that). Oversize is refused without enqueuing
     //    and reflects no input (G6 / T-209).
     const std::string& body = req.body();
@@ -149,9 +152,10 @@ BeastResponse handle(TrackingItemKind kind,
     // 3. GPC/DNT consent backstop, BEFORE the throttle and the remaining
     //    validation (code-review fix): an opted-out request always answers the
     //    uniform 204, is never enqueued, and consumes no per-peer throttle
-    //    budget — so an over-budget peer that signals `Sec-GPC: 1`/`DNT: 1` gets
-    //    204, never 429 (D2 / T-214). Content-Type and body-size are still
-    //    enforced above so a malformed request is rejected regardless of consent.
+    //    budget — so an over-budget peer that signals `Sec-GPC: 1`/`DNT: 1`
+    //    gets 204, never 429 (D2 / T-214). Content-Type and body-size are still
+    //    enforced above so a malformed request is rejected regardless of
+    //    consent.
     if (consent_opt_out(req)) {
         metrics.consent_dropped.fetch_add(1, std::memory_order_relaxed);
         return accepted_response(req, config, is_tls);
@@ -165,7 +169,8 @@ BeastResponse handle(TrackingItemKind kind,
         return reject_response(req, config, is_tls, 400, "invalid_request");
     }
 
-    // 5. Provider: allowlisted when present; absent falls back to the configured
+    // 5. Provider: allowlisted when present; absent falls back to the
+    // configured
     //    provider; a present-but-unknown claim is rejected (T-212).
     std::string provider = config.fingerprint.provider;
     const std::optional<std::string> provider_field =
@@ -179,15 +184,15 @@ BeastResponse handle(TrackingItemKind kind,
     }
 
     // 6. Timestamp plausibility. `collected_at` is a JSON NUMBER of epoch
-    //    seconds — the canonical wire form shared with FingerprintNormalizer and
-    //    the fixtures. Absent is allowed. When PRESENT it must parse as a bare
-    //    JSON integer: a string form ("1700000000"), a value carrying a fraction
-    //    or exponent (1735000000.9, 1e3), or any other non-integer token is
-    //    rejected (400) rather than silently skipping the freshness check —
-    //    closing the gap where a stringified or fractional number bypassed the
-    //    stale/future bound (Defect B + code-review nit). Stale (> 31 days) /
-    //    future (> 1 day) is likewise rejected. The reject reflects no input
-    //    (T-211).
+    //    seconds — the canonical wire form shared with FingerprintNormalizer
+    //    and the fixtures. Absent is allowed. When PRESENT it must parse as a
+    //    bare JSON integer: a string form ("1700000000"), a value carrying a
+    //    fraction or exponent (1735000000.9, 1e3), or any other non-integer
+    //    token is rejected (400) rather than silently skipping the freshness
+    //    check — closing the gap where a stringified or fractional number
+    //    bypassed the stale/future bound (Defect B + code-review nit). Stale (>
+    //    31 days) / future (> 1 day) is likewise rejected. The reject reflects
+    //    no input (T-211).
     long long collected_at = 0;
     if (hasJsonField(body, "collected_at")) {
         const std::optional<long long> collected_field =
@@ -248,9 +253,10 @@ http::HandlerFn make_fingerprint_handler(TrackingIngestService& service)
     return [svc](const BeastRequest& req,
                  const ::ServerConfig& config,
                  bool is_tls,
-                 const RouteContext& context) {
-        return handle(TrackingItemKind::fingerprint, *svc, req, config, is_tls,
-                      context);
+                 const RouteContext& context)
+    {
+        return handle(
+            TrackingItemKind::fingerprint, *svc, req, config, is_tls, context);
     };
 }
 
@@ -260,9 +266,10 @@ http::HandlerFn make_beacon_handler(TrackingIngestService& service)
     return [svc](const BeastRequest& req,
                  const ::ServerConfig& config,
                  bool is_tls,
-                 const RouteContext& context) {
-        return handle(TrackingItemKind::beacon, *svc, req, config, is_tls,
-                      context);
+                 const RouteContext& context)
+    {
+        return handle(
+            TrackingItemKind::beacon, *svc, req, config, is_tls, context);
     };
 }
 

@@ -1,7 +1,7 @@
 #define BOOST_TEST_MODULE admin_readonly_cannot_export_raw_events_test
-#include <boost/test/unit_test.hpp>
-
 #include <string>
+
+#include <boost/test/unit_test.hpp>
 
 #include "export_test_support.hpp"
 
@@ -20,10 +20,10 @@ using namespace exporttest;
 BOOST_AUTO_TEST_CASE(readonly_user_cannot_create_raw_event_export)
 {
     ExportHarness h;
-    const auto s = h.submit(
-        "/admin/api/v1/exports/redirect-events",
-        "{\"format\":\"csv\",\"from\":1700000000,\"to\":1700003600}",
-        ExportHarness::caller(ControlSet::User));
+    const auto s =
+        h.submit("/admin/api/v1/exports/redirect-events",
+                 "{\"format\":\"csv\",\"from\":1700000000,\"to\":1700003600}",
+                 ExportHarness::caller(ControlSet::User));
     BOOST_REQUIRE_EQUAL(s.status, 403);
     BOOST_TEST(s.body.find("\"code\":\"not_authorized\"") != std::string::npos);
     BOOST_TEST(s.id.empty());
@@ -32,10 +32,10 @@ BOOST_AUTO_TEST_CASE(readonly_user_cannot_create_raw_event_export)
 BOOST_AUTO_TEST_CASE(admin_can_create_raw_event_export)
 {
     ExportHarness h;
-    const auto s = h.submit(
-        "/admin/api/v1/exports/redirect-events",
-        "{\"format\":\"csv\",\"from\":1700000000,\"to\":1700003600}",
-        ExportHarness::caller(ControlSet::Admin));
+    const auto s =
+        h.submit("/admin/api/v1/exports/redirect-events",
+                 "{\"format\":\"csv\",\"from\":1700000000,\"to\":1700003600}",
+                 ExportHarness::caller(ControlSet::Admin));
     BOOST_REQUIRE_EQUAL(s.status, 202);
     BOOST_TEST(!s.id.empty());
 }
@@ -43,10 +43,10 @@ BOOST_AUTO_TEST_CASE(admin_can_create_raw_event_export)
 BOOST_AUTO_TEST_CASE(readonly_user_can_create_analytics_export)
 {
     ExportHarness h;
-    const auto s = h.submit(
-        "/admin/api/v1/exports/analytics",
-        "{\"format\":\"csv\",\"from\":1700000000,\"to\":1700003600}",
-        ExportHarness::caller(ControlSet::User));
+    const auto s =
+        h.submit("/admin/api/v1/exports/analytics",
+                 "{\"format\":\"csv\",\"from\":1700000000,\"to\":1700003600}",
+                 ExportHarness::caller(ControlSet::User));
     BOOST_REQUIRE_EQUAL(s.status, 202);
     BOOST_TEST(!s.id.empty());
 }

@@ -1,6 +1,6 @@
-#include "url_shortener/storage/sql/sql_identity_schema.hpp"
-
 #include <string>
+
+#include "url_shortener/storage/sql/sql_identity_schema.hpp"
 
 #include <soci/soci.h>
 
@@ -20,12 +20,14 @@ namespace
  *
  * SQLite has no portable `ADD COLUMN IF NOT EXISTS`, so existence is probed
  * through the dialect's catalog first and the `ALTER` is issued only when the
- * column is missing. Runs inside the caller's transaction and never throws for a
- * column that already exists (so a re-run is a clean no-op on a fresh or an
+ * column is missing. Runs inside the caller's transaction and never throws for
+ * a column that already exists (so a re-run is a clean no-op on a fresh or an
  * already-migrated database alike).
- * @param session The open identity-store session (used under the caller's lock).
+ * @param session The open identity-store session (used under the caller's
+ * lock).
  * @param is_postgres `true` for the PostgreSQL dialect, `false` for SQLite.
- * @param table The table to extend (a fixed internal literal, never client text).
+ * @param table The table to extend (a fixed internal literal, never client
+ * text).
  * @param column The column name to add (a fixed internal literal).
  * @param definition The column type/constraint fragment (a fixed internal
  * literal, e.g. `TEXT NOT NULL DEFAULT ''`).
@@ -40,13 +42,11 @@ void add_column_if_missing(soci::session& session,
     if (is_postgres) {
         session << "SELECT COUNT(*) FROM information_schema.columns "
                    "WHERE table_name = :t AND column_name = :c",
-            soci::use(table, "t"), soci::use(column, "c"),
-            soci::into(present);
+            soci::use(table, "t"), soci::use(column, "c"), soci::into(present);
     }
     else {
         session << "SELECT COUNT(*) FROM pragma_table_info(:t) WHERE name = :c",
-            soci::use(table, "t"), soci::use(column, "c"),
-            soci::into(present);
+            soci::use(table, "t"), soci::use(column, "c"), soci::into(present);
     }
     if (present == 0) {
         session << "ALTER TABLE " + table + " ADD COLUMN " + column + " "
@@ -62,9 +62,9 @@ void SqlIdentitySchema::Bootstrap(soci::session& session, bool is_postgres)
     const std::string ts = is_postgres ? "BIGINT" : "INTEGER";
     const std::string conf = is_postgres ? "DOUBLE PRECISION" : "REAL";
 
-    // One transaction for the whole migration: a mid-DDL failure rolls back so no
-    // partial schema is ever left behind (T-175). Idempotent CREATE ... IF NOT
-    // EXISTS means a re-run is a clean no-op.
+    // One transaction for the whole migration: a mid-DDL failure rolls back so
+    // no partial schema is ever left behind (T-175). Idempotent CREATE ... IF
+    // NOT EXISTS means a re-run is a clean no-op.
     soci::transaction tx(session);
 
     session << "CREATE TABLE IF NOT EXISTS visitor_profile ("
@@ -108,8 +108,11 @@ void SqlIdentitySchema::Bootstrap(soci::session& session, bool is_postgres)
     // Migration 008: ALTER an already-bootstrapped database that predates the
     // reasons column (the CREATE above handles a fresh one; this handles an
     // existing one). Idempotent on both a fresh and a migrated database.
-    add_column_if_missing(session, is_postgres, "fingerprint",
-                          "current_risk_reasons", "TEXT NOT NULL DEFAULT ''");
+    add_column_if_missing(session,
+                          is_postgres,
+                          "fingerprint",
+                          "current_risk_reasons",
+                          "TEXT NOT NULL DEFAULT ''");
 
     session << "CREATE TABLE IF NOT EXISTS fingerprint_signal ("
                "id TEXT PRIMARY KEY,"
@@ -127,9 +130,10 @@ void SqlIdentitySchema::Bootstrap(soci::session& session, bool is_postgres)
                "fingerprint_id TEXT,"
                "occurred_at " + ts + " NOT NULL DEFAULT 0"
                ");";
-    session << "CREATE INDEX IF NOT EXISTS idx_fingerprint_regen_visitor_occurred "
-               "ON fingerprint_regeneration_event(visitor_profile_id, "
-               "occurred_at);";
+    session
+        << "CREATE INDEX IF NOT EXISTS idx_fingerprint_regen_visitor_occurred "
+           "ON fingerprint_regeneration_event(visitor_profile_id, "
+           "occurred_at);";
 
     session << "CREATE TABLE IF NOT EXISTS ip_address ("
                "id TEXT PRIMARY KEY,"

@@ -1,5 +1,3 @@
-#include <url_shortener/cli/arg_coercion.hpp>
-
 #include <cstddef>
 #include <map>
 #include <optional>
@@ -7,6 +5,7 @@
 #include <string_view>
 #include <vector>
 
+#include <url_shortener/cli/arg_coercion.hpp>
 #include <url_shortener/commands/args_builder.hpp>
 
 namespace url_shortener::cli
@@ -23,10 +22,10 @@ using commands::ArgType;
  * `[a-z][a-z0-9_]*`.
  *
  * Mirrors `args_builder`'s own `is_valid_name`: every catalog argument name
- * matches this, and `args_builder::add_*` throws on a name outside it. Validating
- * each name (and each dotted segment) here first turns a hostile name into a
- * `bad_name` status instead of letting it reach - and throw inside - the builder
- * (threat model T-78).
+ * matches this, and `args_builder::add_*` throws on a name outside it.
+ * Validating each name (and each dotted segment) here first turns a hostile
+ * name into a `bad_name` status instead of letting it reach - and throw inside
+ * - the builder (threat model T-78).
  *
  * @param name Candidate name or dotted segment.
  * @return `true` when @p name is non-empty, begins with `a-z`, and otherwise
@@ -38,8 +37,8 @@ bool is_valid_name(std::string_view name)
         return false;
     }
     for (const char c : name) {
-        const bool ok = (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9')
-            || c == '_';
+        const bool ok =
+            (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_';
         if (!ok) {
             return false;
         }
@@ -48,17 +47,18 @@ bool is_valid_name(std::string_view name)
 }
 
 /**
- * @brief Canonicalizes an all-digits value into a JSON integer token, or reports
- * that it is not a plain integer.
+ * @brief Canonicalizes an all-digits value into a JSON integer token, or
+ * reports that it is not a plain integer.
  *
  * Replicates the REST query coercion `canonical_integer_token`
- * (`src/http/handlers/link_handlers.cpp`) byte-for-byte so CLI and REST agree on
- * which `--arg`/query value is an integer: a value is a JSON number only when it
- * is `^[0-9]{1,18}$` (at most 18 digits, so it always fits `long long`), with
- * leading zeros stripped and a single `0` kept for an all-zero input (`007` ->
- * `7`, `00` -> `0`, decimal, never octal). Anything else - a sign, a non-digit,
- * empty, a fraction, or 19+ digits - returns `std::nullopt`, and the caller emits
- * the raw value as a JSON string so the registry rejects it as `wrong_type`.
+ * (`src/http/handlers/link_handlers.cpp`) byte-for-byte so CLI and REST agree
+ * on which `--arg`/query value is an integer: a value is a JSON number only
+ * when it is `^[0-9]{1,18}$` (at most 18 digits, so it always fits `long
+ * long`), with leading zeros stripped and a single `0` kept for an all-zero
+ * input (`007` -> `7`, `00` -> `0`, decimal, never octal). Anything else - a
+ * sign, a non-digit, empty, a fraction, or 19+ digits - returns `std::nullopt`,
+ * and the caller emits the raw value as a JSON string so the registry rejects
+ * it as `wrong_type`.
  *
  * The REST copy lives in an anonymous namespace inside a contract-C3-protected
  * handler; extracting it is outside this subtask's file set, so the identical
@@ -124,9 +124,9 @@ bool is_container(const ArgSpec* spec)
  *
  * A group collects every pair sharing one top-level name, preserving first-seen
  * order so the emitted object is deterministic. A group is either a container
- * (`is_map`, dotted entries accumulated in @ref entries) or a scalar/list (plain
- * values accumulated in @ref values); the two are mutually exclusive and a mix
- * on one name is a `duplicate_name`.
+ * (`is_map`, dotted entries accumulated in @ref entries) or a scalar/list
+ * (plain values accumulated in @ref values); the two are mutually exclusive and
+ * a mix on one name is a `duplicate_name`.
  */
 struct arg_group
 {
@@ -137,7 +137,8 @@ struct arg_group
     ///< The declaring spec, or `nullptr` for an unknown name.
     const ArgSpec* spec = nullptr;
 
-    ///< `true` when this group accumulates dotted `string_map`/`object` entries.
+    ///< `true` when this group accumulates dotted `string_map`/`object`
+    ///< entries.
     bool is_map = false;
 
     ///< Plain scalar/list values in source order (when `!is_map`).
@@ -192,7 +193,8 @@ bool coerce_args(const std::vector<ArgSpec>& specs,
                  std::string* args_json,
                  std::string* error)
 {
-    const auto fail = [error](const char* reason) {
+    const auto fail = [error](const char* reason)
+    {
         if (error != nullptr) {
             *error = reason;
         }
@@ -213,8 +215,8 @@ bool coerce_args(const std::vector<ArgSpec>& specs,
             if (group.is_map) {
                 return fail("duplicate_name");
             }
-            const bool is_list = spec != nullptr
-                && spec->type == ArgType::string_list;
+            const bool is_list =
+                spec != nullptr && spec->type == ArgType::string_list;
             if (!group.values.empty() && !is_list) {
                 return fail("duplicate_name");
             }
@@ -222,9 +224,10 @@ bool coerce_args(const std::vector<ArgSpec>& specs,
             continue;
         }
 
-        // Dotted name: the prefix must be a declared string_map/object arg, else
-        // it cannot be expressed as a literal top-level key through the builder
-        // and is rejected (bad_name). Both segments obey the name grammar.
+        // Dotted name: the prefix must be a declared string_map/object arg,
+        // else it cannot be expressed as a literal top-level key through the
+        // builder and is rejected (bad_name). Both segments obey the name
+        // grammar.
         const std::string head = pair.name.substr(0, dot);
         const std::string tail = pair.name.substr(dot + 1);
         if (!is_valid_name(head)) {
@@ -267,7 +270,8 @@ bool coerce_args(const std::vector<ArgSpec>& specs,
         if (value == "null") {
             if (spec != nullptr && spec->nullable) {
                 builder.add_null(group.key);
-            } else {
+            }
+            else {
                 builder.add_string(group.key, value);
             }
             continue;
@@ -277,18 +281,23 @@ bool coerce_args(const std::vector<ArgSpec>& specs,
         if (type == ArgType::integer) {
             if (const auto token = canonical_integer_token(value)) {
                 builder.add_raw(group.key, *token);
-            } else {
+            }
+            else {
                 builder.add_string(group.key, value);
             }
-        } else if (type == ArgType::boolean) {
+        }
+        else if (type == ArgType::boolean) {
             if (value == "true") {
                 builder.add_bool(group.key, true);
-            } else if (value == "false") {
+            }
+            else if (value == "false") {
                 builder.add_bool(group.key, false);
-            } else {
+            }
+            else {
                 builder.add_string(group.key, value);
             }
-        } else {
+        }
+        else {
             builder.add_string(group.key, value);
         }
     }

@@ -1,10 +1,9 @@
 #define BOOST_TEST_MODULE admin_time_range_test
-#include <boost/test/unit_test.hpp>
-
 #include <string>
 #include <vector>
 
 #include <boost/beast/http.hpp>
+#include <boost/test/unit_test.hpp>
 
 #include "url_shortener/admin/query/time_range.hpp"
 #include "url_shortener/core/config.hpp"
@@ -13,10 +12,9 @@
 // Test type: unit (pure query-primitive parsing).
 // Scenario: the shared analytics time window (ADR 0004 §5/§7) - hour|day|week
 // buckets (minute dropped), 366-day cap, from<=to, IANA timezone syntax.
-// Boundaries: from>to, span 366 days (ok) vs 367 days (rejected), minute bucket,
-// bad timezone, lone from.
-// On failure first check: TimeRange::parse / isValidTimezoneName in
-// time_range.cpp.
+// Boundaries: from>to, span 366 days (ok) vs 367 days (rejected), minute
+// bucket, bad timezone, lone from. On failure first check: TimeRange::parse /
+// isValidTimezoneName in time_range.cpp.
 
 namespace bhttp = boost::beast::http;
 using url_shortener::admin::isValidTimezoneName;
@@ -29,8 +27,8 @@ namespace
 
 bhttp::request<bhttp::string_body> makeReq()
 {
-    bhttp::request<bhttp::string_body> r {bhttp::verb::get,
-                                          "/admin/api/v1/analytics/overview", 11};
+    bhttp::request<bhttp::string_body> r {
+        bhttp::verb::get, "/admin/api/v1/analytics/overview", 11};
     r.set(bhttp::field::host, "127.0.0.1:9000");
     return r;
 }
@@ -47,8 +45,8 @@ Parsed run(const std::vector<query_param>& params)
     ::ServerConfig config;
     const auto req = makeReq();
     Parsed out;
-    out.ok = TimeRange::parse(params, req, config, false, &out.range,
-                              &out.error);
+    out.ok =
+        TimeRange::parse(params, req, config, false, &out.range, &out.error);
     return out;
 }
 
@@ -64,8 +62,7 @@ BOOST_AUTO_TEST_CASE(absent_is_ok_and_not_present)
 
 BOOST_AUTO_TEST_CASE(valid_range_and_bucket)
 {
-    const auto r =
-        run({{"from", "1000"}, {"to", "2000"}, {"bucket", "day"}});
+    const auto r = run({{"from", "1000"}, {"to", "2000"}, {"bucket", "day"}});
     BOOST_REQUIRE(r.ok);
     BOOST_TEST(r.range.present);
     BOOST_TEST(r.range.from == 1000);
@@ -93,13 +90,12 @@ BOOST_AUTO_TEST_CASE(from_after_to_rejected)
 BOOST_AUTO_TEST_CASE(span_cap_boundary)
 {
     // Exactly 366 days is allowed.
-    const auto ok = run({{"from", "0"},
-                         {"to", std::to_string(k_admin_max_range_seconds)}});
+    const auto ok =
+        run({{"from", "0"}, {"to", std::to_string(k_admin_max_range_seconds)}});
     BOOST_TEST(ok.ok);
     // One second over is rejected.
-    const auto over =
-        run({{"from", "0"},
-             {"to", std::to_string(k_admin_max_range_seconds + 1)}});
+    const auto over = run(
+        {{"from", "0"}, {"to", std::to_string(k_admin_max_range_seconds + 1)}});
     BOOST_TEST(!over.ok);
 }
 

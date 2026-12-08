@@ -27,10 +27,9 @@ namespace
 scan_result parse(const args_builder& b)
 {
     scan_result r = scan_object(b.str());
-    BOOST_REQUIRE_MESSAGE(r.ok,
-                          "scan_object rejected builder output '" << b.str()
-                                                                  << "': "
-                                                                  << r.error);
+    BOOST_REQUIRE_MESSAGE(
+        r.ok,
+        "scan_object rejected builder output '" << b.str() << "': " << r.error);
     return r;
 }
 

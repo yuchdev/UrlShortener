@@ -3,30 +3,30 @@
 //
 // Type: integration (real SQLite admin store; the tracking worker and the auth
 // broker contend on the one admin_auth.db single-writer lock through separate
-// connections). Scenario: with the BoundedTrackingQueue saturated and the worker
-// writing continuously, an admin login (session insert + auth_audit_log append)
-// still succeeds within a bounded time and its audit row persists - proving the
-// worker drops/yields under contention (short busy_timeout + batched drain) and
-// never starves auth writes. On failure first check: the worker's busy_timeout /
-// batch / flush bounds and AdminAuthStore's 5s session busy_timeout.
+// connections). Scenario: with the BoundedTrackingQueue saturated and the
+// worker writing continuously, an admin login (session insert + auth_audit_log
+// append) still succeeds within a bounded time and its audit row persists -
+// proving the worker drops/yields under contention (short busy_timeout +
+// batched drain) and never starves auth writes. On failure first check: the
+// worker's busy_timeout / batch / flush bounds and AdminAuthStore's 5s session
+// busy_timeout.
 
 #define BOOST_TEST_MODULE tracking_flood_vs_admin_login
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <filesystem>
 #include <string>
 #include <thread>
 
 #include <boost/test/unit_test.hpp>
-
 #include <soci/soci.h>
-
-#include <filesystem>
 
 #if !defined(_WIN32)
 #    include <unistd.h>
 #endif
 
+#include "../../unit/admin/support/tracking_worker_harness.hpp"
 #include "url_shortener/admin/service/admin_auth_store.hpp"
 #include "url_shortener/analytics/identity_hasher.hpp"
 #include "url_shortener/core/clock.hpp"
@@ -47,8 +47,6 @@
 #include "url_shortener/tracking/bounded_tracking_queue.hpp"
 #include "url_shortener/tracking/tracking_ingest_worker.hpp"
 
-#include "../../unit/admin/support/tracking_worker_harness.hpp"
-
 using namespace url_shortener;
 namespace fs = std::filesystem;
 
@@ -61,7 +59,7 @@ BOOST_AUTO_TEST_CASE(admin_login_succeeds_under_tracking_flood)
 #if !defined(_WIN32)
                    + std::to_string(::getpid())
 #endif
-          );
+        );
     fs::remove_all(dir);
     fs::create_directories(dir);
 
@@ -77,10 +75,9 @@ BOOST_AUTO_TEST_CASE(admin_login_succeeds_under_tracking_flood)
     PasswordHasher hasher;
     TokenGenerator tokengen;
     AuthAuditLogRepository audit {store.session()};
-    AuthBrokerService broker {users,   sessions, hasher,
-                              tokengen, audit,   std::chrono::hours(8)};
-    users.createUser("admin", hasher.hashPassword("secret"),
-                     ControlSet::Admin);
+    AuthBrokerService broker {
+        users, sessions, hasher, tokengen, audit, std::chrono::hours(8)};
+    users.createUser("admin", hasher.hashPassword("secret"), ControlSet::Admin);
 
     long long audit_before = 0;
     store.session() << "SELECT COUNT(*) FROM auth_audit_log",
@@ -116,16 +113,19 @@ BOOST_AUTO_TEST_CASE(admin_login_succeeds_under_tracking_flood)
     // Producer: saturate the queue continuously from another thread.
     std::atomic<bool> flooding {true};
     std::atomic<int> counter {0};
-    std::thread producer([&] {
-        while (flooding.load()) {
-            const int n = counter.fetch_add(1);
-            queue.try_enqueue(tracking_test::makeItem(
-                "live", "thumbmark",
-                tracking_test::makePayload("fp-vis-" + std::to_string(n),
-                                           "fp-print-" + std::to_string(n)),
-                "203.0.113.5"));
-        }
-    });
+    std::thread producer(
+        [&]
+        {
+            while (flooding.load()) {
+                const int n = counter.fetch_add(1);
+                queue.try_enqueue(tracking_test::makeItem(
+                    "live",
+                    "thumbmark",
+                    tracking_test::makePayload("fp-vis-" + std::to_string(n),
+                                               "fp-print-" + std::to_string(n)),
+                    "203.0.113.5"));
+            }
+        });
 
     // Under the flood, perform several admin logins. Each must succeed within a
     // bounded time (well under the 5s session busy_timeout).

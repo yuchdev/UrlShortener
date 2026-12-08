@@ -1,6 +1,4 @@
 #define BOOST_TEST_MODULE admin_mutation_route_test
-#include <boost/test/unit_test.hpp>
-
 #include <chrono>
 #include <cstddef>
 #include <memory>
@@ -9,6 +7,7 @@
 #include <vector>
 
 #include <boost/beast/http.hpp>
+#include <boost/test/unit_test.hpp>
 
 #include "url_shortener/admin/http/admin_command_endpoints.hpp"
 #include "url_shortener/admin/http/admin_list_route.hpp"
@@ -60,8 +59,8 @@ commands::CommandDescriptor updateCmd()
     ArgSpec tags;
     tags.name = "tags";
     tags.type = ArgType::string_list;
-    // Production-like caps (mirrors link.update): the ArgSpec item limit, not the
-    // body byte cap, is what rejects a huge-but-small-bytes tag array.
+    // Production-like caps (mirrors link.update): the ArgSpec item limit, not
+    // the body byte cap, is what rejects a huge-but-small-bytes tag array.
     tags.max_items = 4096;
     tags.max_length = 65536;
     ArgSpec metadata;
@@ -70,11 +69,12 @@ commands::CommandDescriptor updateCmd()
     metadata.max_items = 4096;
     metadata.max_length = 65536;
     d.args = {slug, enabled, tags, metadata};
-    d.handler = [](commands::CommandContext&, const commands::ArgsView& a) {
+    d.handler = [](commands::CommandContext&, const commands::ArgsView& a)
+    {
         commands::CommandResult r;
         r.audit_target = a.get_string("slug").value_or("");
-        std::string out = "{\"slug\":\"" + a.get_string("slug").value_or("")
-            + "\"";
+        std::string out =
+            "{\"slug\":\"" + a.get_string("slug").value_or("") + "\"";
         if (a.has("enabled")) {
             out += ",\"enabled\":";
             out += a.get_bool("enabled").value_or(false) ? "true" : "false";
@@ -387,5 +387,6 @@ BOOST_AUTO_TEST_CASE(registration_rejects_bad_descriptors)
     zero_cap.path = "/admin/api/v1/c/{slug}";
     zero_cap.command = "test.update";
     zero_cap.max_body_bytes = 0;
-    BOOST_CHECK_THROW(ep.registerMutationRoute(zero_cap), std::invalid_argument);
+    BOOST_CHECK_THROW(ep.registerMutationRoute(zero_cap),
+                      std::invalid_argument);
 }

@@ -1,8 +1,7 @@
 #define BOOST_TEST_MODULE admin_user_commands_test
-#include <boost/test/unit_test.hpp>
-
 #include <string>
 
+#include <boost/test/unit_test.hpp>
 #include <soci/soci.h>
 #include <soci/sqlite3/soci-sqlite3.h>
 
@@ -43,12 +42,15 @@ void createSchema(soci::session& db)
     db << "CREATE TABLE app_users ("
           "id TEXT PRIMARY KEY, username TEXT NOT NULL UNIQUE, password_hash "
           "TEXT NOT NULL, control_set TEXT NOT NULL CHECK(control_set "
-          "IN('admin','user')), is_active INTEGER NOT NULL DEFAULT 1, created_at "
-          "INTEGER NOT NULL, updated_at INTEGER NOT NULL, last_login_at INTEGER "
+          "IN('admin','user')), is_active INTEGER NOT NULL DEFAULT 1, "
+          "created_at "
+          "INTEGER NOT NULL, updated_at INTEGER NOT NULL, last_login_at "
+          "INTEGER "
           "NULL)";
     db << "CREATE TABLE auth_audit_log (id TEXT PRIMARY KEY, client_id TEXT "
           "NULL, username TEXT NULL, user_id TEXT NULL, action TEXT NOT NULL, "
-          "result TEXT NOT NULL, reason TEXT NULL, created_at INTEGER NOT NULL)";
+          "result TEXT NOT NULL, reason TEXT NULL, created_at INTEGER NOT "
+          "NULL)";
     db << "CREATE TABLE auth_sessions (id TEXT PRIMARY KEY, user_id TEXT NOT "
           "NULL, token_hash TEXT NOT NULL, client_id TEXT NULL, created_at "
           "INTEGER NOT NULL, last_used_at INTEGER NULL, expires_at INTEGER "
@@ -119,9 +121,10 @@ BOOST_AUTO_TEST_CASE(create_list_roundtrip_summary_shape)
     BOOST_TEST(created.result_json.find("\"id\"") == std::string::npos);
 
     BOOST_REQUIRE(
-        f.run("user.create",
-              "{\"username\":\"admin2\",\"password\":\"another pass1\",\"role\":"
-              "\"admin\"}")
+        f.run(
+             "user.create",
+             "{\"username\":\"admin2\",\"password\":\"another pass1\",\"role\":"
+             "\"admin\"}")
             .ok);
 
     const CommandResponse listed = f.run("user.list", "{}");
@@ -139,7 +142,8 @@ BOOST_AUTO_TEST_CASE(create_rejects_bad_role_and_unknown_member)
         "{\"username\":\"viewer2\",\"password\":\"correct horse1\",\"role\":"
         "\"superadmin\"}");
     BOOST_TEST(!bad_role.ok);
-    BOOST_CHECK(bad_role.error.code == commands::CommandErrorCode::invalid_field);
+    BOOST_CHECK(bad_role.error.code
+                == commands::CommandErrorCode::invalid_field);
 
     // Mass-assignment (T-196): an undeclared member is rejected by the ArgSpec.
     const CommandResponse extra = f.run(
@@ -153,21 +157,24 @@ BOOST_AUTO_TEST_CASE(create_rejects_bad_role_and_unknown_member)
 BOOST_AUTO_TEST_CASE(create_enforces_password_length)
 {
     Fixture f;
-    const CommandResponse too_short = f.run(
-        "user.create",
-        "{\"username\":\"viewer4\",\"password\":\"short1\",\"role\":\"admin\"}");
+    const CommandResponse too_short =
+        f.run("user.create",
+              "{\"username\":\"viewer4\",\"password\":\"short1\",\"role\":"
+              "\"admin\"}");
     BOOST_TEST(!too_short.ok);
     BOOST_CHECK(too_short.error.code
-               == commands::CommandErrorCode::invalid_field);
+                == commands::CommandErrorCode::invalid_field);
     // The value never appears in the error message (C6).
     BOOST_TEST(too_short.error.message.find("short1") == std::string::npos);
 
     const std::string long_pw(1025, 'a');
     const CommandResponse too_long =
-        f.run("user.create", "{\"username\":\"viewer5\",\"password\":\""
-                                 + long_pw + "\",\"role\":\"admin\"}");
+        f.run("user.create",
+              "{\"username\":\"viewer5\",\"password\":\"" + long_pw
+                  + "\",\"role\":\"admin\"}");
     BOOST_TEST(!too_long.ok);
-    BOOST_CHECK(too_long.error.code == commands::CommandErrorCode::invalid_field);
+    BOOST_CHECK(too_long.error.code
+                == commands::CommandErrorCode::invalid_field);
 }
 
 BOOST_AUTO_TEST_CASE(create_enforces_username_grammar)
@@ -206,19 +213,19 @@ BOOST_AUTO_TEST_CASE(duplicate_and_disabled_username_conflict)
               "{\"username\":\"dupe\",\"password\":\"correct horse1\",\"role\":"
               "\"read-only\"}")
             .ok);
-    const CommandResponse dup = f.run(
-        "user.create",
-        "{\"username\":\"dupe\",\"password\":\"correct horse1\",\"role\":"
-        "\"read-only\"}");
+    const CommandResponse dup =
+        f.run("user.create",
+              "{\"username\":\"dupe\",\"password\":\"correct horse1\",\"role\":"
+              "\"read-only\"}");
     BOOST_TEST(!dup.ok);
     BOOST_CHECK(dup.error.code == commands::CommandErrorCode::slug_conflict);
 
     // Disable then attempt reuse: a disabled username is NOT reusable.
     BOOST_REQUIRE(f.run("user.disable", "{\"username\":\"dupe\"}").ok);
-    const CommandResponse reuse = f.run(
-        "user.create",
-        "{\"username\":\"dupe\",\"password\":\"correct horse1\",\"role\":"
-        "\"read-only\"}");
+    const CommandResponse reuse =
+        f.run("user.create",
+              "{\"username\":\"dupe\",\"password\":\"correct horse1\",\"role\":"
+              "\"read-only\"}");
     BOOST_TEST(!reuse.ok);
     BOOST_CHECK(reuse.error.code == commands::CommandErrorCode::slug_conflict);
 }
@@ -227,17 +234,18 @@ BOOST_AUTO_TEST_CASE(unknown_user_is_not_found)
 {
     Fixture f;
     BOOST_CHECK(f.run("user.disable", "{\"username\":\"ghost\"}").error.code
-               == commands::CommandErrorCode::not_found);
+                == commands::CommandErrorCode::not_found);
     BOOST_CHECK(f.run("user.enable", "{\"username\":\"ghost\"}").error.code
-               == commands::CommandErrorCode::not_found);
+                == commands::CommandErrorCode::not_found);
     BOOST_CHECK(
         f.run("user.set_role", "{\"username\":\"ghost\",\"role\":\"admin\"}")
             .error.code
         == commands::CommandErrorCode::not_found);
-    BOOST_CHECK(f.run("user.reset_password",
-                     "{\"username\":\"ghost\",\"password\":\"correct horse1\"}")
-                   .error.code
-               == commands::CommandErrorCode::not_found);
+    BOOST_CHECK(
+        f.run("user.reset_password",
+              "{\"username\":\"ghost\",\"password\":\"correct horse1\"}")
+            .error.code
+        == commands::CommandErrorCode::not_found);
 }
 
 BOOST_AUTO_TEST_CASE(disable_then_enable_roundtrip)
@@ -279,14 +287,13 @@ BOOST_AUTO_TEST_CASE(last_admin_cannot_be_disabled_or_demoted)
         f.run("user.disable", "{\"username\":\"onlyadmin\"}");
     BOOST_TEST(!disable_last.ok);
     BOOST_CHECK(disable_last.error.code
-               == commands::CommandErrorCode::invalid_field);
+                == commands::CommandErrorCode::invalid_field);
 
-    const CommandResponse demote_last =
-        f.run("user.set_role",
-              "{\"username\":\"onlyadmin\",\"role\":\"read-only\"}");
+    const CommandResponse demote_last = f.run(
+        "user.set_role", "{\"username\":\"onlyadmin\",\"role\":\"read-only\"}");
     BOOST_TEST(!demote_last.ok);
     BOOST_CHECK(demote_last.error.code
-               == commands::CommandErrorCode::invalid_field);
+                == commands::CommandErrorCode::invalid_field);
 
     // With a SECOND admin, demoting the first is allowed, and then the second
     // becomes the protected last admin.
@@ -295,10 +302,9 @@ BOOST_AUTO_TEST_CASE(last_admin_cannot_be_disabled_or_demoted)
               "{\"username\":\"admin2\",\"password\":\"correct horse1\","
               "\"role\":\"admin\"}")
             .ok);
-    BOOST_REQUIRE(
-        f.run("user.set_role",
-              "{\"username\":\"onlyadmin\",\"role\":\"read-only\"}")
-            .ok);
+    BOOST_REQUIRE(f.run("user.set_role",
+                        "{\"username\":\"onlyadmin\",\"role\":\"read-only\"}")
+                      .ok);
     BOOST_TEST(!f.run("user.disable", "{\"username\":\"admin2\"}").ok);
 }
 
@@ -316,9 +322,9 @@ BOOST_AUTO_TEST_CASE(set_role_and_reset_password_happy)
     BOOST_TEST(promoted.result_json.find("\"role\":\"admin\"")
                != std::string::npos);
 
-    const CommandResponse reset = f.run(
-        "user.reset_password",
-        "{\"username\":\"viewer1\",\"password\":\"a new password2\"}");
+    const CommandResponse reset =
+        f.run("user.reset_password",
+              "{\"username\":\"viewer1\",\"password\":\"a new password2\"}");
     BOOST_REQUIRE(reset.ok);
     BOOST_TEST(reset.result_json.find("new password") == std::string::npos);
 }

@@ -1,10 +1,10 @@
-#include "url_shortener/admin/service/masking_service.hpp"
-
 #include <algorithm>
 #include <array>
 #include <chrono>
 #include <string>
 #include <utility>
+
+#include "url_shortener/admin/service/masking_service.hpp"
 
 #include "url_shortener/admin/service/analytics_value_helpers.hpp"
 #include "url_shortener/analytics/click_event.hpp"
@@ -24,17 +24,23 @@ namespace
  *
  * Raw components (canvas/audio/font/WebGL, incl. their raw-hash variants) are
  * never stored, so this is the defensive denylist @ref
- * MaskingService::stripRawFingerprintComponents removes. It is case-sensitive on
- * the lowercase snake_case names the tracking writer uses; the normalized,
+ * MaskingService::stripRawFingerprintComponents removes. It is case-sensitive
+ * on the lowercase snake_case names the tracking writer uses; the normalized,
  * allowlisted signals (e.g. `browser_family`, `bot`) are deliberately absent.
  * @param name The signal name to test.
  * @return `true` when @p name is a raw-component name.
  */
 bool is_raw_fingerprint_component(const std::string& name)
 {
-    static const std::array<const char*, 9> raw = {
-        "canvas",     "canvas_hash", "audio",     "audio_hash", "webgl",
-        "webgl_hash", "font",        "font_list", "fonts"};
+    static const std::array<const char*, 9> raw = {"canvas",
+                                                   "canvas_hash",
+                                                   "audio",
+                                                   "audio_hash",
+                                                   "webgl",
+                                                   "webgl_hash",
+                                                   "font",
+                                                   "font_list",
+                                                   "fonts"};
     for (const char* candidate : raw) {
         if (name == candidate) {
             return true;
@@ -53,8 +59,12 @@ using detail::to_epoch_seconds;
 
 MaskingService::MaskingService(const PrivacyPolicy& policy)
     : m_policy_(policy)
-    , m_click_event_columns_({"event_id", "occurred_at", "status_code", "domain",
-                              "referrer", "user_agent"})
+    , m_click_event_columns_({"event_id",
+                              "occurred_at",
+                              "status_code",
+                              "domain",
+                              "referrer",
+                              "user_agent"})
 {
 }
 
@@ -62,8 +72,8 @@ std::string MaskingService::maskIp(const std::string& coarse) const
 {
     // The stored value is already the coarse display network (coarsened at
     // ingest), so the display transform is the identity. This method is the one
-    // named choke point every IP display routes through: it never returns a full
-    // address and never an ip_hash.
+    // named choke point every IP display routes through: it never returns a
+    // full address and never an ip_hash.
     return coarse;
 }
 
@@ -71,7 +81,8 @@ void MaskingService::stripRawFingerprintComponents(
     FingerprintSignals& signals) const
 {
     signals.erase(
-        std::remove_if(signals.begin(), signals.end(),
+        std::remove_if(signals.begin(),
+                       signals.end(),
                        [](const storage::FingerprintSignal& signal)
                        { return is_raw_fingerprint_component(signal.name); }),
         signals.end());
@@ -124,9 +135,9 @@ void appendMaskedClickEventJson(std::string* out,
         }
         else if (column == "domain") {
             // Attacker-controlled: control-stripped then length-capped.
-            *out += jsonString(cap(
-                analytics::ClickEventSanitizer::StripControl(event.domain),
-                max_field_length));
+            *out += jsonString(
+                cap(analytics::ClickEventSanitizer::StripControl(event.domain),
+                    max_field_length));
         }
         else if (column == "referrer") {
             // Attacker-controlled: origin-only reduction then length-capped.

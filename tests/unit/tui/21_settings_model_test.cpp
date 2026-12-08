@@ -4,7 +4,6 @@
 #include <string>
 
 #include <boost/test/unit_test.hpp>
-
 #include <url_shortener/app/system_info.hpp>
 #include <url_shortener/commands/command_descriptor.hpp>
 #include <url_shortener/commands/envelope.hpp>
@@ -19,8 +18,8 @@
  * Type: unit (pure view-model, links url_shortener_tui_model, no FTXUI).
  * Scenario: `apply` of a full success response populates every SettingsInfo /
  *           ShortenerConfig field exactly; `default_expiry_seconds` is nullopt
- *           for JSON null and a value for a number; a failure response moves the
- *           model to `unavailable` with info reset to default and the error
+ *           for JSON null and a value for a number; a failure response moves
+ * the model to `unavailable` with info reset to default and the error
  *           message/request id captured; `read_only()` reflects the response's
  *           own `read_only`; `refresh_request()` carries no args and names the
  *           catalog's `system.info` command (permission `read`).
@@ -101,7 +100,8 @@ BOOST_AUTO_TEST_CASE(apply_success_populates_every_field)
 }
 
 // ---------------------------------------------------------------------------
-// default_expiry_seconds: JSON null -> nullopt ("never"); a number -> the value.
+// default_expiry_seconds: JSON null -> nullopt ("never"); a number -> the
+// value.
 // ---------------------------------------------------------------------------
 BOOST_AUTO_TEST_CASE(default_expiry_null_versus_number)
 {

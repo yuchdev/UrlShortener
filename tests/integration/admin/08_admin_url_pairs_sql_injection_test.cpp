@@ -1,6 +1,4 @@
 #define BOOST_TEST_MODULE admin_url_pairs_sql_injection_test
-#include <boost/test/unit_test.hpp>
-
 #include <atomic>
 #include <chrono>
 #include <filesystem>
@@ -10,6 +8,7 @@
 #include <string>
 #include <vector>
 
+#include <boost/test/unit_test.hpp>
 #include <url_shortener/app/expiring_link_cache.hpp>
 #include <url_shortener/app/link_command_service.hpp>
 #include <url_shortener/app/link_lister.hpp>
@@ -39,8 +38,8 @@
 // return zero/normal rows, and the `links` table must be intact afterwards.
 // Boundaries: `' OR '1'='1`, `'; DROP TABLE links;--`, `%`, `_`, `" OR "` in q,
 // tag and campaign; run against both the in-memory and SQLite repositories.
-// On failure first check: SqlMetadataRepository::ListLinksPage parameter binding
-// (storage/sql) and RepositoryLinkLister::list.
+// On failure first check: SqlMetadataRepository::ListLinksPage parameter
+// binding (storage/sql) and RepositoryLinkLister::list.
 
 using namespace url_shortener;
 
@@ -91,13 +90,12 @@ struct ListerFixture
               std::chrono::system_clock::time_point {}))
         , l1(std::make_shared<app::ExpiringLinkCache>(*clock,
                                                       std::chrono::seconds(0)))
-        , store(std::make_shared<app::RepositoryLinkStore>(repo, nullptr, l1,
-                                                           *clock))
+        , store(std::make_shared<app::RepositoryLinkStore>(
+              repo, nullptr, l1, *clock))
         , config(test_fakes::makeTestConfig())
     {
-        service =
-            std::make_unique<app::LinkCommandService>(*store, stats_reader,
-                                                      config);
+        service = std::make_unique<app::LinkCommandService>(
+            *store, stats_reader, config);
         lister = std::make_unique<app::RepositoryLinkLister>(repo, *service);
     }
 };
@@ -111,8 +109,8 @@ void seed(::IMetadataRepository& repo, const ManualClock& clock)
         request.target_url = "https://example.com/" + std::to_string(i);
         ::RepoError err = ::RepoError::none;
         BOOST_REQUIRE_MESSAGE(
-            repo.CreateLink(request, "id-" + std::to_string(i), clock.now(),
-                            &err),
+            repo.CreateLink(
+                request, "id-" + std::to_string(i), clock.now(), &err),
             "seed create " << i);
     }
 }
@@ -124,8 +122,8 @@ const std::vector<std::string>& payloads()
         "'; DROP TABLE links;--",
         "\" OR \"1\"=\"1",
         "1; DELETE FROM links WHERE '1'='1",
-        "%",     // SQL LIKE wildcard must not act as one here
-        "_",     // SQL LIKE single-char wildcard
+        "%",  // SQL LIKE wildcard must not act as one here
+        "_",  // SQL LIKE single-char wildcard
         "x' UNION SELECT * FROM app_users--"};
     return p;
 }

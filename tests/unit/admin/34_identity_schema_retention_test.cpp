@@ -1,11 +1,10 @@
 #define BOOST_TEST_MODULE admin_identity_schema_retention
-#include <boost/test/unit_test.hpp>
-
 #include <cstdio>
 #include <filesystem>
 #include <random>
 #include <string>
 
+#include <boost/test/unit_test.hpp>
 #include <soci/soci.h>
 #include <soci/sqlite3/soci-sqlite3.h>
 
@@ -26,7 +25,8 @@
 //   perSlugCounts become real (T-173), and run IdentityRetentionJob to delete
 //   aged tracking rows while retaining the visitor_profile summary (T-179).
 // Boundaries: idempotent re-bootstrap, below-floor disable, summary retention.
-// On failure first check: sql_identity_schema.cpp, sql_tracking_event_repository
+// On failure first check: sql_identity_schema.cpp,
+// sql_tracking_event_repository
 //   .cpp, identity_retention_job.cpp.
 
 namespace sql = url_shortener::storage::sql;
@@ -113,8 +113,8 @@ BOOST_AUTO_TEST_CASE(tracking_availability_and_counts_become_real)
     BOOST_TEST(available == true);  // >=1 row now
 
     std::map<std::string, SlugIdentityCounts> counts;
-    BOOST_REQUIRE(analytics.perSlugCounts({}, {"abx", "other"}, &counts,
-                                          &error));
+    BOOST_REQUIRE(
+        analytics.perSlugCounts({}, {"abx", "other"}, &counts, &error));
     BOOST_TEST(counts["abx"].unique_visitors == 2u);
     BOOST_TEST(counts["abx"].unique_ips == 1u);
     BOOST_TEST(counts["abx"].total_events == 2u);
@@ -144,21 +144,29 @@ BOOST_AUTO_TEST_CASE(retention_deletes_aged_tracking_keeps_summaries)
     const long long now = 100000000;  // fixed "now"
     const long long day = 86400;
     // Old (120 days) + recent (1 day) events.
-    BOOST_REQUIRE(tracking.Insert(
-        event("abx", generateIdentityId(), generateIdentityId(), "low",
-              now - 120 * day),
-        &error));
-    BOOST_REQUIRE(tracking.Insert(
-        event("abx", generateIdentityId(), generateIdentityId(), "low",
-              now - 1 * day),
-        &error));
+    BOOST_REQUIRE(tracking.Insert(event("abx",
+                                        generateIdentityId(),
+                                        generateIdentityId(),
+                                        "low",
+                                        now - 120 * day),
+                                  &error));
+    BOOST_REQUIRE(tracking.Insert(event("abx",
+                                        generateIdentityId(),
+                                        generateIdentityId(),
+                                        "low",
+                                        now - 1 * day),
+                                  &error));
 
     InMemoryAdminAuditRepository audit;
     PersistentAuditSink sink(audit,
                              url_shortener::observability::Logger("test"));
     // 90-day retention, injected clock pinned at `now`, batch of 10.
     IdentityRetentionJob job(
-        path, sink, 90, 10, [now] { return now; },
+        path,
+        sink,
+        90,
+        10,
+        [now] { return now; },
         url_shortener::observability::Logger("test"));
     const IdentityRetentionResult result = job.Run();
     BOOST_TEST(result.enabled);
@@ -188,8 +196,13 @@ BOOST_AUTO_TEST_CASE(retention_disabled_below_floor_is_noop)
                              url_shortener::observability::Logger("test"));
     // A non-positive window defensively disables the pass (defense in depth;
     // the CLI floor of 7 normally refuses this at startup).
-    IdentityRetentionJob job(path, sink, 0, 10, [] { return 1000LL; },
-                             url_shortener::observability::Logger("test"));
+    IdentityRetentionJob job(
+        path,
+        sink,
+        0,
+        10,
+        [] { return 1000LL; },
+        url_shortener::observability::Logger("test"));
     const IdentityRetentionResult result = job.Run();
     BOOST_TEST(!result.enabled);
     BOOST_TEST(result.tracking_deleted == 0u);

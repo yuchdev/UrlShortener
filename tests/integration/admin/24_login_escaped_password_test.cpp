@@ -1,12 +1,11 @@
 #define BOOST_TEST_MODULE login_escaped_password_test
-#include <boost/test/unit_test.hpp>
-
 #include <chrono>
 #include <optional>
 #include <string>
 #include <vector>
 
 #include <boost/beast/http.hpp>
+#include <boost/test/unit_test.hpp>
 #include <soci/soci.h>
 #include <soci/sqlite3/soci-sqlite3.h>
 
@@ -168,8 +167,9 @@ BOOST_AUTO_TEST_CASE(escaped_passwords_round_trip_create_then_login)
     }
 }
 
-// A hostile escaped failed-login username decodes, flows to the audit trail, and
-// is stored sanitised/bounded (control bytes stripped), never the raw escape.
+// A hostile escaped failed-login username decodes, flows to the audit trail,
+// and is stored sanitised/bounded (control bytes stripped), never the raw
+// escape.
 BOOST_AUTO_TEST_CASE(hostile_escaped_username_audited_as_sanitised_text)
 {
     Harness h;

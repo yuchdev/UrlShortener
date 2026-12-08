@@ -1,10 +1,9 @@
 #define BOOST_TEST_MODULE admin_secret_arg_test
-#include <boost/test/unit_test.hpp>
-
 #include <memory>
 #include <string>
 #include <vector>
 
+#include <boost/test/unit_test.hpp>
 #include <soci/soci.h>
 #include <soci/sqlite3/soci-sqlite3.h>
 
@@ -64,11 +63,13 @@ void createSchema(soci::session& db)
     db << "CREATE TABLE app_users (id TEXT PRIMARY KEY, username TEXT NOT NULL "
           "UNIQUE, password_hash TEXT NOT NULL, control_set TEXT NOT NULL "
           "CHECK(control_set IN('admin','user')), is_active INTEGER NOT NULL "
-          "DEFAULT 1, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, "
+          "DEFAULT 1, created_at INTEGER NOT NULL, updated_at INTEGER NOT "
+          "NULL, "
           "last_login_at INTEGER NULL)";
     db << "CREATE TABLE auth_audit_log (id TEXT PRIMARY KEY, client_id TEXT "
           "NULL, username TEXT NULL, user_id TEXT NULL, action TEXT NOT NULL, "
-          "result TEXT NOT NULL, reason TEXT NULL, created_at INTEGER NOT NULL)";
+          "result TEXT NOT NULL, reason TEXT NULL, created_at INTEGER NOT "
+          "NULL)";
     db << "CREATE TABLE auth_sessions (id TEXT PRIMARY KEY, user_id TEXT NOT "
           "NULL, token_hash TEXT NOT NULL, client_id TEXT NULL, created_at "
           "INTEGER NOT NULL, last_used_at INTEGER NULL, expires_at INTEGER "
@@ -167,7 +168,7 @@ BOOST_AUTO_TEST_CASE(secret_absent_on_success)
             has_username_name = true;
         }
     }
-    BOOST_TEST(has_password_name);   // the NAME is recorded (never the value)
+    BOOST_TEST(has_password_name);  // the NAME is recorded (never the value)
     BOOST_TEST(!has_username_name);  // addressing arg excluded (T-203)
 }
 
@@ -176,7 +177,8 @@ BOOST_AUTO_TEST_CASE(secret_absent_on_validation_failure)
     Fixture f;
     // Weak password: fails the handler's min-length policy.
     const CommandResponse r = f.run(
-        ControlSet::Admin, "user.create",
+        ControlSet::Admin,
+        "user.create",
         "{\"username\":\"viewer2\",\"password\":\"short\",\"role\":\"admin\"}");
     BOOST_TEST(!r.ok);
     BOOST_TEST(r.error.message.find("short") == std::string::npos);
@@ -202,7 +204,8 @@ BOOST_AUTO_TEST_CASE(secret_absent_on_conflict)
     Fixture f;
     const std::string secret = distinctivePassword();
     BOOST_REQUIRE(
-        f.run(ControlSet::Admin, "user.create", createArgs("dupe", "admin")).ok);
+        f.run(ControlSet::Admin, "user.create", createArgs("dupe", "admin"))
+            .ok);
     const CommandResponse r =
         f.run(ControlSet::Admin, "user.create", createArgs("dupe", "admin"));
     BOOST_TEST(!r.ok);
@@ -219,7 +222,8 @@ BOOST_AUTO_TEST_CASE(secret_absent_on_reset_password)
         f.run(ControlSet::Admin, "user.create", createArgs("viewer1", "admin"))
             .ok);
     const CommandResponse r =
-        f.run(ControlSet::Admin, "user.reset_password",
+        f.run(ControlSet::Admin,
+              "user.reset_password",
               "{\"username\":\"viewer1\",\"password\":\"" + secret + "\"}");
     BOOST_REQUIRE(r.ok);
     BOOST_TEST(r.result_json.find(secret) == std::string::npos);

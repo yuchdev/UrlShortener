@@ -1,10 +1,10 @@
-#include "url_shortener/admin/service/identity_retention_job.hpp"
-
 #include <algorithm>
 #include <chrono>
 #include <string>
 #include <utility>
 #include <vector>
+
+#include "url_shortener/admin/service/identity_retention_job.hpp"
 
 #include <soci/postgresql/soci-postgresql.h>
 #include <soci/soci.h>
@@ -39,7 +39,8 @@ std::int64_t system_now_epoch()
  */
 bool is_postgres_dsn(const std::string& dsn)
 {
-    return dsn.rfind("postgresql://", 0) == 0 || dsn.rfind("postgres://", 0) == 0
+    return dsn.rfind("postgresql://", 0) == 0
+        || dsn.rfind("postgres://", 0) == 0
         || dsn.find("host=") != std::string::npos
         || dsn.find("dbname=") != std::string::npos;
 }
@@ -102,8 +103,7 @@ bool IdentityRetentionJob::drainTable(const char* table,
             if (removed < batch_limit_) {
                 return true;
             }
-        }
-        catch (const std::exception&) {
+        } catch (const std::exception&) {
             logger_.error("identity_retention_delete_failed", {});
             return false;
         }
@@ -141,14 +141,14 @@ IdentityRetentionResult IdentityRetentionJob::Run() noexcept
         now_() - static_cast<std::int64_t>(retention_days_) * k_seconds_per_day;
     result.cutoff_epoch_s = cutoff;
 
-    const bool tracking_ok =
-        drainTable("tracking_event", "occurred_at", cutoff,
-                   &result.tracking_deleted);
-    const bool signal_ok = drainTable("fingerprint_signal", "created_at", cutoff,
-                                      &result.signal_deleted);
-    const bool regen_ok =
-        drainTable("fingerprint_regeneration_event", "occurred_at", cutoff,
-                   &result.regeneration_deleted);
+    const bool tracking_ok = drainTable(
+        "tracking_event", "occurred_at", cutoff, &result.tracking_deleted);
+    const bool signal_ok = drainTable(
+        "fingerprint_signal", "created_at", cutoff, &result.signal_deleted);
+    const bool regen_ok = drainTable("fingerprint_regeneration_event",
+                                     "occurred_at",
+                                     cutoff,
+                                     &result.regeneration_deleted);
     result.error = !(tracking_ok && signal_ok && regen_ok);
 
     // One summary row per pass, only when something was deleted (an idle system

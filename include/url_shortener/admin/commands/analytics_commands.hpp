@@ -16,14 +16,14 @@ class AdminAnalyticsService;
 /**
  * @brief Builds the `analytics.overview` command descriptor (ADR 0004 §6/§12).
  *
- * A `read`, `sync`, non-mutating command whose args are `from?`/`to?` (inclusive
- * UTC epoch seconds), `bucket?` (`hour`/`day`/`week`, default `day`), `slug?`,
- * and `link_id?`. The handler resolves the range (defaulting to the last 24
- * hours), delegates to @p service, and serializes the
+ * A `read`, `sync`, non-mutating command whose args are `from?`/`to?`
+ * (inclusive UTC epoch seconds), `bucket?` (`hour`/`day`/`week`, default
+ * `day`), `slug?`, and `link_id?`. The handler resolves the range (defaulting
+ * to the last 24 hours), delegates to @p service, and serializes the
  * `{range,totals,series}` result; a bad range maps to `invalid_field`, a
- * backing-store failure to `storage_failure`. Registered **only** into the admin
- * runtime (never the public registry), so it never leaks into the public command
- * catalog or `command.list`.
+ * backing-store failure to `storage_failure`. Registered **only** into the
+ * admin runtime (never the public registry), so it never leaks into the public
+ * command catalog or `command.list`.
  *
  * @param service The analytics service the handler delegates to; borrowed by
  * reference and must outlive the registry the descriptor is added to.
@@ -37,11 +37,12 @@ commands::CommandDescriptor makeAnalyticsOverviewDescriptor(
  * 04.0/02): the enriched URL-pair list.
  *
  * `read`, `sync`, non-mutating. Args mirror `link.list` (`status?`, `q?`,
- * `tag?`, `campaign?`, `sort?`, `order?`, `offset?`, `limit?`) plus `from?`/`to?`
- * (epoch seconds, scoping only the identity figures). The result is
- * `{items:[...],offset,limit,total,tracking{available}}`; redirect/last-redirect
- * are lifetime, identity figures and `suspicious_pct` are `0` until Tasks
- * 05.0/06.0. Registered only into the admin runtime.
+ * `tag?`, `campaign?`, `sort?`, `order?`, `offset?`, `limit?`) plus
+ * `from?`/`to?` (epoch seconds, scoping only the identity figures). The result
+ * is
+ * `{items:[...],offset,limit,total,tracking{available}}`;
+ * redirect/last-redirect are lifetime, identity figures and `suspicious_pct`
+ * are `0` until Tasks 05.0/06.0. Registered only into the admin runtime.
  * @param service The analytics service; borrowed, must outlive the registry.
  * @return The descriptor.
  */
@@ -64,8 +65,9 @@ commands::CommandDescriptor makeAnalyticsLinkDescriptor(
  * @brief Builds the `analytics.link_timeseries` command descriptor.
  *
  * `read`, `sync`. Args `slug` (required), `from?`/`to?`, `bucket?`
- * (`hour`/`day`/`week`, default `day`). Result `{buckets:[{bucket_start,count}]}`
- * zero-filled with the overview's bucket rules. Unknown slug -> `not_found`.
+ * (`hour`/`day`/`week`, default `day`). Result
+ * `{buckets:[{bucket_start,count}]}` zero-filled with the overview's bucket
+ * rules. Unknown slug -> `not_found`.
  * @param service The analytics service; borrowed, must outlive the registry.
  * @return The descriptor.
  */

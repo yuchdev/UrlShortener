@@ -24,14 +24,14 @@ namespace fingerprint
 {
 class FingerprintNormalizer;
 class SuspicionAnalyzer;
-}
+}  // namespace fingerprint
 namespace storage
 {
 class IVisitorProfileRepository;
 class IFingerprintRepository;
 class IIpAddressRepository;
 class ITrackingEventRepository;
-}
+}  // namespace storage
 
 namespace tracking
 {
@@ -58,11 +58,12 @@ enum class TrackingWorkerState
 };
 
 /**
- * @brief Count-only observability counters for the write pipeline (T-211/T-213).
+ * @brief Count-only observability counters for the write pipeline
+ * (T-211/T-213).
  *
  * Every counter is a lifetime total with a fixed meaning and **no** identifying
- * label (no peer/slug/payload/visitor id). A flood is observable from the counts
- * without any PII.
+ * label (no peer/slug/payload/visitor id). A flood is observable from the
+ * counts without any PII.
  */
 struct TrackingWorkerMetrics
 {
@@ -90,17 +91,17 @@ struct TrackingWorkerMetrics
  * tracking tables (ADR 0004 §10, amended 2026-12-04; Task 06.0 subtask 06).
  *
  * Mirrors the analytics pipeline (`BoundedClickEventQueue` + `AnalyticsWorker`)
- * but is an **independent** queue + worker over the admin identity store, so the
- * click-event hot path and the `commands__80` isolation surface are untouched. It
- * runs on its **own** `std::thread`, off the public `io_context`, and is the only
- * thing that opens/holds the write connections; the public request path never
- * touches `admin_auth.db`.
+ * but is an **independent** queue + worker over the admin identity store, so
+ * the click-event hot path and the `commands__80` isolation surface are
+ * untouched. It runs on its **own** `std::thread`, off the public `io_context`,
+ * and is the only thing that opens/holds the write connections; the public
+ * request path never touches `admin_auth.db`.
  *
  * **Batched, rate-bounded drain (D5 / G7 / T-207).** Each cycle drains at most
- * `batch_size` items into one transaction, then waits `flush_interval` before the
- * next cycle (bounding the write rate), so under a tracking flood it yields the
- * single-writer lock (the write repos' short `busy_timeout` + a single 100 ms
- * retry) and drops rather than starving admin login/session/audit writes.
+ * `batch_size` items into one transaction, then waits `flush_interval` before
+ * the next cycle (bounding the write rate), so under a tracking flood it yields
+ * the single-writer lock (the write repos' short `busy_timeout` + a single 100
+ * ms retry) and drops rather than starving admin login/session/audit writes.
  *
  * **Hash-only, server-side (G1 / T-206).** Every stored `*_hash` is computed by
  * `analytics::IdentityHasher` from the raw values the normalizer extracted; no
@@ -125,9 +126,9 @@ public:
     static constexpr std::chrono::milliseconds k_retry_backoff {100};
 
     ///< Minimum time the worker yields the shared single-writer lock after a
-    ///< batch that **filled completely** (`drained == batch_size` — there was at
-    ///< least a whole batch of work waiting, i.e. sustained load, exactly the
-    ///< admin-login starvation condition; D5 / T-207). A full batch is the
+    ///< batch that **filled completely** (`drained == batch_size` — there was
+    ///< at least a whole batch of work waiting, i.e. sustained load, exactly
+    ///< the admin-login starvation condition; D5 / T-207). A full batch is the
     ///< non-racy signal; a post-drain queue-depth sample can momentarily read 0
     ///< under a flood and is not used (see @ref next_wait_interval).
     ///<
@@ -141,13 +142,13 @@ public:
     ///< as small as 1 ms); a 5 ms configured interval would otherwise leave a
     ///< window far shorter than the busy handler's sleep and starve logins.
     ///< Applied ONLY under contention: a batch that drained the queue uses the
-    ///< configured `flush_interval` unchanged, so light-load ingestion (e.g. the
-    ///< Playwright 50 ms backend) is never slowed.
+    ///< configured `flush_interval` unchanged, so light-load ingestion (e.g.
+    ///< the Playwright 50 ms backend) is never slowed.
     static constexpr std::chrono::milliseconds k_min_contended_yield {250};
 
     /**
-     * @brief Computes the inter-batch yield duration from the configured cadence
-     * and whether the batch left work behind (D5 / T-207).
+     * @brief Computes the inter-batch yield duration from the configured
+     * cadence and whether the batch left work behind (D5 / T-207).
      *
      * This is the pure, side-effect-free core of the write-rate bound, exposed
      * as a static so it can be pinned deterministically by a unit test without
@@ -156,10 +157,10 @@ public:
      * @param under_sustained_load `true` when the batch drained a full
      * `batch_size` (there was at least a whole batch of work waiting — the
      * sustained-load / starvation condition). @ref run derives this from
-     * @ref flush_once's drained count rather than sampling the queue depth after
-     * the batch: a full batch is a non-racy signal, whereas a post-drain depth
-     * sample can momentarily read 0 under a flood (producer briefly descheduled)
-     * and wrongly pick the short cadence.
+     * @ref flush_once's drained count rather than sampling the queue depth
+     * after the batch: a full batch is a non-racy signal, whereas a post-drain
+     * depth sample can momentarily read 0 under a flood (producer briefly
+     * descheduled) and wrongly pick the short cadence.
      * @return @p flush_interval when the batch did not fill (light load);
      * otherwise `max(flush_interval, k_min_contended_yield)` so a contended
      * cadence always yields at least @ref k_min_contended_yield regardless of
@@ -228,16 +229,16 @@ public:
     TrackingWorkerState state() const noexcept;
 
     /**
-     * @brief Drains and processes one batch synchronously (test seam; same shape
-     * as `AnalyticsWorker::FlushOnce`).
+     * @brief Drains and processes one batch synchronously (test seam; same
+     * shape as `AnalyticsWorker::FlushOnce`).
      *
      * Dequeues up to `batch_size` items (blocking up to `flush_interval` total
-     * for the first), processes each through the per-item pipeline, and returns.
-     * A no-op when nothing was dequeued before the deadline.
-     * @return The number of items drained and processed this cycle (`0` when the
-     * deadline elapsed with an empty queue, up to `batch_size`). @ref run uses a
-     * full-batch return (`== batch_size`) as the non-racy sustained-load signal
-     * for @ref next_wait_interval.
+     * for the first), processes each through the per-item pipeline, and
+     * returns. A no-op when nothing was dequeued before the deadline.
+     * @return The number of items drained and processed this cycle (`0` when
+     * the deadline elapsed with an empty queue, up to `batch_size`). @ref run
+     * uses a full-batch return (`== batch_size`) as the non-racy sustained-load
+     * signal for @ref next_wait_interval.
      */
     std::size_t flush_once();
 
@@ -248,7 +249,8 @@ public:
     TrackingWorkerMetrics& metrics() noexcept;
 
 private:
-    /** @brief Background loop: calls @ref flush_once until stopped and drained. */
+    /** @brief Background loop: calls @ref flush_once until stopped and drained.
+     */
     void run();
 
     /**
@@ -260,10 +262,10 @@ private:
      * worker holds no write connection or open transaction, so admin
      * login/session/audit writes always get a window to acquire the lock even
      * when the ingest queue stays saturated under a flood. Without it the drain
-     * loop would re-acquire the writer back-to-back and starve auth for its full
-     * `busy_timeout`. @ref run passes @ref next_wait_interval so the window is at
-     * least @ref k_min_contended_yield whenever the batch left the queue
-     * non-empty. The wait is sliced so @ref stop stays responsive.
+     * loop would re-acquire the writer back-to-back and starve auth for its
+     * full `busy_timeout`. @ref run passes @ref next_wait_interval so the
+     * window is at least @ref k_min_contended_yield whenever the batch left the
+     * queue non-empty. The wait is sliced so @ref stop stays responsive.
      * @param wait The target wait duration for this cycle.
      */
     void wait_between_batches(std::chrono::milliseconds wait);
@@ -276,15 +278,17 @@ private:
      * The per-repository calls already map expected failures to `bool` + a
      * values-free `*error`; this guard additionally contains any unexpected
      * throw (e.g. an identity-id generation or hashing failure) at the item
-     * boundary by counting a backend-fail drop and logging a values-free reason.
+     * boundary by counting a backend-fail drop and logging a values-free
+     * reason.
      * @param item The dequeued ingest item.
      */
     void process_one_guarded(const TrackingIngestItem& item);
 
     /**
      * @brief Processes one dequeued item end-to-end (resolve → normalize →
-     * hash → score → persist); best-effort, drops on any failure. May throw only
-     * on an unexpected error; callers invoke it through @ref process_one_guarded.
+     * hash → score → persist); best-effort, drops on any failure. May throw
+     * only on an unexpected error; callers invoke it through @ref
+     * process_one_guarded.
      * @param item The dequeued ingest item.
      */
     void process_one(const TrackingIngestItem& item);

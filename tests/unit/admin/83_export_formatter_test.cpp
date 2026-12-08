@@ -1,9 +1,9 @@
 #define BOOST_TEST_MODULE admin_export_formatter
-#include <boost/test/unit_test.hpp>
-
 #include <chrono>
 #include <string>
 #include <vector>
+
+#include <boost/test/unit_test.hpp>
 
 #include "url_shortener/admin/service/export_formatter.hpp"
 #include "url_shortener/admin/service/masking_service.hpp"
@@ -11,14 +11,16 @@
 #include "url_shortener/analytics/click_event.hpp"
 
 // Test type: unit (the CSV/JSON export formatter free functions).
-// Scenario: exportCsvField neutralises a spreadsheet-formula-leading cell with a
+// Scenario: exportCsvField neutralises a spreadsheet-formula-leading cell with
+// a
 //   single leading apostrophe ON TOP of RFC-4180 quoting (T-223); the analytics
 //   row/header shape is stable; the events CSV columns are exactly
-//   MaskingService::clickEventColumns (no *_hash), numeric cells are bare, and a
-//   slug label is appended only for a slug-less dump.
+//   MaskingService::clickEventColumns (no *_hash), numeric cells are bare, and
+//   a slug label is appended only for a slug-less dump.
 // Boundaries: each formula-lead char (= + - @ TAB CR), embedded quote/comma,
 //   empty cell, with_slug on/off.
-// On failure first check: export_formatter.cpp (exportCsvField / event_column_value).
+// On failure first check: export_formatter.cpp (exportCsvField /
+// event_column_value).
 
 using url_shortener::admin::analyticsCsvHeader;
 using url_shortener::admin::analyticsCsvRow;
@@ -43,8 +45,8 @@ ClickEvent make_event()
 {
     ClickEvent event;
     event.event_id = "evt-1";
-    event.occurred_at =
-        std::chrono::system_clock::time_point {std::chrono::seconds(1700000000)};
+    event.occurred_at = std::chrono::system_clock::time_point {
+        std::chrono::seconds(1700000000)};
     event.slug = "promo";
     event.domain = "example.com";
     event.status_code = 301;
@@ -109,8 +111,9 @@ BOOST_AUTO_TEST_CASE(events_csv_columns_match_masking_and_omit_hash)
     const MaskingService masking = make_masking();
     const std::string header = eventsCsvHeader(masking, /*with_slug=*/false);
     // Header equals the masking column allowlist, in order, with no hash.
-    BOOST_TEST(header
-               == "event_id,occurred_at,status_code,domain,referrer,user_agent\n");
+    BOOST_TEST(
+        header
+        == "event_id,occurred_at,status_code,domain,referrer,user_agent\n");
     BOOST_TEST(header.find("hash") == std::string::npos);
 
     const ClickEvent event = make_event();
@@ -119,8 +122,9 @@ BOOST_AUTO_TEST_CASE(events_csv_columns_match_masking_and_omit_hash)
     // No hash leaks into a data row, and numeric cells are bare.
     BOOST_TEST(row.find("DEADBEEFHASH") == std::string::npos);
     BOOST_TEST(row.find("hash") == std::string::npos);
-    BOOST_TEST(row.find("1700000000") != std::string::npos);  // occurred_at bare
-    BOOST_TEST(row.find("301") != std::string::npos);         // status bare
+    BOOST_TEST(row.find("1700000000")
+               != std::string::npos);  // occurred_at bare
+    BOOST_TEST(row.find("301") != std::string::npos);  // status bare
 }
 
 BOOST_AUTO_TEST_CASE(slug_less_dump_appends_a_slug_column)

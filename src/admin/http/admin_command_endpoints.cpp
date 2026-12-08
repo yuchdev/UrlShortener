@@ -1,5 +1,3 @@
-#include "url_shortener/admin/http/admin_command_endpoints.hpp"
-
 #include <algorithm>
 #include <array>
 #include <cctype>
@@ -12,6 +10,8 @@
 #include <unordered_set>
 #include <utility>
 
+#include "url_shortener/admin/http/admin_command_endpoints.hpp"
+
 #include <openssl/crypto.h>
 
 #include "url_shortener/admin/query/admin_filter_parser.hpp"
@@ -21,7 +21,6 @@
 #include "url_shortener/admin/query/time_range.hpp"
 #include "url_shortener/admin/service/persistent_audit_sink.hpp"
 #include "url_shortener/analytics/client_id_hasher.hpp"
-#include "url_shortener/storage/admin_audit_record.hpp"
 #include "url_shortener/commands/args_builder.hpp"
 #include "url_shortener/commands/command_registry.hpp"
 #include "url_shortener/commands/envelope.hpp"
@@ -33,6 +32,7 @@
 #include "url_shortener/http/query_params.hpp"
 #include "url_shortener/http/request_handlers.hpp"
 #include "url_shortener/security/username_grammar.hpp"
+#include "url_shortener/storage/admin_audit_record.hpp"
 #include "url_shortener/storage/identity_id.hpp"
 #include "url_shortener/storage/inmemory/in_memory_rate_limiter.hpp"
 
@@ -91,8 +91,8 @@ const std::vector<AdminPathTokenKind>& adminPathTokenKinds()
                  && security::isCanonicalUsername(value);
          }},
         // Task 05.0: the identity surrogate id (`^[0-9a-f]{32}$`). A
-        // client-supplied full 64-hex hash fails the length check, so a hash can
-        // never be used as an `{id}` path value (T-168/T-170).
+        // client-supplied full 64-hex hash fails the length check, so a hash
+        // can never be used as an `{id}` path value (T-168/T-170).
         {"id",
          [](const std::string& value)
          { return storage::isValidIdentityId(value); }},
@@ -116,8 +116,8 @@ const AdminPathTokenKind* findTokenKind(std::string_view name)
 }
 
 ///< Upper bound on the number of query parameters a route accepts, bounding
-///< per-request work on hostile input (the whole target is already length-capped
-///< at the session layer).
+///< per-request work on hostile input (the whole target is already
+///< length-capped at the session layer).
 constexpr std::size_t k_max_query_params = 32;
 
 ///< The four time-range keys a time-range-enabled route additionally accepts.
@@ -138,10 +138,11 @@ constexpr const char* k_exports_prefix = "/admin/api/v1/exports/";
  *
  * The export-result route accepts only this shape; any other trailing segment
  * (e.g. the `analytics`/`url-pairs`/`redirect-events` POST-only path tails) is
- * not a job id, so a `GET /exports/<tail>` on them falls through to the job-route
- * method allowlist (`405`) rather than the bespoke result read. A malformed id
- * can never be in the ownership registry, so it would answer `not_found`
- * anyway; refusing it here keeps the two POST tails answering `405` on `GET`.
+ * not a job id, so a `GET /exports/<tail>` on them falls through to the
+ * job-route method allowlist (`405`) rather than the bespoke result read. A
+ * malformed id can never be in the ownership registry, so it would answer
+ * `not_found` anyway; refusing it here keeps the two POST tails answering `405`
+ * on `GET`.
  * @param value The decoded trailing path segment.
  * @return `true` when @p value is `j-` followed by one or more ASCII digits.
  */
@@ -180,8 +181,9 @@ long long leadingResultRowCount(const std::string& result_raw)
     long long value = 0;
     bool any = false;
     // Bound the accumulation well under `long long` overflow; a result at the
-    // 1 MiB inline cap holds far fewer than 10^15 rows, so the guard never trips
-    // on a legitimate body and simply stops reading on a hostile run of digits.
+    // 1 MiB inline cap holds far fewer than 10^15 rows, so the guard never
+    // trips on a legitimate body and simply stops reading on a hostile run of
+    // digits.
     while (i < result_raw.size() && result_raw[i] >= '0' && result_raw[i] <= '9'
            && value < 1'000'000'000'000'000LL)
     {
@@ -298,13 +300,15 @@ bool parseAcceptedParams(std::string_view query,
     std::unordered_set<std::string> seen;
     for (const http::query_param& param : *params) {
         if (!seen.insert(param.name).second) {
-            *error = invalid(req, config, is_tls,
+            *error = invalid(req,
+                             config,
+                             is_tls,
                              "duplicate query parameter: " + param.name);
             return false;
         }
         if (accepted.count(param.name) == 0) {
-            *error = invalid(req, config, is_tls,
-                             "unknown query parameter: " + param.name);
+            *error = invalid(
+                req, config, is_tls, "unknown query parameter: " + param.name);
             return false;
         }
     }
@@ -385,9 +389,9 @@ std::size_t countParamSegments(std::string_view path)
  * Segment counts must be equal (a trailing slash therefore does not match a
  * template with no trailing slash); every literal segment must compare equal by
  * exact string; the one `{...}` segment is captured. The captured segment must
- * be **non-empty** for a match (an empty capture — e.g. from a trailing slash in
- * a same-count template — is treated as no match, so the caller falls through to
- * the terminal `404`). No decoding/validation happens here (that is
+ * be **non-empty** for a match (an empty capture — e.g. from a trailing slash
+ * in a same-count template — is treated as no match, so the caller falls
+ * through to the terminal `404`). No decoding/validation happens here (that is
  * @ref AdminCommandEndpoints::decodeSlugSegment).
  * @param template_path The route's template path (one `{...}` segment).
  * @param request_segments The request path's segments.
@@ -411,8 +415,8 @@ bool matchTemplate(std::string_view template_path,
         if (isParamSegment(template_segments[i])) {
             capture = request_segments[i];
             // The token kind is the inner text of the `{...}` segment.
-            kind = template_segments[i].substr(
-                1, template_segments[i].size() - 2);
+            kind =
+                template_segments[i].substr(1, template_segments[i].size() - 2);
             continue;
         }
         if (template_segments[i] != request_segments[i]) {
@@ -532,11 +536,12 @@ http::BeastResponse methodNotAllowed(const http::BeastRequest& req,
 
 }  // namespace
 
-AdminCommandEndpoints::AdminCommandEndpoints(commands::CommandRegistry& registry,
-                                             const AdminConfig& admin,
-                                             const IClock& clock,
-                                             PersistentAuditSink* audit_sink,
-                                             std::string ip_hash_salt)
+AdminCommandEndpoints::AdminCommandEndpoints(
+    commands::CommandRegistry& registry,
+    const AdminConfig& admin,
+    const IClock& clock,
+    PersistentAuditSink* audit_sink,
+    std::string ip_hash_salt)
     : registry_(registry)
     , route_limiter_(std::make_unique<InMemoryRateLimiter>(clock))
     , mutation_limiter_(std::make_unique<InMemoryRateLimiter>(clock))
@@ -551,8 +556,8 @@ AdminCommandEndpoints::AdminCommandEndpoints(commands::CommandRegistry& registry
     , audit_sink_(audit_sink)
     , ip_hash_salt_(std::move(ip_hash_salt))
 {
-    // Owned here (held by unique_ptr so this object stays move-constructible for
-    // the router builder); records each export job's owner/permission (D3).
+    // Owned here (held by unique_ptr so this object stays move-constructible
+    // for the router builder); records each export job's owner/permission (D3).
     export_jobs_ = std::make_unique<ExportJobRegistry>();
     // Built-in routes. Task 02.0: the URL-pair list route.
     registerListRoute(urlPairsListRoute());
@@ -563,8 +568,9 @@ AdminCommandEndpoints::AdminCommandEndpoints(commands::CommandRegistry& registry
     registerObjectRoute(urlPairDetailRoute());
     registerMutationRoute(urlPairUpdateRoute());
     // Task 04.0/02: the per-link analytics routes (enriched list + the five
-    // per-link template reads). Exact routes win over templates, so the enriched
-    // list `/analytics/links` is registered before the `{slug}` detail template.
+    // per-link template reads). Exact routes win over templates, so the
+    // enriched list `/analytics/links` is registered before the `{slug}` detail
+    // template.
     registerListRoute(analyticsLinksListRoute());
     registerObjectRoute(analyticsLinkDetailRoute());
     registerObjectRoute(analyticsLinkTimeseriesRoute());
@@ -580,16 +586,18 @@ AdminCommandEndpoints::AdminCommandEndpoints(commands::CommandRegistry& registry
     registerMutationRoute(consoleUserResetPasswordRoute());
     registerMutationRoute(consoleUserDisableRoute());
     registerMutationRoute(consoleUserEnableRoute());
-    // Task 05.0: the identity explorer (`visitor.*`). These routes belong to the
-    // identity rate class (tighter budget + values-free read audit). Exact
-    // `/visitor-profiles` wins over the `/{id}` and `/{id}/{relation}` templates.
+    // Task 05.0: the identity explorer (`visitor.*`). These routes belong to
+    // the identity rate class (tighter budget + values-free read audit). Exact
+    // `/visitor-profiles` wins over the `/{id}` and `/{id}/{relation}`
+    // templates.
     registerListRoute(visitorProfilesListRoute());
     registerObjectRoute(visitorProfileDetailRoute());
     for (AdminListRoute& route : visitorProfileRelatedRoutes()) {
         registerListRoute(std::move(route));
     }
-    // Task 05.0 subtask 02: the fingerprint and IP explorers. Same identity rate
-    // class + `{id}` token + values-free read audit as the visitor routes. Exact
+    // Task 05.0 subtask 02: the fingerprint and IP explorers. Same identity
+    // rate class + `{id}` token + values-free read audit as the visitor routes.
+    // Exact
     // `/fingerprints` and `/ips` win over their `/{id}` and `/{id}/{relation}`
     // templates.
     registerListRoute(fingerprintsListRoute());
@@ -618,26 +626,26 @@ void AdminCommandEndpoints::requireUniqueRoute(bhttp::verb method,
 {
     for (const AdminListRoute& route : list_routes_) {
         if (route.method == method && route.path == path) {
-            throw std::invalid_argument(
-                "admin route already registered: " + path);
+            throw std::invalid_argument("admin route already registered: "
+                                        + path);
         }
     }
     for (const AdminObjectRoute& route : object_routes_) {
         if (route.method == method && route.path == path) {
-            throw std::invalid_argument(
-                "admin route already registered: " + path);
+            throw std::invalid_argument("admin route already registered: "
+                                        + path);
         }
     }
     for (const AdminMutationRoute& route : mutation_routes_) {
         if (route.method == method && route.path == path) {
-            throw std::invalid_argument(
-                "admin route already registered: " + path);
+            throw std::invalid_argument("admin route already registered: "
+                                        + path);
         }
     }
     for (const AdminJobRoute& route : job_routes_) {
         if (route.method == method && route.path == path) {
-            throw std::invalid_argument(
-                "admin route already registered: " + path);
+            throw std::invalid_argument("admin route already registered: "
+                                        + path);
         }
     }
 }
@@ -711,13 +719,14 @@ void AdminCommandEndpoints::registerListRoute(AdminListRoute route)
         }
         // A list route forwards filters through the shared AdminFilter parser /
         // adminFilterValue (unlike object routes, which read the raw query
-        // value). A declared filter whose param the parser cannot supply would be
-        // silently dropped at request time (the translator's adminFilterValue
-        // returns nullptr), so fail fast here instead: every list filter param
-        // MUST be a recognized AdminFilter vocabulary name (D1 "impossible by
-        // construction").
+        // value). A declared filter whose param the parser cannot supply would
+        // be silently dropped at request time (the translator's
+        // adminFilterValue returns nullptr), so fail fast here instead: every
+        // list filter param MUST be a recognized AdminFilter vocabulary name
+        // (D1 "impossible by construction").
         const std::vector<std::string>& vocab = adminFilterNames();
-        if (std::find(vocab.begin(), vocab.end(), filter.param) == vocab.end()) {
+        if (std::find(vocab.begin(), vocab.end(), filter.param) == vocab.end())
+        {
             throw std::invalid_argument(
                 "admin list route declares filter param '" + filter.param
                 + "' with no AdminFilter parser support on " + route.path);
@@ -762,7 +771,8 @@ void AdminCommandEndpoints::registerObjectRoute(AdminObjectRoute route)
             || route.bucket_arg.empty()))
     {
         throw std::invalid_argument(
-            "admin object route has a time range but an empty time-range arg on "
+            "admin object route has a time range but an empty time-range arg "
+            "on "
             + route.path);
     }
     validateRoutePath(route.path, route.path_param_arg, filter_args);
@@ -824,9 +834,10 @@ std::optional<http::BeastResponse> AdminCommandEndpoints::dispatch(
     const std::string_view path = splitTarget(req).first;
     const bhttp::verb method = req.method();
 
-    // Hash the peer ONCE per request for any identity read-audit / audit-of-audit
-    // row this dispatch may write (T-174). Empty when there is no peer or no
-    // identity salt; the raw peer is never stored and never leaves this scope.
+    // Hash the peer ONCE per request for any identity read-audit /
+    // audit-of-audit row this dispatch may write (T-174). Empty when there is
+    // no peer or no identity salt; the raw peer is never stored and never
+    // leaves this scope.
     const std::string source_ip_hash = hashPeer(peer, ip_hash_salt_);
 
     // The method allowlist for every registered shape (exact or template) whose
@@ -837,7 +848,8 @@ std::optional<http::BeastResponse> AdminCommandEndpoints::dispatch(
     std::set<bhttp::verb> allowed_methods;
     bool shape_matched = false;
 
-    // 0. Task 07.0: the bespoke audit-log read route. Handled before the generic
+    // 0. Task 07.0: the bespoke audit-log read route. Handled before the
+    // generic
     //    tables because it needs a privacy-reduced projection and a mandatory
     //    audit-of-audit write; a wrong method on this exact path is a uniform
     //    `405 + Allow: GET` like every other known shape.
@@ -845,16 +857,17 @@ std::optional<http::BeastResponse> AdminCommandEndpoints::dispatch(
         shape_matched = true;
         allowed_methods.insert(bhttp::verb::get);
         if (method == bhttp::verb::get) {
-            return runAuditListRoute(req, config, is_tls, caller, session_id,
-                                     source_ip_hash);
+            return runAuditListRoute(
+                req, config, is_tls, caller, session_id, source_ip_hash);
         }
     }
 
     // 0b. Task 08.0: the bespoke export-result read (`GET /exports/{id}`) with
-    //     the D3 ownership/permission re-check. Only a well-formed job id as the
-    //     single trailing segment is handled here; a `GET` on the POST-only
+    //     the D3 ownership/permission re-check. Only a well-formed job id as
+    //     the single trailing segment is handled here; a `GET` on the POST-only
     //     export paths (`/exports/analytics` etc.) is not a job id, so it falls
-    //     through to the job-route method allowlist below (uniform `405 + Allow`).
+    //     through to the job-route method allowlist below (uniform `405 +
+    //     Allow`).
     if (method == bhttp::verb::get
         && path.substr(0, std::string_view(k_exports_prefix).size())
             == k_exports_prefix)
@@ -864,8 +877,13 @@ std::optional<http::BeastResponse> AdminCommandEndpoints::dispatch(
         if (!tail.empty() && tail.find('/') == std::string_view::npos
             && isExportJobId(tail))
         {
-            return runExportResultRoute(std::string(tail), req, config, is_tls,
-                                        caller, session_id, source_ip_hash);
+            return runExportResultRoute(std::string(tail),
+                                        req,
+                                        config,
+                                        is_tls,
+                                        caller,
+                                        session_id,
+                                        source_ip_hash);
         }
     }
 
@@ -881,8 +899,14 @@ std::optional<http::BeastResponse> AdminCommandEndpoints::dispatch(
         shape_matched = true;
         allowed_methods.insert(route.method);
         if (method == route.method) {
-            return runListRoute(route, req, config, is_tls, caller, session_id,
-                                nullptr, source_ip_hash);
+            return runListRoute(route,
+                                req,
+                                config,
+                                is_tls,
+                                caller,
+                                session_id,
+                                nullptr,
+                                source_ip_hash);
         }
     }
     for (const AdminObjectRoute& route : object_routes_) {
@@ -892,8 +916,14 @@ std::optional<http::BeastResponse> AdminCommandEndpoints::dispatch(
         shape_matched = true;
         allowed_methods.insert(route.method);
         if (method == route.method) {
-            return runObjectRoute(route, req, config, is_tls, caller,
-                                  session_id, nullptr, source_ip_hash);
+            return runObjectRoute(route,
+                                  req,
+                                  config,
+                                  is_tls,
+                                  caller,
+                                  session_id,
+                                  nullptr,
+                                  source_ip_hash);
         }
     }
     for (const AdminMutationRoute& route : mutation_routes_) {
@@ -903,8 +933,8 @@ std::optional<http::BeastResponse> AdminCommandEndpoints::dispatch(
         shape_matched = true;
         allowed_methods.insert(route.method);
         if (method == route.method) {
-            return runMutationRoute(route, req, config, is_tls, caller,
-                                    session_id, nullptr);
+            return runMutationRoute(
+                route, req, config, is_tls, caller, session_id, nullptr);
         }
     }
     for (const AdminJobRoute& route : job_routes_) {
@@ -914,12 +944,13 @@ std::optional<http::BeastResponse> AdminCommandEndpoints::dispatch(
         shape_matched = true;
         allowed_methods.insert(route.method);
         if (method == route.method) {
-            return runJobRoute(route, req, config, is_tls, caller, session_id,
-                               source_ip_hash);
+            return runJobRoute(
+                route, req, config, is_tls, caller, session_id, source_ip_hash);
         }
     }
 
-    // 2. Template routes, matched segment-wise. Collect the method allowlist for
+    // 2. Template routes, matched segment-wise. Collect the method allowlist
+    // for
     //    every template shape that structurally matches the request path so a
     //    known-shape/wrong-method request is `405 + Allow`; a method that
     //    matches runs after the single slug decode (`400` on a hostile slug,
@@ -930,8 +961,8 @@ std::optional<http::BeastResponse> AdminCommandEndpoints::dispatch(
 
     for (const AdminListRoute& route : list_routes_) {
         if (!isTemplatePath(route.path)
-            || !matchTemplate(route.path, request_segments, &captured,
-                            &token_name))
+            || !matchTemplate(
+                route.path, request_segments, &captured, &token_name))
         {
             continue;
         }
@@ -940,18 +971,24 @@ std::optional<http::BeastResponse> AdminCommandEndpoints::dispatch(
         if (method == route.method) {
             std::string value;
             if (!decodeTokenSegment(token_name, captured, &value)) {
-                return invalid(req, config, is_tls,
-                               "invalid " + std::string(token_name));
+                return invalid(
+                    req, config, is_tls, "invalid " + std::string(token_name));
             }
             const PathCapture capture {route.path_param_arg, value};
-            return runListRoute(route, req, config, is_tls, caller, session_id,
-                                &capture, source_ip_hash);
+            return runListRoute(route,
+                                req,
+                                config,
+                                is_tls,
+                                caller,
+                                session_id,
+                                &capture,
+                                source_ip_hash);
         }
     }
     for (const AdminObjectRoute& route : object_routes_) {
         if (!isTemplatePath(route.path)
-            || !matchTemplate(route.path, request_segments, &captured,
-                            &token_name))
+            || !matchTemplate(
+                route.path, request_segments, &captured, &token_name))
         {
             continue;
         }
@@ -960,18 +997,24 @@ std::optional<http::BeastResponse> AdminCommandEndpoints::dispatch(
         if (method == route.method) {
             std::string value;
             if (!decodeTokenSegment(token_name, captured, &value)) {
-                return invalid(req, config, is_tls,
-                               "invalid " + std::string(token_name));
+                return invalid(
+                    req, config, is_tls, "invalid " + std::string(token_name));
             }
             const PathCapture capture {route.path_param_arg, value};
-            return runObjectRoute(route, req, config, is_tls, caller,
-                                  session_id, &capture, source_ip_hash);
+            return runObjectRoute(route,
+                                  req,
+                                  config,
+                                  is_tls,
+                                  caller,
+                                  session_id,
+                                  &capture,
+                                  source_ip_hash);
         }
     }
     for (const AdminMutationRoute& route : mutation_routes_) {
         if (!isTemplatePath(route.path)
-            || !matchTemplate(route.path, request_segments, &captured,
-                            &token_name))
+            || !matchTemplate(
+                route.path, request_segments, &captured, &token_name))
         {
             continue;
         }
@@ -980,12 +1023,12 @@ std::optional<http::BeastResponse> AdminCommandEndpoints::dispatch(
         if (method == route.method) {
             std::string value;
             if (!decodeTokenSegment(token_name, captured, &value)) {
-                return invalid(req, config, is_tls,
-                               "invalid " + std::string(token_name));
+                return invalid(
+                    req, config, is_tls, "invalid " + std::string(token_name));
             }
             const PathCapture capture {route.path_param_arg, value};
-            return runMutationRoute(route, req, config, is_tls, caller,
-                                    session_id, &capture);
+            return runMutationRoute(
+                route, req, config, is_tls, caller, session_id, &capture);
         }
     }
 
@@ -1008,8 +1051,8 @@ bool AdminCommandEndpoints::applyRateLimit(IRateLimiter& limiter,
 {
     // Per-session rate limit, applied after authentication and before any
     // parsing or command work. Keyed on the session id so one abusive session
-    // cannot starve others, and so the shared loopback peer address is never the
-    // key. A limit of 0 disables it.
+    // cannot starve others, and so the shared loopback peer address is never
+    // the key. A limit of 0 disables it.
     if (limit == 0) {
         return true;
     }
@@ -1022,10 +1065,9 @@ bool AdminCommandEndpoints::applyRateLimit(IRateLimiter& limiter,
         req, config, is_tls, 429, "rate_limited", "too many requests");
     // Retry-After: whole seconds until the fixed window resets, from the
     // decision's reset_at (never below 1 while the window is still open).
-    long long retry =
-        std::chrono::duration_cast<std::chrono::seconds>(decision.reset_at
-                                                         - clock_.now())
-            .count();
+    long long retry = std::chrono::duration_cast<std::chrono::seconds>(
+                          decision.reset_at - clock_.now())
+                          .count();
     if (retry < 1) {
         retry = 1;
     }
@@ -1041,9 +1083,14 @@ bool AdminCommandEndpoints::allowRequest(const std::string& session_id,
                                          http::BeastResponse* limited) const
 {
     // Admin read-route budget (security review T-150).
-    return applyRateLimit(*route_limiter_, list_rate_limit_,
-                          list_rate_window_seconds_, session_id, req, config,
-                          is_tls, limited);
+    return applyRateLimit(*route_limiter_,
+                          list_rate_limit_,
+                          list_rate_window_seconds_,
+                          session_id,
+                          req,
+                          config,
+                          is_tls,
+                          limited);
 }
 
 bool AdminCommandEndpoints::allowMutation(const std::string& session_id,
@@ -1055,9 +1102,14 @@ bool AdminCommandEndpoints::allowMutation(const std::string& session_id,
     // Separate, smaller mutation budget (T-162): keeps a read-heavy page from
     // starving an operator's write, and bounds `admin_audit_log` growth from a
     // flood of denied mutations.
-    return applyRateLimit(*mutation_limiter_, mutation_rate_limit_,
-                          mutation_rate_window_seconds_, session_id, req, config,
-                          is_tls, limited);
+    return applyRateLimit(*mutation_limiter_,
+                          mutation_rate_limit_,
+                          mutation_rate_window_seconds_,
+                          session_id,
+                          req,
+                          config,
+                          is_tls,
+                          limited);
 }
 
 http::BeastResponse AdminCommandEndpoints::runListRoute(
@@ -1075,9 +1127,14 @@ http::BeastResponse AdminCommandEndpoints::runListRoute(
     //    read budget.
     http::BeastResponse limited;
     const bool within = route.identity
-        ? applyRateLimit(*identity_limiter_, identity_rate_limit_,
-                         identity_rate_window_seconds_, session_id, req, config,
-                         is_tls, &limited)
+        ? applyRateLimit(*identity_limiter_,
+                         identity_rate_limit_,
+                         identity_rate_window_seconds_,
+                         session_id,
+                         req,
+                         config,
+                         is_tls,
+                         &limited)
         : allowRequest(session_id, req, config, is_tls, &limited);
     if (!within) {
         return limited;
@@ -1087,8 +1144,8 @@ http::BeastResponse AdminCommandEndpoints::runListRoute(
     const std::string_view query = splitTarget(req).second;
     std::vector<http::query_param> params;
     http::BeastResponse error;
-    if (!parseAcceptedParams(query, acceptedParams(route), req, config, is_tls,
-                             &params, &error))
+    if (!parseAcceptedParams(
+            query, acceptedParams(route), req, config, is_tls, &params, &error))
     {
         return error;
     }
@@ -1111,8 +1168,15 @@ http::BeastResponse AdminCommandEndpoints::runListRoute(
 
     // 3. Translate into the command args (no per-command logic here).
     commands::args_builder args;
-    if (!translator_.toListArgs(route, page, filter, time_range, req, config,
-                                is_tls, &args, &error))
+    if (!translator_.toListArgs(route,
+                                page,
+                                filter,
+                                time_range,
+                                req,
+                                config,
+                                is_tls,
+                                &args,
+                                &error))
     {
         return error;
     }
@@ -1126,8 +1190,9 @@ http::BeastResponse AdminCommandEndpoints::runListRoute(
     }
 
     // 3c. Inject the route's constant command arguments (e.g. the `relation`
-    // discriminator wired per declared `visitor.related` route). A constant never
-    // collides with a query parameter (those are rejected as unknown above).
+    // discriminator wired per declared `visitor.related` route). A constant
+    // never collides with a query parameter (those are rejected as unknown
+    // above).
     for (const auto& constant : route.constant_args) {
         args.add_raw(constant.first, constant.second);
     }
@@ -1141,8 +1206,9 @@ http::BeastResponse AdminCommandEndpoints::runListRoute(
     const commands::CommandResponse response =
         registry_.execute(caller, request);
 
-    // 4b. Identity read audit (T-174): a success or `not_authorized`-denied read
-    // writes at most one bounded, values-free row per (session, command) window.
+    // 4b. Identity read audit (T-174): a success or `not_authorized`-denied
+    // read writes at most one bounded, values-free row per (session, command)
+    // window.
     if (route.identity) {
         const std::string target_id =
             capture != nullptr ? capture->value : std::string();
@@ -1150,20 +1216,29 @@ http::BeastResponse AdminCommandEndpoints::runListRoute(
             && response.error.code
                 == commands::CommandErrorCode::not_authorized;
         if (response.ok || denied) {
-            recordIdentityRead(route.identity_target_type, route.command,
-                               target_id, request.id, session_id, caller,
-                               source_ip_hash, response.ok);
+            recordIdentityRead(route.identity_target_type,
+                               route.command,
+                               target_id,
+                               request.id,
+                               session_id,
+                               caller,
+                               source_ip_hash,
+                               response.ok);
         }
     }
 
-    // 5. Render. A failure maps through the as-built error-code -> HTTP table; a
-    // success is reshaped into the admin PageResponse envelope.
+    // 5. Render. A failure maps through the as-built error-code -> HTTP table;
+    // a success is reshaped into the admin PageResponse envelope.
     if (!response.ok) {
         const commands::error_info& info =
             commands::error_info_for(response.error.code);
         return url_shortener::makeApiErrorResponse(
-            req, config, is_tls, info.legacy_rest_status,
-            http::legacy_error_code(response.error), response.error.message);
+            req,
+            config,
+            is_tls,
+            info.legacy_rest_status,
+            http::legacy_error_code(response.error),
+            response.error.message);
     }
     if (response.job.has_value()) {
         return internal(req, config, is_tls);
@@ -1176,8 +1251,8 @@ http::BeastResponse AdminCommandEndpoints::runListRoute(
     }
     out.page = page.page;
     out.page_size = page.page_size;
-    return url_shortener::makeResponse(req, config, is_tls, 200, out.serialize(),
-                                       "application/json");
+    return url_shortener::makeResponse(
+        req, config, is_tls, 200, out.serialize(), "application/json");
 }
 
 http::BeastResponse AdminCommandEndpoints::runObjectRoute(
@@ -1190,13 +1265,19 @@ http::BeastResponse AdminCommandEndpoints::runObjectRoute(
     const PathCapture* capture,
     const std::string& source_ip_hash) const
 {
-    // 0. Per-session rate limit (with Retry-After on 429). Identity object routes
+    // 0. Per-session rate limit (with Retry-After on 429). Identity object
+    // routes
     //    use the tighter identity budget (T-178).
     http::BeastResponse limited;
     const bool within = route.identity
-        ? applyRateLimit(*identity_limiter_, identity_rate_limit_,
-                         identity_rate_window_seconds_, session_id, req, config,
-                         is_tls, &limited)
+        ? applyRateLimit(*identity_limiter_,
+                         identity_rate_limit_,
+                         identity_rate_window_seconds_,
+                         session_id,
+                         req,
+                         config,
+                         is_tls,
+                         &limited)
         : allowRequest(session_id, req, config, is_tls, &limited);
     if (!within) {
         return limited;
@@ -1206,15 +1287,15 @@ http::BeastResponse AdminCommandEndpoints::runObjectRoute(
     const std::string_view query = splitTarget(req).second;
     std::vector<http::query_param> params;
     http::BeastResponse error;
-    if (!parseAcceptedParams(query, acceptedParams(route), req, config, is_tls,
-                             &params, &error))
+    if (!parseAcceptedParams(
+            query, acceptedParams(route), req, config, is_tls, &params, &error))
     {
         return error;
     }
 
     // 2. Parse the time range (validates from/to/bucket/timezone; 400 on a bad
-    // bucket such as `minute`, an inverted or over-366-day range, or a malformed
-    // timezone). Index the params for the declared-filter lookups.
+    // bucket such as `minute`, an inverted or over-366-day range, or a
+    // malformed timezone). Index the params for the declared-filter lookups.
     TimeRange time_range;
     if (route.accepts_time_range
         && !TimeRange::parse(params, req, config, is_tls, &time_range, &error))
@@ -1230,8 +1311,8 @@ http::BeastResponse AdminCommandEndpoints::runObjectRoute(
     // 3. Build the command args from the route descriptor alone (no per-command
     // logic, contract C1): each declared filter present is forwarded under its
     // mapped arg (value re-validated as bounded free text, no control bytes),
-    // and from/to/bucket are forwarded under the mapped arg names. `timezone` is
-    // validated but never forwarded (bucketing stays UTC this milestone).
+    // and from/to/bucket are forwarded under the mapped arg names. `timezone`
+    // is validated but never forwarded (bucketing stays UTC this milestone).
     commands::args_builder args;
     for (const AdminObjectFilter& filter : route.filters) {
         const auto it = by_name.find(filter.param);
@@ -1239,7 +1320,9 @@ http::BeastResponse AdminCommandEndpoints::runObjectRoute(
             continue;
         }
         if (!isFreeTextValue(it->second)) {
-            return invalid(req, config, is_tls,
+            return invalid(req,
+                           config,
+                           is_tls,
                            "invalid value for parameter: " + filter.param);
         }
         args.add_string(filter.arg, it->second);
@@ -1281,22 +1364,31 @@ http::BeastResponse AdminCommandEndpoints::runObjectRoute(
             && response.error.code
                 == commands::CommandErrorCode::not_authorized;
         if (response.ok || denied) {
-            recordIdentityRead(route.identity_target_type, route.command,
-                               target_id, request.id, session_id, caller,
-                               source_ip_hash, response.ok);
+            recordIdentityRead(route.identity_target_type,
+                               route.command,
+                               target_id,
+                               request.id,
+                               session_id,
+                               caller,
+                               source_ip_hash,
+                               response.ok);
         }
     }
 
-    // 5. Render. A failure maps through the as-built error-code -> HTTP table. A
-    // success returns the command's result object verbatim, after validating it
-    // is a well-formed JSON object (an object route never returns a job, and a
-    // non-object body is a handler programming error -> 500).
+    // 5. Render. A failure maps through the as-built error-code -> HTTP table.
+    // A success returns the command's result object verbatim, after validating
+    // it is a well-formed JSON object (an object route never returns a job, and
+    // a non-object body is a handler programming error -> 500).
     if (!response.ok) {
         const commands::error_info& info =
             commands::error_info_for(response.error.code);
         return url_shortener::makeApiErrorResponse(
-            req, config, is_tls, info.legacy_rest_status,
-            http::legacy_error_code(response.error), response.error.message);
+            req,
+            config,
+            is_tls,
+            info.legacy_rest_status,
+            http::legacy_error_code(response.error),
+            response.error.message);
     }
     if (response.job.has_value()) {
         return internal(req, config, is_tls);
@@ -1306,8 +1398,8 @@ http::BeastResponse AdminCommandEndpoints::runObjectRoute(
     if (!scanned.ok) {
         return internal(req, config, is_tls);
     }
-    return url_shortener::makeResponse(req, config, is_tls, 200,
-                                       response.result_json, "application/json");
+    return url_shortener::makeResponse(
+        req, config, is_tls, 200, response.result_json, "application/json");
 }
 
 namespace
@@ -1380,7 +1472,8 @@ bool decodeHostileSegment(std::string_view raw, std::string* decoded)
         i += 2;
     }
 
-    // Reject forbidden bytes AFTER the decode: an encoded separator (`%2f`->`/`,
+    // Reject forbidden bytes AFTER the decode: an encoded separator
+    // (`%2f`->`/`,
     // `%5c`->`\`), an encoded `%` (`%25`->`%`, a surviving/double-encoded
     // separator vector), NUL (`%00`), or any control byte.
     for (char c : value) {
@@ -1456,7 +1549,9 @@ http::BeastResponse AdminCommandEndpoints::runMutationRoute(
     // 1. No query parameters are accepted on a mutation route (none declared).
     const std::string_view query = splitTarget(req).second;
     if (!query.empty()) {
-        return invalid(req, config, is_tls,
+        return invalid(req,
+                       config,
+                       is_tls,
                        "query parameters are not accepted on this route");
     }
 
@@ -1467,7 +1562,8 @@ http::BeastResponse AdminCommandEndpoints::runMutationRoute(
     }
 
     // 3. The body must be a JSON object, parsed with the sanctioned scanner
-    // (which rejects duplicate members, NUL-in-key, and a non-object top level).
+    // (which rejects duplicate members, NUL-in-key, and a non-object top
+    // level).
     commands::scan_limits limits;
     limits.max_bytes = route.max_body_bytes;
     limits.max_depth = 8;
@@ -1477,27 +1573,27 @@ http::BeastResponse AdminCommandEndpoints::runMutationRoute(
     // scanned copies.
     commands::scan_result body = commands::scan_object(req.body(), limits);
     if (!body.ok) {
-        return invalid(req, config, is_tls,
-                       "request body must be a JSON object");
+        return invalid(
+            req, config, is_tls, "request body must be a JSON object");
     }
 
     // 4. Build the command args: the authoritative path parameter first, then
-    // every body member forwarded VERBATIM (the command's ArgSpec rejects any it
-    // does not declare; the transport never drops or renames a field, T-164). A
-    // body member that would override the path parameter, or whose key is not a
-    // legal argument name, is rejected `400 invalid_request`.
+    // every body member forwarded VERBATIM (the command's ArgSpec rejects any
+    // it does not declare; the transport never drops or renames a field,
+    // T-164). A body member that would override the path parameter, or whose
+    // key is not a legal argument name, is rejected `400 invalid_request`.
     commands::args_builder args;
     if (capture != nullptr) {
         args.add_string(capture->arg, capture->value);
     }
     for (const commands::json_member& member : body.members) {
         if (capture != nullptr && member.key == capture->arg) {
-            return invalid(req, config, is_tls,
-                           "body cannot override the path parameter");
+            return invalid(
+                req, config, is_tls, "body cannot override the path parameter");
         }
         if (member.key == route.path_param_arg) {
-            return invalid(req, config, is_tls,
-                           "body cannot override the path parameter");
+            return invalid(
+                req, config, is_tls, "body cannot override the path parameter");
         }
         if (!isArgName(member.key)) {
             return invalid(req, config, is_tls, "invalid field name");
@@ -1518,11 +1614,11 @@ http::BeastResponse AdminCommandEndpoints::runMutationRoute(
         registry_.execute(caller, request);
 
     // 5b. Zeroise the adapter-owned buffers that may carry a secret argument
-    // VALUE (e.g. a `password` body member): the `args_json` string this adapter
-    // built and the scanned body members (T-188). `execute` received `request`
-    // by `const&` and so could not scrub it; the registry's own `ArgsView`
-    // already scrubbed its copy. The transport-owned `req.body()` is never
-    // logged (the admin middleware does not log request bodies).
+    // VALUE (e.g. a `password` body member): the `args_json` string this
+    // adapter built and the scanned body members (T-188). `execute` received
+    // `request` by `const&` and so could not scrub it; the registry's own
+    // `ArgsView` already scrubbed its copy. The transport-owned `req.body()` is
+    // never logged (the admin middleware does not log request bodies).
     if (!request.args_json.empty()) {
         OPENSSL_cleanse(&request.args_json[0], request.args_json.size());
     }
@@ -1532,16 +1628,20 @@ http::BeastResponse AdminCommandEndpoints::runMutationRoute(
         }
     }
 
-    // 6. Render. A failure maps through the as-built error-code -> HTTP table; a
-    // success returns the command's result object (the updated link view)
+    // 6. Render. A failure maps through the as-built error-code -> HTTP table;
+    // a success returns the command's result object (the updated link view)
     // verbatim after validating it is a JSON object. `Cache-Control: no-store`
     // and the admin security headers are applied by the router choke point.
     if (!response.ok) {
         const commands::error_info& info =
             commands::error_info_for(response.error.code);
         return url_shortener::makeApiErrorResponse(
-            req, config, is_tls, info.legacy_rest_status,
-            http::legacy_error_code(response.error), response.error.message);
+            req,
+            config,
+            is_tls,
+            info.legacy_rest_status,
+            http::legacy_error_code(response.error),
+            response.error.message);
     }
     if (response.job.has_value()) {
         return internal(req, config, is_tls);
@@ -1551,8 +1651,8 @@ http::BeastResponse AdminCommandEndpoints::runMutationRoute(
     if (!scanned.ok) {
         return internal(req, config, is_tls);
     }
-    return url_shortener::makeResponse(req, config, is_tls, 200,
-                                       response.result_json, "application/json");
+    return url_shortener::makeResponse(
+        req, config, is_tls, 200, response.result_json, "application/json");
 }
 
 namespace
@@ -1560,8 +1660,8 @@ namespace
 
 ///< The exact-match string filters the audit-log route accepts; each maps
 ///< one-to-one to the identically-named `audit.list` command arg.
-const char* const k_audit_filter_params[] = {"user", "action", "result",
-                                              "target_type", "target_id"};
+const char* const k_audit_filter_params[] = {
+    "user", "action", "result", "target_type", "target_id"};
 
 /**
  * @brief Parses a bounded UTC-epoch-seconds parameter value (`from`/`to`).
@@ -1607,16 +1707,16 @@ http::BeastResponse AdminCommandEndpoints::runAuditListRoute(
 
     // 1. Accept EXACTLY the declared parameters: paging, from/to, and the five
     //    exact-match filters. Anything else (including `sort_by`) is rejected.
-    std::unordered_set<std::string> accepted = {"page", "page_size", "sort_by",
-                                                 "sort_direction", "from", "to"};
+    std::unordered_set<std::string> accepted = {
+        "page", "page_size", "sort_by", "sort_direction", "from", "to"};
     for (const char* name : k_audit_filter_params) {
         accepted.insert(name);
     }
     const std::string_view query = splitTarget(req).second;
     std::vector<http::query_param> params;
     http::BeastResponse error;
-    if (!parseAcceptedParams(query, accepted, req, config, is_tls, &params,
-                             &error))
+    if (!parseAcceptedParams(
+            query, accepted, req, config, is_tls, &params, &error))
     {
         return error;
     }
@@ -1645,13 +1745,15 @@ http::BeastResponse AdminCommandEndpoints::runAuditListRoute(
     long long to_val = 0;
     if (const auto it = by_name.find("from"); it != by_name.end()) {
         if (!parseEpochParam(it->second, &from_val)) {
-            return invalid(req, config, is_tls, "invalid value for parameter: from");
+            return invalid(
+                req, config, is_tls, "invalid value for parameter: from");
         }
         have_from = true;
     }
     if (const auto it = by_name.find("to"); it != by_name.end()) {
         if (!parseEpochParam(it->second, &to_val)) {
-            return invalid(req, config, is_tls, "invalid value for parameter: to");
+            return invalid(
+                req, config, is_tls, "invalid value for parameter: to");
         }
         have_to = true;
     }
@@ -1687,7 +1789,9 @@ http::BeastResponse AdminCommandEndpoints::runAuditListRoute(
             continue;
         }
         if (!isFreeTextValue(it->second)) {
-            return invalid(req, config, is_tls,
+            return invalid(req,
+                           config,
+                           is_tls,
                            "invalid value for parameter: " + std::string(name));
         }
         args.add_string(name, it->second);
@@ -1706,14 +1810,14 @@ http::BeastResponse AdminCommandEndpoints::runAuditListRoute(
 
     // 5b. Audit-of-audit (T-198): a successful OR `not_authorized`-denied read
     //     writes at most ONE bounded, values-free `audit.read` row per session
-    //     per window — the command registry does not audit read commands, so the
-    //     transport records it. No filter values are recorded. A `400` (bad
+    //     per window — the command registry does not audit read commands, so
+    //     the transport records it. No filter values are recorded. A `400` (bad
     //     parameters above) never reaches here, so a rejected request writes
     //     nothing.
     if (audit_sink_ != nullptr) {
-        const bool denied =
-            !response.ok
-            && response.error.code == commands::CommandErrorCode::not_authorized;
+        const bool denied = !response.ok
+            && response.error.code
+                == commands::CommandErrorCode::not_authorized;
         if (response.ok || denied) {
             storage::AdminAuditRecord row;
             row.occurred_at = std::chrono::duration_cast<std::chrono::seconds>(
@@ -1724,18 +1828,17 @@ http::BeastResponse AdminCommandEndpoints::runAuditListRoute(
             row.action = "audit.read";
             row.target_type = "audit_log";
             row.result = response.ok ? "ok" : "not_authorized";
-            // Hashed peer (never the raw IP), the same mechanism as the identity
-            // read-audit rows (T-174); absent when no peer/salt.
+            // Hashed peer (never the raw IP), the same mechanism as the
+            // identity read-audit rows (T-174); absent when no peer/salt.
             if (!source_ip_hash.empty()) {
                 row.source_ip_hash = source_ip_hash;
             }
-            const std::uint32_t window = list_rate_window_seconds_ > 0
-                ? list_rate_window_seconds_
-                : 60U;
+            const std::uint32_t window =
+                list_rate_window_seconds_ > 0 ? list_rate_window_seconds_ : 60U;
             audit_sink_->recordTransportEventBounded(
                 row,
-                sessionReadAuditDedupKey("audit.read", session_id, std::string(),
-                                         std::string()),
+                sessionReadAuditDedupKey(
+                    "audit.read", session_id, std::string(), std::string()),
                 static_cast<std::int64_t>(window));
         }
     }
@@ -1747,8 +1850,12 @@ http::BeastResponse AdminCommandEndpoints::runAuditListRoute(
         const commands::error_info& info =
             commands::error_info_for(response.error.code);
         return url_shortener::makeApiErrorResponse(
-            req, config, is_tls, info.legacy_rest_status,
-            http::legacy_error_code(response.error), response.error.message);
+            req,
+            config,
+            is_tls,
+            info.legacy_rest_status,
+            http::legacy_error_code(response.error),
+            response.error.message);
     }
     if (response.job.has_value()) {
         return internal(req, config, is_tls);
@@ -1760,8 +1867,8 @@ http::BeastResponse AdminCommandEndpoints::runAuditListRoute(
     }
     out.page = page.page;
     out.page_size = page.page_size;
-    return url_shortener::makeResponse(req, config, is_tls, 200, out.serialize(),
-                                       "application/json");
+    return url_shortener::makeResponse(
+        req, config, is_tls, 200, out.serialize(), "application/json");
 }
 
 http::BeastResponse AdminCommandEndpoints::runJobRoute(
@@ -1773,7 +1880,8 @@ http::BeastResponse AdminCommandEndpoints::runJobRoute(
     const std::string& session_id,
     const std::string& source_ip_hash) const
 {
-    // 0. Per-session MUTATION rate budget (G9/T-232): export POSTs are mutations
+    // 0. Per-session MUTATION rate budget (G9/T-232): export POSTs are
+    // mutations
     //    and must not share the generous read budget. Over budget -> 429, no
     //    command runs and no record is created.
     http::BeastResponse limited;
@@ -1783,7 +1891,9 @@ http::BeastResponse AdminCommandEndpoints::runJobRoute(
 
     // 1. No query parameters are accepted on a job route.
     if (!splitTarget(req).second.empty()) {
-        return invalid(req, config, is_tls,
+        return invalid(req,
+                       config,
+                       is_tls,
                        "query parameters are not accepted on this route");
     }
 
@@ -1800,19 +1910,19 @@ http::BeastResponse AdminCommandEndpoints::runJobRoute(
     limits.max_members = 64;
     commands::scan_result body = commands::scan_object(req.body(), limits);
     if (!body.ok) {
-        return invalid(req, config, is_tls,
-                       "request body must be a JSON object");
+        return invalid(
+            req, config, is_tls, "request body must be a JSON object");
     }
 
     // 4. Forward body members VERBATIM as args (the command's ArgSpec rejects
-    //    any it does not declare). A `path` member is REFUSED (the admin runtime
-    //    is inline-only; it carries no allow_paths, D1/G4).
+    //    any it does not declare). A `path` member is REFUSED (the admin
+    //    runtime is inline-only; it carries no allow_paths, D1/G4).
     commands::args_builder args;
     std::vector<std::string> field_names;
     for (const commands::json_member& member : body.members) {
         if (member.key == "path") {
-            return invalid(req, config, is_tls,
-                           "path argument is not supported");
+            return invalid(
+                req, config, is_tls, "path argument is not supported");
         }
         if (!isArgName(member.key)) {
             return invalid(req, config, is_tls, "invalid field name");
@@ -1824,7 +1934,8 @@ http::BeastResponse AdminCommandEndpoints::runJobRoute(
     // 5. Execute as the session-derived caller. Authorization is the registry's
     //    (`export.events` raises to `write`, so a read-only session is refused
     //    `not_authorized`). The submit is NOT auto-audited (export commands are
-    //    non-mutating reads), so the transport writes the values-free submit row.
+    //    non-mutating reads), so the transport writes the values-free submit
+    //    row.
     commands::CommandRequest request;
     request.v = 1;
     request.id = requestIdFromRequest(req);
@@ -1889,8 +2000,12 @@ http::BeastResponse AdminCommandEndpoints::runJobRoute(
         const commands::error_info& info =
             commands::error_info_for(response.error.code);
         return url_shortener::makeApiErrorResponse(
-            req, config, is_tls, info.legacy_rest_status,
-            http::legacy_error_code(response.error), response.error.message);
+            req,
+            config,
+            is_tls,
+            info.legacy_rest_status,
+            http::legacy_error_code(response.error),
+            response.error.message);
     }
     // A job route must receive a job response (the command is `kind == job`).
     if (!response.job.has_value()) {
@@ -1900,19 +2015,22 @@ http::BeastResponse AdminCommandEndpoints::runJobRoute(
     // 7. Record the job's owner (console USER principal, not the session, so a
     //    new session of the same user still reads it), required permission and
     //    command so the later `GET /exports/{id}` re-check (D3) can gate the
-    //    result read and the terminal completion/failure audit (D4) can name the
-    //    command and carry the job id.
-    export_jobs_->record(response.job->id, route.command,
-                         route.required_permission, caller.principal);
+    //    result read and the terminal completion/failure audit (D4) can name
+    //    the command and carry the job id.
+    export_jobs_->record(response.job->id,
+                         route.command,
+                         route.required_permission,
+                         caller.principal);
 
     // 8. The accepted-job envelope `202 {id,state}`.
     std::string out = "{\"id\":";
     out += jsonString(response.job->id);
     out += ",\"state\":";
-    out += jsonString(std::string(commands::job_state_name(response.job->state)));
+    out +=
+        jsonString(std::string(commands::job_state_name(response.job->state)));
     out += "}";
-    return url_shortener::makeResponse(req, config, is_tls, 202, out,
-                                       "application/json");
+    return url_shortener::makeResponse(
+        req, config, is_tls, 202, out, "application/json");
 }
 
 http::BeastResponse AdminCommandEndpoints::runExportResultRoute(
@@ -1930,9 +2048,9 @@ http::BeastResponse AdminCommandEndpoints::runExportResultRoute(
         return limited;
     }
 
-    // A values-free retrieval audit row (D4), bounded per session per window like
-    // the identity read-audit, on BOTH a successful and a denied read. No row
-    // content, no filter, no secret; carries the job id as its target.
+    // A values-free retrieval audit row (D4), bounded per session per window
+    // like the identity read-audit, on BOTH a successful and a denied read. No
+    // row content, no filter, no secret; carries the job id as its target.
     const auto write_retrieval_audit = [&](bool ok)
     {
         if (audit_sink_ == nullptr) {
@@ -1955,7 +2073,9 @@ http::BeastResponse AdminCommandEndpoints::runExportResultRoute(
             list_rate_window_seconds_ > 0 ? list_rate_window_seconds_ : 60U;
         audit_sink_->recordTransportEventBounded(
             row,
-            sessionReadAuditDedupKey("export.result.read", session_id, "export",
+            sessionReadAuditDedupKey("export.result.read",
+                                     session_id,
+                                     "export",
                                      "export.result.read"),
             static_cast<std::int64_t>(window));
     };
@@ -1963,12 +2083,12 @@ http::BeastResponse AdminCommandEndpoints::runExportResultRoute(
     // 1. D3 ownership/permission re-check BEFORE the job store is touched.
     //    Ownership is the console USER principal (so signing in again still
     //    reads the job) and the recorded permission is re-checked against the
-    //    caller's CURRENT role (so a demotion revokes a raw-event result). Every
-    //    refusal — unknown/evicted id, a job owned by another principal, or an
-    //    insufficient role — is answered identically with `404 not_found`
+    //    caller's CURRENT role (so a demotion revokes a raw-event result).
+    //    Every refusal — unknown/evicted id, a job owned by another principal,
+    //    or an insufficient role — is answered identically with `404 not_found`
     //    (byte-identical apart from the request id) so the response is no
-    //    existence oracle (job ids are sequential). The refusal is still audited
-    //    (bounded) so an operator can see probing.
+    //    existence oracle (job ids are sequential). The refusal is still
+    //    audited (bounded) so an operator can see probing.
     const ExportResultAccess access =
         export_jobs_->authorize(job_id, caller.control_set, caller.principal);
     if (access == ExportResultAccess::denied) {
@@ -1993,8 +2113,9 @@ http::BeastResponse AdminCommandEndpoints::runExportResultRoute(
     if (!response.ok) {
         // The record was evicted from the runner while still in the registry:
         // answer the SAME uniform `404 not_found` (the caller was entitled, but
-        // the body is gone; indistinguishable from any other miss). No retrieval
-        // row (no body was read, and the owner was entitled — not a refusal).
+        // the body is gone; indistinguishable from any other miss). No
+        // retrieval row (no body was read, and the owner was entitled — not a
+        // refusal).
         return url_shortener::makeApiErrorResponse(
             req, config, is_tls, 404, "not_found", "export job not found");
     }
@@ -2009,28 +2130,33 @@ http::BeastResponse AdminCommandEndpoints::runExportResultRoute(
 
     // 2a. Terminal completion/failure audit (D4), admin-side so the row carries
     //     the job id — which a job body cannot know — and so the reused
-    //     `link.export` is audited WITHOUT touching that shared command. Written
-    //     exactly once per job (the registry's three-state latch) the first time
-    //     the owner observes a terminal state, with argument NAMES only (here
-    //     none; only the job id and a row count, both identifiers/counts, never
-    //     values).
+    //     `link.export` is audited WITHOUT touching that shared command.
+    //     Written exactly once per job (the registry's three-state latch) the
+    //     first time the owner observes a terminal state, with argument NAMES
+    //     only (here none; only the job id and a row count, both
+    //     identifiers/counts, never values).
     //
     //     Fail-closed (close-review L1): the latch is consumed only after a
-    //     SUCCESSFUL append, so if the row cannot be durably recorded this attempt
-    //     (transient append failure, or a concurrent reader mid-append) we return
-    //     503 with NO body. The owner's retry then re-writes the row and, once it
-    //     is durable, returns the body — the completion/failure row can never be
-    //     permanently lost while the body leaves the server.
-    if (!writeTerminalExportAudit(job_id, scanned, request.id, caller,
-                                  source_ip_hash)) {
+    //     SUCCESSFUL append, so if the row cannot be durably recorded this
+    //     attempt (transient append failure, or a concurrent reader mid-append)
+    //     we return 503 with NO body. The owner's retry then re-writes the row
+    //     and, once it is durable, returns the body — the completion/failure
+    //     row can never be permanently lost while the body leaves the server.
+    if (!writeTerminalExportAudit(
+            job_id, scanned, request.id, caller, source_ip_hash))
+    {
         return url_shortener::makeApiErrorResponse(
-            req, config, is_tls, 503, "busy",
+            req,
+            config,
+            is_tls,
+            503,
+            "busy",
             "service temporarily unavailable");
     }
 
     write_retrieval_audit(true);
-    return url_shortener::makeResponse(req, config, is_tls, 200,
-                                       response.result_json, "application/json");
+    return url_shortener::makeResponse(
+        req, config, is_tls, 200, response.result_json, "application/json");
 }
 
 bool AdminCommandEndpoints::writeTerminalExportAudit(
@@ -2044,9 +2170,10 @@ bool AdminCommandEndpoints::writeTerminalExportAudit(
         return true;  // auditing disabled: no row owed, body may be returned
     }
 
-    // Read the record's top-level `state` and (on terminal) the `result`/`error`
-    // members straight off the scanned object, so a `data`/referrer value that
-    // happens to contain `"state"` can never be mistaken for the record's state.
+    // Read the record's top-level `state` and (on terminal) the
+    // `result`/`error` members straight off the scanned object, so a
+    // `data`/referrer value that happens to contain `"state"` can never be
+    // mistaken for the record's state.
     std::string state;
     const std::string* result_raw = nullptr;
     const std::string* error_raw = nullptr;
@@ -2055,8 +2182,8 @@ bool AdminCommandEndpoints::writeTerminalExportAudit(
             // Strip the surrounding quotes of the JSON string value. The job
             // record's `state` is always one of the fixed JobState enum labels
             // (queued/running/succeeded/failed/cancelled) — plain ASCII with no
-            // escapes — so trimming one byte at each end is exact; this is not a
-            // general JSON string unescape.
+            // escapes — so trimming one byte at each end is exact; this is not
+            // a general JSON string unescape.
             if (member.raw.size() >= 2 && member.raw.front() == '"') {
                 state = member.raw.substr(1, member.raw.size() - 2);
             }
@@ -2076,20 +2203,22 @@ bool AdminCommandEndpoints::writeTerminalExportAudit(
     }
 
     // Claim the three-state latch; only the first terminal observation writes a
-    // row. The latch is consumed (advanced to `written`) only after a SUCCESSFUL
-    // append below, so a failed append is retried on the next read (L1 fix).
+    // row. The latch is consumed (advanced to `written`) only after a
+    // SUCCESSFUL append below, so a failed append is retried on the next read
+    // (L1 fix).
     std::string command;
     const TerminalAuditClaim claim =
         export_jobs_->beginTerminalAudit(job_id, &command);
     switch (claim) {
         case TerminalAuditClaim::already_written:
         case TerminalAuditClaim::unknown:
-            // Already durable, or the id was evicted (nothing left to attribute):
-            // no row owed, the body may be returned.
+            // Already durable, or the id was evicted (nothing left to
+            // attribute): no row owed, the body may be returned.
             return true;
         case TerminalAuditClaim::writing:
-            // A concurrent reader is appending the row right now: fail closed so
-            // we neither duplicate it nor return the body before it is durable.
+            // A concurrent reader is appending the row right now: fail closed
+            // so we neither duplicate it nor return the body before it is
+            // durable.
             return false;
         case TerminalAuditClaim::claimed:
             break;  // we own the write
@@ -2098,10 +2227,10 @@ bool AdminCommandEndpoints::writeTerminalExportAudit(
     // RAII settle of the claimed latch (close-review N2): the row build below
     // uses non-noexcept string ops, so an exception (realistically only
     // std::bad_alloc) between here and the append would otherwise pin the latch
-    // at `writing` forever and make this job's result a permanent 503. The guard
-    // settles `false` on any such throw, reverting the latch to `none` so the
-    // owner's retry re-claims and re-writes; on the normal path markAppended()
-    // records the append's real outcome for the guard to settle.
+    // at `writing` forever and make this job's result a permanent 503. The
+    // guard settles `false` on any such throw, reverting the latch to `none` so
+    // the owner's retry re-claims and re-writes; on the normal path
+    // markAppended() records the append's real outcome for the guard to settle.
     TerminalAuditGuard audit_guard(*export_jobs_, job_id);
 
     if (command.empty()) {
@@ -2122,9 +2251,10 @@ bool AdminCommandEndpoints::writeTerminalExportAudit(
     row.target_id = job_id;
     if (succeeded) {
         row.result = "ok";
-        // Row count is a count, never an argument value; emitted as `{"rows":n}`
-        // when the result object begins with `{"rows":<n>` (all three export
-        // kinds build it that way). Best-effort: omitted if not parseable.
+        // Row count is a count, never an argument value; emitted as
+        // `{"rows":n}` when the result object begins with `{"rows":<n>` (all
+        // three export kinds build it that way). Best-effort: omitted if not
+        // parseable.
         const long long rows =
             result_raw != nullptr ? leadingResultRowCount(*result_raw) : -1;
         if (rows >= 0) {
@@ -2146,9 +2276,10 @@ bool AdminCommandEndpoints::writeTerminalExportAudit(
     }
 
     // Settle the latch on the append's outcome via the guard: `written` on
-    // success (so later polls skip it) or back to `none` on failure (so the next
-    // read retries it). On failure we return `false` so the caller withholds the
-    // body (L1 fix); an exception before this point settles `false` too (N2).
+    // success (so later polls skip it) or back to `none` on failure (so the
+    // next read retries it). On failure we return `false` so the caller
+    // withholds the body (L1 fix); an exception before this point settles
+    // `false` too (N2).
     const bool appended = audit_sink_->recordTransportEvent(row);
     audit_guard.markAppended(appended);
     return appended;
@@ -2179,9 +2310,9 @@ void AdminCommandEndpoints::recordIdentityRead(
     }
     row.target_id = target_id;  // surrogate id (empty for a list); never a hash
     row.result = ok ? "ok" : "not_authorized";
-    // The hashed peer (T-174): computed with the same ClientIdHasher mechanism as
-    // the login/permission_denied rows; never the raw IP, never the salt. Absent
-    // when no peer was available or the identity salt is empty.
+    // The hashed peer (T-174): computed with the same ClientIdHasher mechanism
+    // as the login/permission_denied rows; never the raw IP, never the salt.
+    // Absent when no peer was available or the identity salt is empty.
     if (!source_ip_hash.empty()) {
         row.source_ip_hash = source_ip_hash;
     }
@@ -2192,14 +2323,14 @@ void AdminCommandEndpoints::recordIdentityRead(
         identity_rate_window_seconds_ > 0 ? identity_rate_window_seconds_ : 60U;
     // Reuse the as-built bounded transport-audit mechanism; one row per
     // (session, target_type, command) per window. Keyed on the session id (so
-    // distinct sessions/users never share a key on the shared loopback peer) with
-    // the target type as the subject, so a `visitor.get` and an `ip.get` from the
-    // same session are counted separately (D2). Values-free: no hash, no filter,
-    // no body.
+    // distinct sessions/users never share a key on the shared loopback peer)
+    // with the target type as the subject, so a `visitor.get` and an `ip.get`
+    // from the same session are counted separately (D2). Values-free: no hash,
+    // no filter, no body.
     audit_sink_->recordTransportEventBounded(
         row,
-        sessionReadAuditDedupKey("identity_read", session_id, target_type,
-                                 action),
+        sessionReadAuditDedupKey(
+            "identity_read", session_id, target_type, action),
         static_cast<std::int64_t>(window));
 }
 

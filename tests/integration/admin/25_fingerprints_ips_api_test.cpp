@@ -1,10 +1,9 @@
 #define BOOST_TEST_MODULE admin_fingerprints_ips_api_test
-#include <boost/test/unit_test.hpp>
-
 #include <optional>
 #include <string>
 
 #include <boost/beast/http.hpp>
+#include <boost/test/unit_test.hpp>
 #include <soci/soci.h>
 #include <soci/sqlite3/soci-sqlite3.h>
 
@@ -33,12 +32,13 @@
 // Test type: integration (admin router over the auth stack + command registry +
 //   the in-memory fingerprint/ip repos + the unified audit trail).
 // Scenario: the fingerprint and ip read routes end-to-end. An Admin session
-//   lists/gets; a read-only session is 403 not_authorized on every route (T-167)
-//   and both outcomes write a bounded values-free identity read-audit row
-//   (T-174). A hostile {id} is 400 before any command; an unknown relation is
-//   404. No response carries a *_hash or a full IP (T-168/T-169).
+//   lists/gets; a read-only session is 403 not_authorized on every route
+//   (T-167) and both outcomes write a bounded values-free identity read-audit
+//   row (T-174). A hostile {id} is 400 before any command; an unknown relation
+//   is 404. No response carries a *_hash or a full IP (T-168/T-169).
 // On failure first check: AdminCommandEndpoints fingerprint/ip routes +
-//   recordIdentityRead, the fingerprint.*/ip.* descriptors, registerAdminCommands.
+//   recordIdentityRead, the fingerprint.*/ip.* descriptors,
+//   registerAdminCommands.
 
 namespace bhttp = boost::beast::http;
 using namespace url_shortener;
@@ -94,10 +94,10 @@ struct Harness
     Harness()
     {
         createSchema(db);
-        users.createUser("admin", hasher.hashPassword("secret"),
-                         ControlSet::Admin);
-        users.createUser("viewer", hasher.hashPassword("secret2"),
-                         ControlSet::User);
+        users.createUser(
+            "admin", hasher.hashPassword("secret"), ControlSet::Admin);
+        users.createUser(
+            "viewer", hasher.hashPassword("secret2"), ControlSet::User);
         config.admin.csrf_key = k_key;
         config.admin.port = 9000;
         config.admin.bind_address = "127.0.0.1";
@@ -129,7 +129,10 @@ struct Harness
         opts.admin = services;
         runtime = composition::build_command_runtime(config, backend, opts);
         router.emplace(admin::AdminRouterBuilder::buildAdminRouter(
-            svc, *runtime.registry, config.admin, &sink.value(),
+            svc,
+            *runtime.registry,
+            config.admin,
+            &sink.value(),
             config.analytics_client_hash_salt));
     }
 
@@ -151,8 +154,8 @@ struct Harness
     {
         auto r = req(bhttp::verb::post, "/admin/api/v1/auth/login");
         r.set(bhttp::field::content_type, "application/json");
-        r.body() = "{\"username\":\"" + user + "\",\"password\":\"" + pass
-            + "\"}";
+        r.body() =
+            "{\"username\":\"" + user + "\",\"password\":\"" + pass + "\"}";
         r.prepare_payload();
         const auto res = dispatch(r);
         const auto header = res[bhttp::field::set_cookie];
@@ -244,9 +247,10 @@ BOOST_AUTO_TEST_CASE(hostile_id_is_400_before_any_command)
     Harness h;
     const std::string token = h.login("admin", "secret");
     // A 64-hex hash is not a valid 32-hex surrogate id.
-    BOOST_TEST(h.get("/admin/api/v1/fingerprints/" + std::string(64, 'a'), token)
-                   .result_int()
-               == 400);
+    BOOST_TEST(
+        h.get("/admin/api/v1/fingerprints/" + std::string(64, 'a'), token)
+            .result_int()
+        == 400);
     BOOST_TEST(h.get("/admin/api/v1/ips/aa%2fbb", token).result_int() == 400);
     BOOST_TEST(h.get("/admin/api/v1/ips/..", token).result_int() == 400);
 }
@@ -254,8 +258,8 @@ BOOST_AUTO_TEST_CASE(hostile_id_is_400_before_any_command)
 // D1 regression: the `provider` filter on GET /fingerprints reaches the command
 // and performs exact-match filtering end-to-end (before the fix it was silently
 // dropped - adminFilterValue had no `provider` member - so every provider value
-// returned the whole list). Two fingerprints with distinct providers are seeded;
-// the filter must return only the matching one.
+// returned the whole list). Two fingerprints with distinct providers are
+// seeded; the filter must return only the matching one.
 BOOST_AUTO_TEST_CASE(provider_filter_returns_only_matching_fingerprint)
 {
     Harness h;
@@ -277,7 +281,8 @@ BOOST_AUTO_TEST_CASE(provider_filter_returns_only_matching_fingerprint)
     BOOST_TEST(noop.body().find(other_fid) != std::string::npos);
     BOOST_TEST(noop.body().find(k_fid) == std::string::npos);
 
-    const auto tm = h.get("/admin/api/v1/fingerprints?provider=thumbmark", token);
+    const auto tm =
+        h.get("/admin/api/v1/fingerprints?provider=thumbmark", token);
     BOOST_REQUIRE_EQUAL(tm.result_int(), 200);
     BOOST_TEST(tm.body().find(k_fid) != std::string::npos);
     BOOST_TEST(tm.body().find(other_fid) == std::string::npos);
@@ -292,11 +297,11 @@ BOOST_AUTO_TEST_CASE(provider_filter_rejects_malformed_values)
 
     BOOST_TEST(h.get("/admin/api/v1/fingerprints?provider=", token).result_int()
                == 400);
-    BOOST_TEST(h.get("/admin/api/v1/fingerprints?provider="
-                         + std::string(65, 'a'),
-                     token)
-                   .result_int()
-               == 400);
+    BOOST_TEST(
+        h.get("/admin/api/v1/fingerprints?provider=" + std::string(65, 'a'),
+              token)
+            .result_int()
+        == 400);
     BOOST_TEST(
         h.get("/admin/api/v1/fingerprints?provider=a%20b", token).result_int()
         == 400);
@@ -306,20 +311,20 @@ BOOST_AUTO_TEST_CASE(related_and_unknown_relation)
 {
     Harness h;
     const std::string token = h.login("admin", "secret");
-    BOOST_TEST(
-        h.get("/admin/api/v1/fingerprints/" + k_fid + "/ips", token).result_int()
-        == 200);
-    BOOST_TEST(h.get("/admin/api/v1/fingerprints/" + k_fid + "/regenerations",
-                     token)
+    BOOST_TEST(h.get("/admin/api/v1/fingerprints/" + k_fid + "/ips", token)
                    .result_int()
                == 200);
+    BOOST_TEST(
+        h.get("/admin/api/v1/fingerprints/" + k_fid + "/regenerations", token)
+            .result_int()
+        == 200);
     BOOST_TEST(
         h.get("/admin/api/v1/ips/" + k_ipid + "/visitors", token).result_int()
         == 200);
     // An unknown relation matches no declared route -> 404 (router terminal).
-    BOOST_TEST(
-        h.get("/admin/api/v1/fingerprints/" + k_fid + "/bogus", token).result_int()
-        == 404);
+    BOOST_TEST(h.get("/admin/api/v1/fingerprints/" + k_fid + "/bogus", token)
+                   .result_int()
+               == 404);
     BOOST_TEST(
         h.get("/admin/api/v1/ips/" + k_ipid + "/bogus", token).result_int()
         == 404);

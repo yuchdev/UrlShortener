@@ -1,11 +1,10 @@
 #define BOOST_TEST_MODULE admin_list_rate_limit_test
-#include <boost/test/unit_test.hpp>
-
 #include <chrono>
 #include <optional>
 #include <string>
 
 #include <boost/beast/http.hpp>
+#include <boost/test/unit_test.hpp>
 #include <soci/soci.h>
 #include <soci/sqlite3/soci-sqlite3.h>
 
@@ -29,12 +28,12 @@
 // rate limiter driven by an injected ManualClock).
 // Scenario: the per-session list throttle (security review T-150) answers the
 // N+1-th request in a window with 429 rate_limited and runs no command; the
-// throttle is keyed on the session id, so a different session is unaffected; and
-// the window resets deterministically when the injected clock advances past it.
-// Boundaries: exactly `limit` 200s then one 429; a second session still 200; a
-// clock advance of window+1 reopens the window.
-// On failure first check: AdminCommandEndpoints::runListRoute (rate-limit
-// branch) and the AdminConfig admin_list_rate_* fields.
+// throttle is keyed on the session id, so a different session is unaffected;
+// and the window resets deterministically when the injected clock advances past
+// it. Boundaries: exactly `limit` 200s then one 429; a second session still
+// 200; a clock advance of window+1 reopens the window. On failure first check:
+// AdminCommandEndpoints::runListRoute (rate-limit branch) and the AdminConfig
+// admin_list_rate_* fields.
 
 namespace bhttp = boost::beast::http;
 using namespace url_shortener;
@@ -82,15 +81,16 @@ struct Harness
     app::LinkBackendHandle backend;
     admin::AdminAuthService svc {broker, login_limiter, 1000, 60};
     composition::CommandRuntime runtime;
-    // Drives the list limiter window (and session idle "now"); advanced by hand.
+    // Drives the list limiter window (and session idle "now"); advanced by
+    // hand.
     ManualClock admin_clock {std::chrono::system_clock::now()};
     std::optional<admin::AdminRouter> router;
 
     Harness()
     {
         createSchema(db);
-        users.createUser("admin", hasher.hashPassword("secret"),
-                         ControlSet::Admin);
+        users.createUser(
+            "admin", hasher.hashPassword("secret"), ControlSet::Admin);
         config.admin.csrf_key = k_key;
         config.admin.port = 9000;
         config.admin.bind_address = "127.0.0.1";

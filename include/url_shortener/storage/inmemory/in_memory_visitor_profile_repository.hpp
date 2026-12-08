@@ -13,15 +13,16 @@ namespace storage
 {
 
 /**
- * @brief In-memory @ref IVisitorProfileRepository for unit/service tests and the
- * default admin runtime zero-state (ADR 0004 §12, Task 05.0).
+ * @brief In-memory @ref IVisitorProfileRepository for unit/service tests and
+ * the default admin runtime zero-state (ADR 0004 §12, Task 05.0).
  *
- * `Upsert` maintains the summary rows; the related fingerprint/ip/event rows are
+ * `Upsert` maintains the summary rows; the related fingerprint/ip/event rows
+ * are
  * **fixture-settable** (via @ref setRelatedFingerprints / @ref setRelatedIps /
- * @ref setRelatedEvents) so a service test can feed the exact related shapes the
- * SQL join will one day produce without standing up a database. Every method is
- * guarded by a mutex, so the adapter is safe to share across the admin thread
- * and a test thread.
+ * @ref setRelatedEvents) so a service test can feed the exact related shapes
+ * the SQL join will one day produce without standing up a database. Every
+ * method is guarded by a mutex, so the adapter is safe to share across the
+ * admin thread and a test thread.
  */
 class InMemoryVisitorProfileRepository final : public IVisitorProfileRepository
 {

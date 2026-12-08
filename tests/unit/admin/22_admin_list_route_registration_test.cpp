@@ -1,11 +1,10 @@
 #define BOOST_TEST_MODULE admin_list_route_registration_test
-#include <boost/test/unit_test.hpp>
-
 #include <chrono>
 #include <stdexcept>
 #include <string>
 
 #include <boost/beast/http/verb.hpp>
+#include <boost/test/unit_test.hpp>
 
 #include "url_shortener/admin/http/admin_command_endpoints.hpp"
 #include "url_shortener/admin/http/admin_list_route.hpp"
@@ -15,16 +14,16 @@
 #include "url_shortener/core/config.hpp"
 
 // Test type: unit (registration-time validation of declarative LIST route
-// descriptors; the object-route counterpart lives in 19_admin_object_route_test).
-// Scenario: registerListRoute fails fast (throws std::invalid_argument) on a
-// malformed descriptor - a filter with an empty mapped arg, two filters sharing
-// a param, a time-range route with an empty time-range arg name, and a
-// method+path already registered on either route table (list-vs-list and
-// list-vs-object). A well-formed descriptor registers without throwing.
-// Boundaries: empty arg; duplicate param; empty from/to/bucket arg; duplicate
-// method+path across both tables.
-// On failure first check: AdminCommandEndpoints::registerListRoute /
-// requireUniqueRoute in admin_command_endpoints.cpp.
+// descriptors; the object-route counterpart lives in
+// 19_admin_object_route_test). Scenario: registerListRoute fails fast (throws
+// std::invalid_argument) on a malformed descriptor - a filter with an empty
+// mapped arg, two filters sharing a param, a time-range route with an empty
+// time-range arg name, and a method+path already registered on either route
+// table (list-vs-list and list-vs-object). A well-formed descriptor registers
+// without throwing. Boundaries: empty arg; duplicate param; empty
+// from/to/bucket arg; duplicate method+path across both tables. On failure
+// first check: AdminCommandEndpoints::registerListRoute / requireUniqueRoute in
+// admin_command_endpoints.cpp.
 
 namespace bhttp = boost::beast::http;
 using namespace url_shortener;
@@ -39,7 +38,8 @@ commands::CommandDescriptor echoDescriptor(const std::string& name)
     d.summary = "list echo";
     d.permission = commands::Permission::read;
     d.kind = commands::ExecutionKind::sync;
-    d.handler = [](commands::CommandContext&, const commands::ArgsView&) {
+    d.handler = [](commands::CommandContext&, const commands::ArgsView&)
+    {
         commands::CommandResult r;
         r.result_json = "{\"items\":[],\"total\":0,\"offset\":0,\"limit\":50}";
         return r;
@@ -119,9 +119,9 @@ BOOST_AUTO_TEST_CASE(list_registration_rejects_duplicate_list_path)
     Fixture f;
     auto ep = f.endpoints();
     ep.registerListRoute(baseRoute("/admin/api/v1/test/dup", "test.list_a"));
-    BOOST_CHECK_THROW(
-        ep.registerListRoute(baseRoute("/admin/api/v1/test/dup", "test.list_b")),
-        std::invalid_argument);
+    BOOST_CHECK_THROW(ep.registerListRoute(
+                          baseRoute("/admin/api/v1/test/dup", "test.list_b")),
+                      std::invalid_argument);
 }
 
 BOOST_AUTO_TEST_CASE(list_registration_rejects_path_taken_by_object_route)
@@ -134,13 +134,13 @@ BOOST_AUTO_TEST_CASE(list_registration_rejects_path_taken_by_object_route)
     obj.command = "test.list_a";
     ep.registerObjectRoute(obj);
     // The same method+path as a list route must be refused across both tables.
-    BOOST_CHECK_THROW(
-        ep.registerListRoute(baseRoute("/admin/api/v1/test/shared", "test.list_b")),
-        std::invalid_argument);
+    BOOST_CHECK_THROW(ep.registerListRoute(baseRoute(
+                          "/admin/api/v1/test/shared", "test.list_b")),
+                      std::invalid_argument);
 }
 
-// D1 "impossible by construction": a list route that declares a filter param the
-// shared AdminFilter parser cannot supply (not in adminFilterNames) must be
+// D1 "impossible by construction": a list route that declares a filter param
+// the shared AdminFilter parser cannot supply (not in adminFilterNames) must be
 // refused at registration, so the historical silent-drop bug (the translator's
 // adminFilterValue returns nullptr and the arg never reaches the command) can
 // never recur.

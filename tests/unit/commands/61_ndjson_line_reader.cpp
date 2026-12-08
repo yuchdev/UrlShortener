@@ -15,8 +15,9 @@ using url_shortener::commands::read_result;
 namespace
 {
 
-/// Builds a reader over a fresh stream holding @p text; the stream is kept alive
-/// by the returned pair so callers bind a reference that outlives their reads.
+/// Builds a reader over a fresh stream holding @p text; the stream is kept
+/// alive by the returned pair so callers bind a reference that outlives their
+/// reads.
 struct reader_over
 {
     std::istringstream stream;
@@ -43,7 +44,8 @@ protected:
 }  // namespace
 
 // Type: unit (framing happy path).
-// Scenario: LF-separated content lines are returned one per next() call with the
+// Scenario: LF-separated content lines are returned one per next() call with
+// the
 //   terminator stripped, then eof.
 // Boundaries: distinguishes a content line from the trailing eof.
 // On failure first check: did read_bounded_line change its terminator handling?
@@ -151,9 +153,9 @@ BOOST_AUTO_TEST_CASE(whitespace_only_lines_skipped)
 BOOST_AUTO_TEST_CASE(cap_boundary_line_then_too_long_then_recover)
 {
     const std::size_t max = 8;
-    reader_over in(std::string(max, 'a') + "\n" + std::string(max + 1, 'b')
-                       + "\nok\n",
-                   max);
+    reader_over in(
+        std::string(max, 'a') + "\n" + std::string(max + 1, 'b') + "\nok\n",
+        max);
     std::string line;
     BOOST_TEST((in.reader.next(line) == read_result::line));
     BOOST_TEST(line == std::string(max, 'a'));
@@ -235,7 +237,8 @@ BOOST_AUTO_TEST_CASE(bad_stream_is_io_error)
 // Type: unit (io_error via preset badbit).
 // Scenario: a stream already in badbit state reports io_error, not eof.
 // Boundaries: a non-empty buffer that cannot be read.
-// On failure first check: whether badbit is checked before the no-byte eof path.
+// On failure first check: whether badbit is checked before the no-byte eof
+// path.
 
 BOOST_AUTO_TEST_CASE(preset_badbit_is_io_error)
 {
@@ -246,7 +249,8 @@ BOOST_AUTO_TEST_CASE(preset_badbit_is_io_error)
 }
 
 // Type: unit (line_number across skips and errors).
-// Scenario: line_number tracks the true physical position across a blank line, a
+// Scenario: line_number tracks the true physical position across a blank line,
+// a
 //   too_long line, an invalid line, and content.
 // Boundaries: every physical line increments the counter exactly once.
 // On failure first check: the ++m_line_number placement in each next() branch.

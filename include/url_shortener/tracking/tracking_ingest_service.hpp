@@ -70,8 +70,8 @@ public:
      * Success means "accepted for best-effort processing", never "persisted":
      * the slug's existence/state and every write happen later on the worker. A
      * full queue drops the item silently and still reports a non-committal
-     * outcome to the caller so the public response is identical whether the item
-     * was buffered or dropped (no oracle; subtask 03 req 7).
+     * outcome to the caller so the public response is identical whether the
+     * item was buffered or dropped (no oracle; subtask 03 req 7).
      * @param item The validated item to move into the queue.
      * @return `true` when the item was buffered; `false` on drop/overflow.
      */
@@ -102,14 +102,16 @@ private:
  * @brief Installs the process-wide tracking ingest front end the public router
  * reads to register and serve the tracking routes (one composition root).
  *
- * Set once at startup by the composition root (`src/main.cpp`, via `HttpServer`)
+ * Set once at startup by the composition root (`src/main.cpp`, via
+ * `HttpServer`)
  * **before** the first request is served; passing `nullptr` (the default when
  * tracking is off) leaves the routes unregistered so a tracking POST answers
  * exactly like an unmatched route (subtask 03 req 1; T-217). Not thread-safe
  * against a concurrent request; call it before serving begins.
  * @param service The front end to install, or `nullptr` to disable tracking.
  */
-void set_global_tracking_ingest_service(TrackingIngestService* service) noexcept;
+void set_global_tracking_ingest_service(
+    TrackingIngestService* service) noexcept;
 
 /**
  * @brief Returns the installed process-wide tracking ingest front end, or

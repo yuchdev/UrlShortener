@@ -1,5 +1,3 @@
-#include <url_shortener/commands/link_commands.hpp>
-
 #include <cstddef>
 #include <map>
 #include <optional>
@@ -13,6 +11,7 @@
 #include <url_shortener/commands/command_descriptor.hpp>
 #include <url_shortener/commands/error_codes.hpp>
 #include <url_shortener/commands/link_command_codec.hpp>
+#include <url_shortener/commands/link_commands.hpp>
 #include <url_shortener/core/types.hpp>
 
 namespace url_shortener::commands
@@ -67,10 +66,11 @@ ArgSpec make_campaign_field(std::string name)
 /**
  * @brief Builds the nullable `campaign` object @ref ArgSpec for `link.update`.
  *
- * Declares the six optional UTM string members; `nullable = true` so an explicit
- * JSON `null` is accepted and distinguished from an absent argument. For a PATCH
- * update the three states carry distinct meaning (contract C3): absent leaves
- * the campaign untouched, `null` clears it, a present object replaces it.
+ * Declares the six optional UTM string members; `nullable = true` so an
+ * explicit JSON `null` is accepted and distinguished from an absent argument.
+ * For a PATCH update the three states carry distinct meaning (contract C3):
+ * absent leaves the campaign untouched, `null` clears it, a present object
+ * replaces it.
  *
  * @return The `campaign` object @ref ArgSpec.
  */
@@ -95,14 +95,15 @@ ArgSpec make_campaign_arg()
  * @brief Builds the argument schema for `link.update` (catalog 3.1 table).
  *
  * The addressed `slug` is the only required argument; `target_url` is absent
- * because it is immutable through this command (same as REST PATCH today). Every
- * mutable field is optional with PATCH semantics: `enabled` (bool), `expires_at`
- * (nullable timestamp), `tags` (string list), `metadata` (string map), and
- * `campaign` (nullable object). Both `expires_at` and `campaign` carry
- * `nullable = true` so an explicit JSON `null` is kept distinct from an absent
- * argument (three states, contract C3). Every free-text arg and the list/map
- * args carry the raised contract-C3 caps so the single validator remains
- * `LinkCommandService` (see @ref k_text_max_length / @ref k_collection_max_items).
+ * because it is immutable through this command (same as REST PATCH today).
+ * Every mutable field is optional with PATCH semantics: `enabled` (bool),
+ * `expires_at` (nullable timestamp), `tags` (string list), `metadata` (string
+ * map), and `campaign` (nullable object). Both `expires_at` and `campaign`
+ * carry `nullable = true` so an explicit JSON `null` is kept distinct from an
+ * absent argument (three states, contract C3). Every free-text arg and the
+ * list/map args carry the raised contract-C3 caps so the single validator
+ * remains `LinkCommandService` (see @ref k_text_max_length / @ref
+ * k_collection_max_items).
  *
  * @return The ordered @ref ArgSpec list for the descriptor.
  */
@@ -160,8 +161,8 @@ std::vector<ArgSpec> make_link_update_args()
  * @param service The service the update is delegated to.
  * @param context The per-invocation context; only `dry_run` is read here.
  * @param args The validated argument view (every arg already satisfied its
- * @ref ArgSpec, so required/unknown/type/timestamp failures were rejected by the
- * registry before this runs).
+ * @ref ArgSpec, so required/unknown/type/timestamp failures were rejected by
+ * the registry before this runs).
  * @return On success a @ref CommandResult carrying the serialized updated link
  * view and the view's slug as audit target; on a service failure the translated
  * @ref CommandError and the caller-addressed slug; on a campaign decode
@@ -187,7 +188,7 @@ CommandResult handle_link_update(app::LinkCommandService& service,
         case patch_state::absent:
             break;
         case patch_state::null_value:
-            command.expires_at = std::optional<std::string>{};
+            command.expires_at = std::optional<std::string> {};
             break;
         case patch_state::value:
             command.expires_at = args.get_string("expires_at");
@@ -196,8 +197,8 @@ CommandResult handle_link_update(app::LinkCommandService& service,
 
     if (args.has("tags")) {
         // A present list (including []) replaces the whole tag set.
-        command.tags = args.get_string_list("tags").value_or(
-            std::vector<std::string>{});
+        command.tags =
+            args.get_string_list("tags").value_or(std::vector<std::string> {});
     }
 
     if (args.has("metadata")) {
@@ -217,7 +218,7 @@ CommandResult handle_link_update(app::LinkCommandService& service,
         case patch_state::absent:
             break;
         case patch_state::null_value:
-            command.campaign = std::optional<Link::Campaign>{};
+            command.campaign = std::optional<Link::Campaign> {};
             break;
         case patch_state::value: {
             std::optional<Link::Campaign> decoded;
@@ -232,9 +233,9 @@ CommandResult handle_link_update(app::LinkCommandService& service,
         }
     }
 
-    const app::Result<app::LinkView> result =
-        context.dry_run ? service.ValidateUpdateLink(command)
-                        : service.UpdateLink(command);
+    const app::Result<app::LinkView> result = context.dry_run
+        ? service.ValidateUpdateLink(command)
+        : service.UpdateLink(command);
 
     return link_view_result(result, command.slug);
 }
@@ -254,9 +255,7 @@ CommandDescriptor make_link_update_descriptor(app::LinkCommandService& service)
     descriptor.maps_to = {"PATCH /api/v1/links/{slug}", "link update"};
     descriptor.handler =
         [&service](CommandContext& context, const ArgsView& args)
-    {
-        return handle_link_update(service, context, args);
-    };
+    { return handle_link_update(service, context, args); };
     return descriptor;
 }
 

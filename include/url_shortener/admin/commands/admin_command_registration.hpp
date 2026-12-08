@@ -28,7 +28,7 @@ class IAdminAnalyticsRepository;
 class IVisitorProfileRepository;
 class IFingerprintRepository;
 class IIpAddressRepository;
-}
+}  // namespace storage
 
 namespace admin
 {
@@ -64,8 +64,8 @@ struct AdminRuntimeServices
     ///< runtime keeps the default `LoggerAuditSink`.
     storage::IAdminAuditRepository* audit = nullptr;
 
-    ///< The admin-analytics identity/risk reads (ADR 0004 §12), non-owning; must
-    ///< outlive the runtime. Backs the `analytics.overview` identity/risk
+    ///< The admin-analytics identity/risk reads (ADR 0004 §12), non-owning;
+    ///< must outlive the runtime. Backs the `analytics.overview` identity/risk
     ///< overlays. When null, `build_command_runtime` substitutes an owned,
     ///< default (zero-state) in-memory adapter so `analytics.overview` is still
     ///< registered and returns correct zero totals.
@@ -79,30 +79,32 @@ struct AdminRuntimeServices
 
     ///< The console-user lifecycle service backing the `user.*` commands (Task
     ///< 07.0), non-owning; must outlive the runtime. When non-null,
-    ///< @ref registerAdminCommands registers `user.*` bound to it; when null the
-    ///< admin runtime has no `user.*` commands. Public runtimes always leave it
-    ///< null, so `manage_users` is registered ONLY in the admin runtime (T-190).
-    ///< The service itself bundles the session-revocation and store-session
-    ///< handle it needs.
+    ///< @ref registerAdminCommands registers `user.*` bound to it; when null
+    ///< the admin runtime has no `user.*` commands. Public runtimes always
+    ///< leave it null, so `manage_users` is registered ONLY in the admin
+    ///< runtime (T-190). The service itself bundles the session-revocation and
+    ///< store-session handle it needs.
     UserManagementService* user_management = nullptr;
 
-    ///< The visitor-profile identity repository backing the `visitor.*` commands
-    ///< (Task 05.0), non-owning; must outlive the runtime. When non-null,
+    ///< The visitor-profile identity repository backing the `visitor.*`
+    ///< commands (Task 05.0), non-owning; must outlive the runtime. When
+    ///< non-null,
     ///< @ref registerAdminCommands registers `visitor.list`/`visitor.get`/
     ///< `visitor.related` bound to it (Admin-only); when null the admin runtime
     ///< has no `visitor.*` commands. Public runtimes leave it null, so the
     ///< identity explorer is registered ONLY in the admin runtime.
     storage::IVisitorProfileRepository* visitor_profiles = nullptr;
 
-    ///< The fingerprint identity repository backing the `fingerprint.*` commands
-    ///< (Task 05.0 subtask 02), non-owning; must outlive the runtime. When
-    ///< non-null, @ref registerAdminCommands registers `fingerprint.list`/
-    ///< `fingerprint.get`/`fingerprint.related` bound to it (Admin-only); null in
-    ///< the public runtimes, so those commands exist only in the admin registry.
+    ///< The fingerprint identity repository backing the `fingerprint.*`
+    ///< commands (Task 05.0 subtask 02), non-owning; must outlive the runtime.
+    ///< When non-null, @ref registerAdminCommands registers `fingerprint.list`/
+    ///< `fingerprint.get`/`fingerprint.related` bound to it (Admin-only); null
+    ///< in the public runtimes, so those commands exist only in the admin
+    ///< registry.
     storage::IFingerprintRepository* fingerprints = nullptr;
 
-    ///< The IP-address identity repository backing the `ip.*` commands (Task 05.0
-    ///< subtask 02), non-owning; must outlive the runtime. When non-null,
+    ///< The IP-address identity repository backing the `ip.*` commands (Task
+    ///< 05.0 subtask 02), non-owning; must outlive the runtime. When non-null,
     ///< @ref registerAdminCommands registers `ip.list`/`ip.get`/`ip.related`
     ///< bound to it (Admin-only); null in the public runtimes.
     storage::IIpAddressRepository* ip_addresses = nullptr;
@@ -139,8 +141,8 @@ struct AdminRuntimeServices
  * and `export.events` into the registry (admin-runtime-only, G8/T-227); the
  * public runtimes pass `nullptr`, so those commands resolve to
  * `command.not_found` everywhere else. The reused `link.export` is registered
- * elsewhere and is unaffected. The pointed-to deps and everything they reference
- * must outlive the process-wide `JobRunner`.
+ * elsewhere and is unaffected. The pointed-to deps and everything they
+ * reference must outlive the process-wide `JobRunner`.
  */
 void registerAdminCommands(commands::CommandRegistry& registry,
                            const AdminRuntimeServices& services,

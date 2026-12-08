@@ -1,10 +1,10 @@
-#include "url_shortener/admin/commands/identity_commands.hpp"
-
 #include <cstddef>
 #include <cstdio>
 #include <optional>
 #include <string>
 #include <vector>
+
+#include "url_shortener/admin/commands/identity_commands.hpp"
 
 #include "url_shortener/admin/service/masking_service.hpp"
 #include "url_shortener/admin/service/privacy_policy.hpp"
@@ -34,10 +34,10 @@ using commands::CommandResult;
  * @brief Builds the masking service identity handlers route sensitive fields
  * through (IP coarsening, raw-fingerprint stripping, hash suppression).
  *
- * Masking is role-independent (ADR 0004 §11), so a default @ref PrivacyPolicy is
- * sufficient — the transforms never consult its config. Each descriptor captures
- * one by value, so the single masking path is used everywhere with no wiring
- * through composition.
+ * Masking is role-independent (ADR 0004 §11), so a default @ref PrivacyPolicy
+ * is sufficient — the transforms never consult its config. Each descriptor
+ * captures one by value, so the single masking path is used everywhere with no
+ * wiring through composition.
  * @return A masking service over a default privacy policy.
  */
 MaskingService default_masking()
@@ -45,9 +45,10 @@ MaskingService default_masking()
     return MaskingService {PrivacyPolicy {PrivacyPolicy::Config {}}};
 }
 
-///< The `visitor.list` sort allowlist (mirrors the route's `sort_by` allowlist).
-///< The wire value arrives in the `sort` arg (already validated against the
-///< route allowlist by the translator); the handler maps it to the enum.
+///< The `visitor.list` sort allowlist (mirrors the route's `sort_by`
+///< allowlist). The wire value arrives in the `sort` arg (already validated
+///< against the route allowlist by the translator); the handler maps it to the
+///< enum.
 storage::VisitorSortBy sort_by_of(const std::string& value)
 {
     if (value == "first_seen_at") {
@@ -246,8 +247,8 @@ CommandResult handle_get(storage::IVisitorProfileRepository& repo,
 
     // The detail view's `related` block reports a count per relation kind
     // (fingerprints/ips/events), and each kind is a distinct COUNT over its own
-    // table/predicate, so there is one count-only query per kind — three here, by
-    // design, not an N+1 over rows (each is limit 0 → total only, no items).
+    // table/predicate, so there is one count-only query per kind — three here,
+    // by design, not an N+1 over rows (each is limit 0 → total only, no items).
     const auto related_total = [&](storage::VisitorRelation relation,
                                    std::uint64_t* total) -> bool
     {
@@ -371,8 +372,9 @@ CommandResult handle_related(storage::IVisitorProfileRepository& repo,
             }
             first = false;
             // Referrer: origin-only + control-stripped on output (V-8).
-            const std::string referrer = analytics::ClickEventSanitizer::StripControl(
-                analytics::ClickEventSanitizer::ReduceReferrer(e.referrer));
+            const std::string referrer =
+                analytics::ClickEventSanitizer::StripControl(
+                    analytics::ClickEventSanitizer::ReduceReferrer(e.referrer));
             items += "{\"occurred_at\":";
             items += std::to_string(e.occurred_at);
             items += ",\"slug\":";
@@ -387,9 +389,8 @@ CommandResult handle_related(storage::IVisitorProfileRepository& repo,
     items += "]";
 
     CommandResult r;
-    r.result_json = "{\"items\":" + items
-        + ",\"offset\":" + std::to_string(offset)
-        + ",\"limit\":" + std::to_string(limit)
+    r.result_json = "{\"items\":" + items + ",\"offset\":"
+        + std::to_string(offset) + ",\"limit\":" + std::to_string(limit)
         + ",\"total\":" + std::to_string(page.total) + "}";
     return r;
 }
@@ -527,7 +528,8 @@ void append_ip_view(std::string* out,
     *out += "}";
 }
 
-///< Serializes a related event item (referrer origin-only + control-stripped, V-8).
+///< Serializes a related event item (referrer origin-only + control-stripped,
+///< V-8).
 void append_related_event(std::string* out, const storage::RelatedEvent& e)
 {
     const std::string referrer = analytics::ClickEventSanitizer::StripControl(
@@ -592,8 +594,8 @@ CommandResult handle_fp_list(storage::IFingerprintRepository& repo,
     if (const std::optional<std::string> order = args.get_string("order")) {
         query.descending = (*order != "asc");
     }
-    if (const std::optional<std::string> provider =
-            args.get_string("provider")) {
+    if (const std::optional<std::string> provider = args.get_string("provider"))
+    {
         query.provider = *provider;
     }
     if (const std::optional<std::string> risk = args.get_string("risk_level")) {
@@ -649,7 +651,8 @@ CommandResult handle_fp_get(storage::IFingerprintRepository& repo,
 
     std::vector<storage::FingerprintSignal> signals;
     if (!repo.ListSignals(*id, &signals, &error)) {
-        return fail(CommandErrorCode::internal, "fingerprint signals read failed");
+        return fail(CommandErrorCode::internal,
+                    "fingerprint signals read failed");
     }
     // Defensively strip any raw fingerprint component (canvas/audio/font/WebGL)
     // through the single masking path before serialization. Such components are
@@ -678,8 +681,9 @@ CommandResult handle_fp_get(storage::IFingerprintRepository& repo,
         out += "]";
     }
     // `risk_reasons` carries the fingerprint's current reason codes (the fixed
-    // allowlisted snake_case labels persisted by Task 06.0's tracking pipeline);
-    // always present, empty when the fingerprint has not been scored (T-185).
+    // allowlisted snake_case labels persisted by Task 06.0's tracking
+    // pipeline); always present, empty when the fingerprint has not been scored
+    // (T-185).
     out += ",\"risk_reasons\":[";
     bool first_reason = true;
     for (const std::string& reason : record.risk_reasons) {
@@ -732,7 +736,8 @@ CommandResult handle_fp_related(storage::IFingerprintRepository& repo,
     storage::FingerprintRelatedPage page;
     std::string error;
     if (!repo.ListRelated(*id, rel, offset, limit, &page, &error)) {
-        return fail(CommandErrorCode::internal, "fingerprint related read failed");
+        return fail(CommandErrorCode::internal,
+                    "fingerprint related read failed");
     }
 
     std::string items = "[";
@@ -767,9 +772,8 @@ CommandResult handle_fp_related(storage::IFingerprintRepository& repo,
     items += "]";
 
     CommandResult r;
-    r.result_json = "{\"items\":" + items
-        + ",\"offset\":" + std::to_string(offset)
-        + ",\"limit\":" + std::to_string(limit)
+    r.result_json = "{\"items\":" + items + ",\"offset\":"
+        + std::to_string(offset) + ",\"limit\":" + std::to_string(limit)
         + ",\"total\":" + std::to_string(page.total) + "}";
     return r;
 }
@@ -921,9 +925,8 @@ CommandResult handle_ip_related(storage::IIpAddressRepository& repo,
     items += "]";
 
     CommandResult r;
-    r.result_json = "{\"items\":" + items
-        + ",\"offset\":" + std::to_string(offset)
-        + ",\"limit\":" + std::to_string(limit)
+    r.result_json = "{\"items\":" + items + ",\"offset\":"
+        + std::to_string(offset) + ",\"limit\":" + std::to_string(limit)
         + ",\"total\":" + std::to_string(page.total) + "}";
     return r;
 }
@@ -950,8 +953,12 @@ commands::CommandDescriptor makeVisitorListDescriptor(
     risk.doc = "Exact-match risk-level filter (enumerated; no free text).";
 
     commands::CommandDescriptor d = make_admin_descriptor(
-        "visitor.list", "List visitor profiles (Admin-only; surrogate ids).",
-        {offset_arg(), limit_arg(), std::move(sort), std::move(order),
+        "visitor.list",
+        "List visitor profiles (Admin-only; surrogate ids).",
+        {offset_arg(),
+         limit_arg(),
+         std::move(sort),
+         std::move(order),
          std::move(risk)});
     storage::IVisitorProfileRepository* r = &repo;
     d.handler = [r](commands::CommandContext&,
@@ -964,7 +971,8 @@ commands::CommandDescriptor makeVisitorGetDescriptor(
     storage::IVisitorProfileRepository& repo)
 {
     commands::CommandDescriptor d = make_admin_descriptor(
-        "visitor.get", "Get one visitor profile (Admin-only; surrogate id).",
+        "visitor.get",
+        "Get one visitor profile (Admin-only; surrogate id).",
         {id_arg()});
     storage::IVisitorProfileRepository* r = &repo;
     d.handler = [r](commands::CommandContext&,
@@ -1045,8 +1053,12 @@ commands::CommandDescriptor makeFingerprintListDescriptor(
     commands::CommandDescriptor d = make_admin_descriptor(
         "fingerprint.list",
         "List fingerprints (Admin-only; coarse/surrogate ids).",
-        {offset_arg(), limit_arg(), sort_arg(), order_arg(),
-         std::move(provider), risk_level_arg()});
+        {offset_arg(),
+         limit_arg(),
+         sort_arg(),
+         order_arg(),
+         std::move(provider),
+         risk_level_arg()});
     storage::IFingerprintRepository* r = &repo;
     const MaskingService masking = default_masking();
     d.handler = [r, masking](commands::CommandContext&,
@@ -1096,7 +1108,8 @@ commands::CommandDescriptor makeIpListDescriptor(
     storage::IIpAddressRepository& repo)
 {
     commands::CommandDescriptor d = make_admin_descriptor(
-        "ip.list", "List IP addresses (Admin-only; coarse `ip_coarse` only).",
+        "ip.list",
+        "List IP addresses (Admin-only; coarse `ip_coarse` only).",
         {offset_arg(), limit_arg(), sort_arg(), order_arg(), risk_level_arg()});
     storage::IIpAddressRepository* r = &repo;
     const MaskingService masking = default_masking();
@@ -1110,7 +1123,8 @@ commands::CommandDescriptor makeIpGetDescriptor(
     storage::IIpAddressRepository& repo)
 {
     commands::CommandDescriptor d = make_admin_descriptor(
-        "ip.get", "Get one IP address (Admin-only; coarse `ip_coarse` only).",
+        "ip.get",
+        "Get one IP address (Admin-only; coarse `ip_coarse` only).",
         {id_arg()});
     storage::IIpAddressRepository* r = &repo;
     const MaskingService masking = default_masking();

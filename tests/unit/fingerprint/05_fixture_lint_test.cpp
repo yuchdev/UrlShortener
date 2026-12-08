@@ -7,9 +7,10 @@
 // identity hash.
 //
 // Boundaries: this is a text lint over the fixture files plus an in-memory
-// self-test proving the lint actually rejects a bad sample (negative control) and
-// accepts a good one (positive control). It does not parse full JSON; it scans
-// for IP literals, host/domain tokens, 64-hex runs, and the id-field prefixes.
+// self-test proving the lint actually rejects a bad sample (negative control)
+// and accepts a good one (positive control). It does not parse full JSON; it
+// scans for IP literals, host/domain tokens, 64-hex runs, and the id-field
+// prefixes.
 //
 // On failure first check: a newly added/edited fixture that introduced a real
 // IP (outside 192.0.2.0/24, 198.51.100.0/24, 203.0.113.0/24, 2001:db8::/32), a
@@ -25,7 +26,6 @@
 #include <vector>
 
 #include <boost/test/unit_test.hpp>
-
 #include <url_shortener/core/utils.hpp>
 
 namespace fs = std::filesystem;
@@ -33,12 +33,13 @@ namespace fs = std::filesystem;
 namespace
 {
 
-/// @brief Whether an `a.b.c` IPv4 /24 prefix is an RFC 5737 documentation range.
+/// @brief Whether an `a.b.c` IPv4 /24 prefix is an RFC 5737 documentation
+/// range.
 bool is_doc_ipv4_prefix(int a, int b, int c)
 {
-    return (a == 192 && b == 0 && c == 2)        // 192.0.2.0/24
-        || (a == 198 && b == 51 && c == 100)     // 198.51.100.0/24
-        || (a == 203 && b == 0 && c == 113);     // 203.0.113.0/24
+    return (a == 192 && b == 0 && c == 2)  // 192.0.2.0/24
+        || (a == 198 && b == 51 && c == 100)  // 198.51.100.0/24
+        || (a == 203 && b == 0 && c == 113);  // 203.0.113.0/24
 }
 
 /// @brief Lowercases an ASCII string (for host comparisons).
@@ -58,10 +59,10 @@ bool is_example_host(const std::string& host)
     const std::string h = lower(host);
     for (const char* base : {"example.com", "example.org", "example.net"}) {
         const std::string b = base;
-        if (h == b || (h.size() > b.size() + 1
-                       && h.compare(h.size() - b.size() - 1, b.size() + 1,
-                                    "." + b)
-                           == 0))
+        if (h == b
+            || (h.size() > b.size() + 1
+                && h.compare(h.size() - b.size() - 1, b.size() + 1, "." + b)
+                    == 0))
         {
             return true;
         }
@@ -86,7 +87,8 @@ bool lint_fixture_text(const std::string& text, std::string* reason)
     // (d) No 64-hex run (would look like a real identity hash; no fixture
     //     should carry one).
     {
-        static const std::regex hex64(R"((^|[^0-9A-Fa-f])[0-9A-Fa-f]{64}([^0-9A-Fa-f]|$))");
+        static const std::regex hex64(
+            R"((^|[^0-9A-Fa-f])[0-9A-Fa-f]{64}([^0-9A-Fa-f]|$))");
         if (std::regex_search(text, hex64)) {
             *reason = "contains a 64-hex string (looks like an identity hash)";
             return false;
@@ -97,7 +99,8 @@ bool lint_fixture_text(const std::string& text, std::string* reason)
         static const std::regex ipv4(
             R"((\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3}))");
         for (auto it = std::sregex_iterator(text.begin(), text.end(), ipv4);
-             it != std::sregex_iterator(); ++it)
+             it != std::sregex_iterator();
+             ++it)
         {
             const int a = std::stoi((*it)[1].str());
             const int b = std::stoi((*it)[2].str());
@@ -112,7 +115,8 @@ bool lint_fixture_text(const std::string& text, std::string* reason)
     {
         static const std::regex ipv6(R"(([0-9A-Fa-f]{1,4}:){2,}[0-9A-Fa-f:]*)");
         for (auto it = std::sregex_iterator(text.begin(), text.end(), ipv6);
-             it != std::sregex_iterator(); ++it)
+             it != std::sregex_iterator();
+             ++it)
         {
             const std::string tok = lower(it->str());
             if (tok.rfind("2001:db8", 0) != 0) {
@@ -125,10 +129,10 @@ bool lint_fixture_text(const std::string& text, std::string* reason)
     //     (e.g. version "120.0.0") never match because the final label must be
     //     alphabetic.
     {
-        static const std::regex domain(
-            R"(([A-Za-z0-9-]+\.)+[A-Za-z]{2,})");
+        static const std::regex domain(R"(([A-Za-z0-9-]+\.)+[A-Za-z]{2,})");
         for (auto it = std::sregex_iterator(text.begin(), text.end(), domain);
-             it != std::sregex_iterator(); ++it)
+             it != std::sregex_iterator();
+             ++it)
         {
             if (!is_example_host(it->str())) {
                 *reason = "contains a non-example host/domain token";
@@ -157,16 +161,15 @@ std::string read_file(const fs::path& p)
     return ss.str();
 }
 
-/// @brief Lints every *.json fixture under @p dir (no-op when the dir is absent).
+/// @brief Lints every *.json fixture under @p dir (no-op when the dir is
+/// absent).
 void lint_dir(const fs::path& dir, int* checked)
 {
     if (!fs::exists(dir)) {
         return;
     }
     for (const auto& entry : fs::directory_iterator(dir)) {
-        if (!entry.is_regular_file()
-            || entry.path().extension() != ".json")
-        {
+        if (!entry.is_regular_file() || entry.path().extension() != ".json") {
             continue;
         }
         std::string reason;
@@ -195,14 +198,15 @@ BOOST_AUTO_TEST_CASE(all_fingerprint_fixtures_are_documentation_only)
 
 BOOST_AUTO_TEST_CASE(lint_rejects_bad_samples)
 {
-    // Negative control: each crafted in-memory sample must be rejected. Built in
-    // memory, never written to disk, so the lint's own corpus stays clean.
+    // Negative control: each crafted in-memory sample must be rejected. Built
+    // in memory, never written to disk, so the lint's own corpus stays clean.
     std::string reason;
     BOOST_TEST(!lint_fixture_text(R"({"x":"10.1.2.3"})", &reason));
     BOOST_TEST(!lint_fixture_text(R"({"x":"8.8.8.8"})", &reason));
-    BOOST_TEST(!lint_fixture_text(R"({"r":"https://evil.example.attacker.com/"})",
-                                  &reason));
-    BOOST_TEST(!lint_fixture_text(R"({"r":"https://notexample.org/"})", &reason));
+    BOOST_TEST(!lint_fixture_text(
+        R"({"r":"https://evil.example.attacker.com/"})", &reason));
+    BOOST_TEST(
+        !lint_fixture_text(R"({"r":"https://notexample.org/"})", &reason));
     BOOST_TEST(!lint_fixture_text(
         R"({"h":"abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789"})",
         &reason));
@@ -217,7 +221,8 @@ BOOST_AUTO_TEST_CASE(lint_accepts_good_samples)
     BOOST_TEST(lint_fixture_text(R"({"x":"192.0.2.17"})", &reason));
     BOOST_TEST(lint_fixture_text(R"({"x":"203.0.113.9"})", &reason));
     BOOST_TEST(lint_fixture_text(R"({"ip":"2001:db8:abcd::1"})", &reason));
-    BOOST_TEST(lint_fixture_text(R"({"r":"https://example.com/path"})", &reason));
+    BOOST_TEST(
+        lint_fixture_text(R"({"r":"https://example.com/path"})", &reason));
     BOOST_TEST(lint_fixture_text(
         R"({"visitor_id":"fp-vis-0001","fingerprint":"fp-print-0001","request_id":"req-0001","v":120})",
         &reason));

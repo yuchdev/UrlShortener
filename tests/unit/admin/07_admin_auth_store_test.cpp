@@ -1,19 +1,18 @@
 #define BOOST_TEST_MODULE admin_auth_store_test
-#include <boost/test/unit_test.hpp>
-
 #include <filesystem>
 #include <fstream>
 #include <random>
 #include <string>
 #include <system_error>
 
+#include <boost/test/unit_test.hpp>
+
 #include "url_shortener/admin/service/admin_auth_store.hpp"
 
 #if !defined(_WIN32)
-#    include <sys/stat.h>
-
 #    include <soci/soci.h>
 #    include <soci/sqlite3/soci-sqlite3.h>
+#    include <sys/stat.h>
 
 #    include "url_shortener/storage/sql/sql_identity_schema.hpp"
 #endif
@@ -55,9 +54,7 @@ struct TempDir
 #if !defined(_WIN32)
 unsigned mode_bits(const std::string& path)
 {
-    struct stat st
-    {
-    };
+    struct stat st {};
     if (::lstat(path.c_str(), &st) != 0) {
         return 0xFFFFU;
     }
@@ -108,9 +105,11 @@ BOOST_AUTO_TEST_CASE(preexisting_group_readable_db_is_refused)
     std::error_code ec;
     std::filesystem::create_directories(dir.path, ec);
     const std::string db = dir.path + "/admin_auth.db";
-    { std::ofstream(db) << "x"; }
+    {
+        std::ofstream(db) << "x";
+    }
     ::chmod(db.c_str(), 0644);
-    BOOST_CHECK_THROW(AdminAuthStore{dir.path}, AdminAuthStoreError);
+    BOOST_CHECK_THROW(AdminAuthStore {dir.path}, AdminAuthStoreError);
 }
 
 BOOST_AUTO_TEST_CASE(symlinked_db_path_is_refused)
@@ -119,12 +118,14 @@ BOOST_AUTO_TEST_CASE(symlinked_db_path_is_refused)
     std::error_code ec;
     std::filesystem::create_directories(dir.path, ec);
     const std::string target = dir.path + "/real_target.db";
-    { std::ofstream(target) << "x"; }
+    {
+        std::ofstream(target) << "x";
+    }
     ::chmod(target.c_str(), 0600);
     const std::string link = dir.path + "/admin_auth.db";
     std::filesystem::create_symlink(target, link, ec);
     BOOST_REQUIRE(!ec);
-    BOOST_CHECK_THROW(AdminAuthStore{dir.path}, AdminAuthStoreError);
+    BOOST_CHECK_THROW(AdminAuthStore {dir.path}, AdminAuthStoreError);
 }
 
 BOOST_AUTO_TEST_CASE(drifted_schema_without_migration_row_is_refused)
@@ -138,7 +139,7 @@ BOOST_AUTO_TEST_CASE(drifted_schema_without_migration_row_is_refused)
         s << "CREATE TABLE app_users (id TEXT PRIMARY KEY)";
     }
     ::chmod(db.c_str(), 0600);  // pass the perms check, reach drift detection
-    BOOST_CHECK_THROW(AdminAuthStore{dir.path}, AdminAuthStoreError);
+    BOOST_CHECK_THROW(AdminAuthStore {dir.path}, AdminAuthStoreError);
 }
 
 #else
@@ -154,5 +155,5 @@ BOOST_AUTO_TEST_CASE(fresh_store_opens_on_windows)
 
 BOOST_AUTO_TEST_CASE(missing_data_dir_throws)
 {
-    BOOST_CHECK_THROW(AdminAuthStore{std::string()}, AdminAuthStoreError);
+    BOOST_CHECK_THROW(AdminAuthStore {std::string()}, AdminAuthStoreError);
 }

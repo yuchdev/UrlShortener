@@ -1,8 +1,8 @@
-#include "url_shortener/storage/sql/sql_admin_audit_repository.hpp"
-
 #include <algorithm>
 #include <cstdint>
 #include <string>
+
+#include "url_shortener/storage/sql/sql_admin_audit_repository.hpp"
 
 #include <openssl/rand.h>
 #include <soci/postgresql/soci-postgresql.h>
@@ -24,7 +24,8 @@ namespace
  */
 bool is_postgres_dsn(const std::string& dsn)
 {
-    return dsn.rfind("postgresql://", 0) == 0 || dsn.rfind("postgres://", 0) == 0
+    return dsn.rfind("postgresql://", 0) == 0
+        || dsn.rfind("postgres://", 0) == 0
         || dsn.find("host=") != std::string::npos
         || dsn.find("dbname=") != std::string::npos;
 }
@@ -178,8 +179,7 @@ void SqlAdminAuditRepository::Bootstrap(bool is_postgres)
         try {
             session_ << "ALTER TABLE admin_audit_log "
                         "ADD COLUMN seq INTEGER NOT NULL DEFAULT 0;";
-        }
-        catch (const std::exception&) {
+        } catch (const std::exception&) {
             // Column already present (fresh table or already migrated).
         }
     }
@@ -253,11 +253,9 @@ bool SqlAdminAuditRepository::append(const AdminAuditRecord& record,
                     ":target_type, :target_id, :source_ip_hash, :result, "
                     ":request_id, :metadata_json, "
                     "(SELECT COALESCE(MAX(seq), 0) + 1 FROM admin_audit_log))",
-            soci::use(id, "id"),
-            soci::use(occurred_at, "occurred_at"),
+            soci::use(id, "id"), soci::use(occurred_at, "occurred_at"),
             soci::use(console_user, "console_user"),
-            soci::use(transport, "transport"),
-            soci::use(action, "action"),
+            soci::use(transport, "transport"), soci::use(action, "action"),
             soci::use(target_type_val, target_type_ind, "target_type"),
             soci::use(target_id, "target_id"),
             soci::use(source_ip_hash_val, source_ip_hash_ind, "source_ip_hash"),
@@ -265,8 +263,7 @@ bool SqlAdminAuditRepository::append(const AdminAuditRecord& record,
             soci::use(request_id_val, request_id_ind, "request_id"),
             soci::use(metadata_json_val, metadata_json_ind, "metadata_json");
         return true;
-    }
-    catch (const std::exception& ex) {
+    } catch (const std::exception& ex) {
         if (error != nullptr) {
             *error = ex.what();
         }
@@ -311,8 +308,7 @@ bool SqlAdminAuditRepository::query(const AdminAuditQuery& q,
     constexpr std::size_t kMaxOffset = 1000001;
     int limit = static_cast<int>(
         q.limit == 0 ? kMaxPage : std::min<std::size_t>(q.limit, kMaxPage));
-    int offset =
-        static_cast<int>(std::min<std::size_t>(q.offset, kMaxOffset));
+    int offset = static_cast<int>(std::min<std::size_t>(q.offset, kMaxOffset));
 
     std::lock_guard<std::mutex> lock(mutex_);
     try {
@@ -326,9 +322,9 @@ bool SqlAdminAuditRepository::query(const AdminAuditQuery& q,
             soci::use(action_val, "action_val"),
             soci::use(result_set, "result_set"),
             soci::use(result_val, "result_val"),
-            soci::use(ttype_set, "ttype_set"), soci::use(ttype_val, "ttype_val"),
-            soci::use(tid_set, "tid_set"), soci::use(tid_val, "tid_val"),
-            soci::into(total);
+            soci::use(ttype_set, "ttype_set"),
+            soci::use(ttype_val, "ttype_val"), soci::use(tid_set, "tid_set"),
+            soci::use(tid_val, "tid_val"), soci::into(total);
 
         const std::string page_sql =
             std::string("SELECT id, occurred_at, console_user, transport, "
@@ -337,17 +333,23 @@ bool SqlAdminAuditRepository::query(const AdminAuditQuery& q,
             + kFilterPredicate
             + " ORDER BY occurred_at DESC, seq DESC, id DESC "
               "LIMIT :limit OFFSET :offset";
-        soci::rowset<soci::row> rs =
-            (session_.prepare << page_sql, soci::use(from_set, "from_set"),
-             soci::use(from_val, "from_val"), soci::use(to_set, "to_set"),
-             soci::use(to_val, "to_val"), soci::use(user_set, "user_set"),
-             soci::use(user_val, "user_val"), soci::use(action_set, "action_set"),
-             soci::use(action_val, "action_val"),
-             soci::use(result_set, "result_set"),
-             soci::use(result_val, "result_val"), soci::use(ttype_set, "ttype_set"),
-             soci::use(ttype_val, "ttype_val"), soci::use(tid_set, "tid_set"),
-             soci::use(tid_val, "tid_val"), soci::use(limit, "limit"),
-             soci::use(offset, "offset"));
+        soci::rowset<soci::row> rs = (session_.prepare << page_sql,
+                                      soci::use(from_set, "from_set"),
+                                      soci::use(from_val, "from_val"),
+                                      soci::use(to_set, "to_set"),
+                                      soci::use(to_val, "to_val"),
+                                      soci::use(user_set, "user_set"),
+                                      soci::use(user_val, "user_val"),
+                                      soci::use(action_set, "action_set"),
+                                      soci::use(action_val, "action_val"),
+                                      soci::use(result_set, "result_set"),
+                                      soci::use(result_val, "result_val"),
+                                      soci::use(ttype_set, "ttype_set"),
+                                      soci::use(ttype_val, "ttype_val"),
+                                      soci::use(tid_set, "tid_set"),
+                                      soci::use(tid_val, "tid_val"),
+                                      soci::use(limit, "limit"),
+                                      soci::use(offset, "offset"));
 
         AdminAuditPage page;
         page.total = static_cast<std::size_t>(total < 0 ? 0 : total);
@@ -356,8 +358,7 @@ bool SqlAdminAuditRepository::query(const AdminAuditQuery& q,
         }
         *out = std::move(page);
         return true;
-    }
-    catch (const std::exception& ex) {
+    } catch (const std::exception& ex) {
         if (error != nullptr) {
             *error = ex.what();
         }
@@ -366,9 +367,9 @@ bool SqlAdminAuditRepository::query(const AdminAuditQuery& q,
 }
 
 bool SqlAdminAuditRepository::deleteOlderThan(std::int64_t cutoff_epoch_s,
-                                             std::size_t max_rows,
-                                             std::size_t* deleted,
-                                             std::string* error)
+                                              std::size_t max_rows,
+                                              std::size_t* deleted,
+                                              std::string* error)
 {
     if (deleted != nullptr) {
         *deleted = 0;
@@ -386,21 +387,22 @@ bool SqlAdminAuditRepository::deleteOlderThan(std::int64_t cutoff_epoch_s,
     try {
         // Bounded, time-only delete: select the oldest ids under the cutoff and
         // delete exactly those. Portable across SQLite and PostgreSQL (neither
-        // supports `DELETE ... LIMIT`). All inputs are bound, never concatenated.
+        // supports `DELETE ... LIMIT`). All inputs are bound, never
+        // concatenated.
         soci::statement st =
-            (session_.prepare
-                 << "DELETE FROM admin_audit_log WHERE id IN ("
-                    "SELECT id FROM admin_audit_log WHERE occurred_at < :cutoff "
-                    "ORDER BY occurred_at ASC LIMIT :limit)",
-             soci::use(cutoff, "cutoff"), soci::use(limit, "limit"));
+            (session_.prepare << "DELETE FROM admin_audit_log WHERE id IN ("
+                                 "SELECT id FROM admin_audit_log WHERE "
+                                 "occurred_at < :cutoff "
+                                 "ORDER BY occurred_at ASC LIMIT :limit)",
+             soci::use(cutoff, "cutoff"),
+             soci::use(limit, "limit"));
         st.execute(true);
         const long long affected = st.get_affected_rows();
         if (deleted != nullptr) {
             *deleted = static_cast<std::size_t>(affected < 0 ? 0 : affected);
         }
         return true;
-    }
-    catch (const std::exception& ex) {
+    } catch (const std::exception& ex) {
         if (error != nullptr) {
             *error = ex.what();
         }

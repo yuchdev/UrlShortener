@@ -15,7 +15,8 @@ namespace url_shortener::storage
 ///< caller can bypass.
 inline constexpr std::size_t k_admin_audit_field_cap = 128;
 
-///< Maximum stored length of `metadata_json` (a small, writer-built JSON object).
+///< Maximum stored length of `metadata_json` (a small, writer-built JSON
+///< object).
 inline constexpr std::size_t k_admin_audit_metadata_cap = 1024;
 
 /**
@@ -54,8 +55,8 @@ inline std::string stripControlBytes(const std::string& value)
     std::string out;
     out.reserve(value.size());
     for (const unsigned char byte : value) {
-        const bool is_control = byte < 0x20 || byte == 0x7F
-            || (byte >= 0x80 && byte <= 0x9F);
+        const bool is_control =
+            byte < 0x20 || byte == 0x7F || (byte >= 0x80 && byte <= 0x9F);
         if (!is_control) {
             out.push_back(static_cast<char>(byte));
         }

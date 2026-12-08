@@ -17,9 +17,9 @@ namespace url_shortener::tui
  */
 enum class ThemeName : int
 {
-    dark,   ///< Colourful theme for dark terminals (the default).
+    dark,  ///< Colourful theme for dark terminals (the default).
     light,  ///< Colourful theme tuned for light terminals.
-    mono,   ///< No colour, ASCII-only borders; the legacy/tmux fallback.
+    mono,  ///< No colour, ASCII-only borders; the legacy/tmux fallback.
 };
 
 /**
@@ -33,13 +33,13 @@ enum class ThemeName : int
  */
 enum class ColorId
 {
-    none,    ///< No colour set; inherit the terminal default.
-    red,     ///< Error / destructive emphasis.
-    green,   ///< Success / "ok" emphasis.
+    none,  ///< No colour set; inherit the terminal default.
+    red,  ///< Error / destructive emphasis.
+    green,  ///< Success / "ok" emphasis.
     yellow,  ///< Warning emphasis.
-    blue,    ///< Informational / accent.
-    cyan,    ///< Accent (dark-theme titles and selection).
-    grey,    ///< Dim / secondary text.
+    blue,  ///< Informational / accent.
+    cyan,  ///< Accent (dark-theme titles and selection).
+    grey,  ///< Dim / secondary text.
 };
 
 /**
@@ -56,16 +56,17 @@ struct StyleSpec
 {
     ColorId fg = ColorId::none;  ///< Foreground colour, or @ref ColorId::none.
     ColorId bg = ColorId::none;  ///< Background colour, or @ref ColorId::none.
-    bool bold = false;           ///< Render bold/bright.
-    bool dim = false;            ///< Render dimmed/faint.
-    bool inverted = false;       ///< Swap foreground and background.
+    bool bold = false;  ///< Render bold/bright.
+    bool dim = false;  ///< Render dimmed/faint.
+    bool inverted = false;  ///< Swap foreground and background.
 };
 
 /**
  * @brief The full set of semantic styles a theme assigns to UI roles.
  *
  * One immutable table per @ref ThemeName (returned by @ref theme_for). Every
- * role is always populated - the only "empty" style is an all-@ref ColorId::none
+ * role is always populated - the only "empty" style is an all-@ref
+ * ColorId::none
  * @ref StyleSpec (e.g. @ref tab_inactive), which is a deliberate "plain text"
  * role, never an uninitialised hole. The three themes keep identical *layout*
  * (same glyphs, same widths); @ref ThemeName::dark and @ref ThemeName::light
@@ -74,20 +75,20 @@ struct StyleSpec
  */
 struct Theme
 {
-    ThemeName name;    ///< Which theme this table is (self-identifying).
-    bool ascii_only;   ///< `true` only for mono: borders/blocks map to ASCII.
+    ThemeName name;  ///< Which theme this table is (self-identifying).
+    bool ascii_only;  ///< `true` only for mono: borders/blocks map to ASCII.
 
-    StyleSpec title;         ///< The frame title bar text.
-    StyleSpec tab_active;    ///< The currently selected navigation tab.
+    StyleSpec title;  ///< The frame title bar text.
+    StyleSpec tab_active;  ///< The currently selected navigation tab.
     StyleSpec tab_inactive;  ///< A non-selected navigation tab (plain).
     StyleSpec selected_row;  ///< The highlighted row in a table/list.
-    StyleSpec header_row;    ///< A table's column-header row.
-    StyleSpec ok;            ///< Success text (also carries the word "ok").
-    StyleSpec warning;       ///< Warning text (also carries a word/glyph).
-    StyleSpec error;         ///< Error text (also carries the word/`error.code`).
-    StyleSpec hint;          ///< Footer / help key-hint text.
-    StyleSpec disabled;      ///< A disabled (read-only) control.
-    StyleSpec banner;        ///< The memory-store / notice banner row.
+    StyleSpec header_row;  ///< A table's column-header row.
+    StyleSpec ok;  ///< Success text (also carries the word "ok").
+    StyleSpec warning;  ///< Warning text (also carries a word/glyph).
+    StyleSpec error;  ///< Error text (also carries the word/`error.code`).
+    StyleSpec hint;  ///< Footer / help key-hint text.
+    StyleSpec disabled;  ///< A disabled (read-only) control.
+    StyleSpec banner;  ///< The memory-store / notice banner row.
 };
 
 /**

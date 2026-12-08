@@ -1,11 +1,10 @@
 #define BOOST_TEST_MODULE admin_disable_stops_redirect_test
-#include <boost/test/unit_test.hpp>
-
 #include <chrono>
 #include <optional>
 #include <string>
 
 #include <boost/beast/http.hpp>
+#include <boost/test/unit_test.hpp>
 #include <soci/soci.h>
 #include <soci/sqlite3/soci-sqlite3.h>
 
@@ -36,10 +35,10 @@
 // link resolves (301/302) through the public redirect path, is disabled via the
 // admin route, and the public path then refuses it (410 link_disabled); the
 // cache-aside invalidation happens inside ILinkStore::update, so with the
-// in-memory backend (cache == authoritative store) the disable is visible on the
-// public path immediately. Re-enabling restores the redirect.
-// Boundaries: active -> disabled -> active across the two listeners.
-// On failure first check: AdminCommandEndpoints::runMutationRoute,
+// in-memory backend (cache == authoritative store) the disable is visible on
+// the public path immediately. Re-enabling restores the redirect. Boundaries:
+// active -> disabled -> active across the two listeners. On failure first
+// check: AdminCommandEndpoints::runMutationRoute,
 // LinkCommandService::SetLinkEnabled/UpdateLink, handlePrefixedRedirect
 // (resolveLinkStatus).
 
@@ -103,8 +102,8 @@ struct Harness
     Harness()
     {
         createSchema(db);
-        users.createUser("admin", hasher.hashPassword("secret"),
-                         ControlSet::Admin);
+        users.createUser(
+            "admin", hasher.hashPassword("secret"), ControlSet::Admin);
         config.admin.csrf_key = k_key;
         config.admin.port = 9000;
         config.admin.bind_address = "127.0.0.1";
@@ -175,8 +174,8 @@ struct Harness
     }
 
     bhttp::response<bhttp::string_body> patch(const Session& ses,
-                                             const std::string& slug,
-                                             const std::string& body)
+                                              const std::string& slug,
+                                              const std::string& body)
     {
         auto r = req(bhttp::verb::patch, "/admin/api/v1/url-pairs/" + slug);
         r.set(bhttp::field::cookie, "admin_session=" + ses.cookie);
@@ -190,8 +189,8 @@ struct Harness
     // Resolve the slug through the PUBLIC redirect fast path (same store).
     int publicRedirect(const std::string& slug)
     {
-        bhttp::request<bhttp::string_body> r {bhttp::verb::get, "/r/" + slug,
-                                              11};
+        bhttp::request<bhttp::string_body> r {
+            bhttp::verb::get, "/r/" + slug, 11};
         r.set(bhttp::field::host, "127.0.0.1:8000");
         http::RouteContext ctx;
         ctx.path_params["slug"] = slug;

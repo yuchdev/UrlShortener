@@ -20,7 +20,7 @@ namespace app
 {
 class ILinkLister;
 class LinkCommandService;
-}
+}  // namespace app
 namespace storage
 {
 class IAdminAnalyticsRepository;
@@ -34,8 +34,8 @@ namespace admin
  *
  * `from`/`to` are **inclusive** UTC epoch seconds as they arrive on the wire
  * (plan C3); the service converts the inclusive `to` to the half-open
- * `click_events` bound internally. When either is absent the service applies the
- * default range (the last 24 hours ending at the injected clock's `now`).
+ * `click_events` bound internally. When either is absent the service applies
+ * the default range (the last 24 hours ending at the injected clock's `now`).
  */
 struct AnalyticsOverviewQuery
 {
@@ -76,8 +76,8 @@ struct AnalyticsOverviewSeriesPoint
  * @ref active_url_pairs, and @ref series_redirects. The remaining totals and
  * @ref series_suspicious are **`0`/empty until Tasks 05.0/06.0** populate the
  * identity/`tracking_event` tables; they are overlaid from
- * `storage::IAdminAnalyticsRepository` (whose SQL adapter returns the zero-state
- * now), never a hard-coded constant.
+ * `storage::IAdminAnalyticsRepository` (whose SQL adapter returns the
+ * zero-state now), never a hard-coded constant.
  */
 struct AnalyticsOverviewResult
 {
@@ -162,8 +162,8 @@ enum class AnalyticsOverviewStatus
 /**
  * @brief Outcome category of the per-link analytics reads (Task 04.0/02).
  *
- * Lets a command handler map a service outcome onto the right command error code
- * without the service depending on the command layer.
+ * Lets a command handler map a service outcome onto the right command error
+ * code without the service depending on the command layer.
  */
 enum class AdminLinkReadStatus
 {
@@ -207,10 +207,10 @@ struct AdminLinkRangeQuery
 /**
  * @brief The resolved query for `analytics.links` (the enriched URL-pair list).
  *
- * Mirrors `link.list`'s filters (the link fields come from one lister pass) plus
- * the identity-figure range. Redirect/last-redirect are **lifetime** counts from
- * the lister's per-item stats; `from`/`to` scope only the identity/risk figures
- * (zero until Tasks 05.0/06.0), not the redirect counts.
+ * Mirrors `link.list`'s filters (the link fields come from one lister pass)
+ * plus the identity-figure range. Redirect/last-redirect are **lifetime**
+ * counts from the lister's per-item stats; `from`/`to` scope only the
+ * identity/risk figures (zero until Tasks 05.0/06.0), not the redirect counts.
  */
 struct AdminLinksListQuery
 {
@@ -306,8 +306,8 @@ public:
     ///< `AggregateQueryValidator` and the admin `TimeRange` cap.
     static constexpr long long k_max_span_seconds = 366LL * 24LL * 60LL * 60LL;
 
-    ///< Inclusive upper bound on an accepted `from`/`to` epoch (4,000,000,000 s,
-    ///< ~2096-10-02 UTC). Rejecting anything above it keeps the internal
+    ///< Inclusive upper bound on an accepted `from`/`to` epoch (4,000,000,000
+    ///< s, ~2096-10-02 UTC). Rejecting anything above it keeps the internal
     ///< `to_incl + 1` conversion and every span/bucket arithmetic far from
     ///< `long long` overflow (ADR 0004 §12 / Task 03.0 review item 2). Mirrored
     ///< at the HTTP layer by `admin::k_admin_max_epoch_seconds` in
@@ -322,19 +322,20 @@ public:
      * @param identity The admin-analytics identity/risk reads.
      * @param clock Clock used for the default range's "now"; inject a
      * `ManualClock` in tests.
-     * @param link_service Optional single-link read service (`GetLink`), used by
-     * the per-link reads (`analytics.link` and its sub-resources) to fetch the
-     * link's url/status/created_at/updated_at and to decide `not_found`. Borrowed
-     * by pointer; must outlive this service. `nullptr` disables the per-link
-     * reads (they return @ref AdminLinkReadStatus::repository_error); the
-     * production composition always supplies it, and `analytics.overview` never
-     * needs it (so the overview-only tests pass `nullptr`).
+     * @param link_service Optional single-link read service (`GetLink`), used
+     * by the per-link reads (`analytics.link` and its sub-resources) to fetch
+     * the link's url/status/created_at/updated_at and to decide `not_found`.
+     * Borrowed by pointer; must outlive this service. `nullptr` disables the
+     * per-link reads (they return @ref AdminLinkReadStatus::repository_error);
+     * the production composition always supplies it, and `analytics.overview`
+     * never needs it (so the overview-only tests pass `nullptr`).
      */
-    AdminAnalyticsService(analytics::IClickEventRepository& clicks,
-                          app::ILinkLister& links,
-                          storage::IAdminAnalyticsRepository& identity,
-                          const IClock& clock,
-                          const app::LinkCommandService* link_service = nullptr);
+    AdminAnalyticsService(
+        analytics::IClickEventRepository& clicks,
+        app::ILinkLister& links,
+        storage::IAdminAnalyticsRepository& identity,
+        const IClock& clock,
+        const app::LinkCommandService* link_service = nullptr);
 
     /**
      * @brief Sets whether public tracking is effectively enabled (Task 06.0
@@ -344,9 +345,10 @@ public:
      * `isTrackingAvailable` existence probe: `available = tracking_enabled AND
      * (>=1 tracking_event row)`. The composition root sets this to the
      * **effective** `--fingerprint-tracking-enabled` value (after the force-off
-     * rule — `false` when admin is disabled or the worker refused to construct),
-     * so a dashboard never reports tracking available when nothing is writing.
-     * Defaults to `false` (every existing call site is unchanged — tracking off).
+     * rule — `false` when admin is disabled or the worker refused to
+     * construct), so a dashboard never reports tracking available when nothing
+     * is writing. Defaults to `false` (every existing call site is unchanged —
+     * tracking off).
      * @param enabled The effective tracking-enabled state.
      */
     void setTrackingEnabled(bool enabled) noexcept;
@@ -362,8 +364,8 @@ public:
      * @ref k_max_series_points).
      *
      * An empty database yields a correct zero-state result with
-     * @ref AnalyticsOverviewStatus::ok (never an error). No audit row is written
-     * (a read).
+     * @ref AnalyticsOverviewStatus::ok (never an error). No audit row is
+     * written (a read).
      *
      * @param query The resolved query (inclusive wire epochs).
      * @param[out] out Receives the result on @ref AnalyticsOverviewStatus::ok;
@@ -380,8 +382,8 @@ public:
      * @brief Serializes a result to its canonical `analytics.overview` JSON.
      *
      * Emits `{range{from,to,bucket}, totals{...}, series{redirects[],
-     * suspicious[]}, tracking{available}}` with every key present (ADR 0004 §6).
-     * Numbers are bare integers; `bucket` is a JSON string via the shared
+     * suspicious[]}, tracking{available}}` with every key present (ADR 0004
+     * §6). Numbers are bare integers; `bucket` is a JSON string via the shared
      * escaper; `tracking.available` is a JSON boolean carried from
      * @ref AnalyticsOverviewResult::tracking_available.
      * @param result The result to serialize.
@@ -392,22 +394,24 @@ public:
     /**
      * @brief Computes the enriched URL-pair list (`analytics.links`).
      *
-     * One lister pass supplies each row's link fields and **lifetime** redirect /
-     * last-redirect (from the per-item stats — no N+1, no second whole-store
-     * scan); **one** batched @ref storage::IAdminAnalyticsRepository::perSlugCounts
-     * call keyed by the page's slugs supplies every row's distinct-visitor/ip/
-     * fingerprint and `suspicious_pct` figures (`0` while tracking is
-     * unavailable). The top-level `tracking.available` flag is read once.
+     * One lister pass supplies each row's link fields and **lifetime** redirect
+     * / last-redirect (from the per-item stats — no N+1, no second whole-store
+     * scan); **one** batched @ref
+     * storage::IAdminAnalyticsRepository::perSlugCounts call keyed by the
+     * page's slugs supplies every row's distinct-visitor/ip/ fingerprint and
+     * `suspicious_pct` figures (`0` while tracking is unavailable). The
+     * top-level `tracking.available` flag is read once.
      *
      * Complexity: one `ILinkLister::list` call + one `perSlugCounts` call per
      * request, independent of the page size (the row loop is O(page)).
      *
-     * @param query The resolved list query (filters, sort, page, identity range).
+     * @param query The resolved list query (filters, sort, page, identity
+     * range).
      * @param[out] out_json Receives the serialized `{items,offset,limit,total,
      * tracking{available}}` on success; must be non-null. Left unmodified
      * otherwise.
-     * @param[out] error If non-null and the result is not `ok`, receives a fixed,
-     * value-free reason.
+     * @param[out] error If non-null and the result is not `ok`, receives a
+     * fixed, value-free reason.
      * @return The outcome category. A read; never writes an audit row.
      */
     AdminLinkReadStatus linksList(const AdminLinksListQuery& query,
@@ -419,7 +423,8 @@ public:
      *
      * `url`/`status`/`created_at`/`updated_at` come from the link store (so a
      * well-formed unknown slug is @ref AdminLinkReadStatus::not_found); the
-     * range-windowed `redirects`/`successful`/`failed`/`last_redirect` come from
+     * range-windowed `redirects`/`successful`/`failed`/`last_redirect` come
+     * from
      * **one** `GetAggregateStats` call (single slug); the identity figures and
      * `suspicious_pct` from one `perSlugCounts` call. `tracking.available` sits
      * top-level.
@@ -434,7 +439,8 @@ public:
                                    std::string* error) const;
 
     /**
-     * @brief Computes the per-link redirect time series (`analytics.link_timeseries`).
+     * @brief Computes the per-link redirect time series
+     * (`analytics.link_timeseries`).
      *
      * Buckets come from `GetAggregateStats`, zero-filled across the range with
      * the **same** bucket code the overview uses (@ref buildRedirectSeries).
@@ -453,8 +459,9 @@ public:
     ///< Upper bound on the number of most-recent matching click events scanned
     ///< to build a per-link referrer breakdown (`analytics.link_referrers`).
     ///< When the slug has more matching events in the range than this, the scan
-    ///< stops and the result carries `truncated:true` ("based on the most recent
-    ///< N events"). A read-side bound only; the redirect/ingest path is untouched.
+    ///< stops and the result carries `truncated:true` ("based on the most
+    ///< recent N events"). A read-side bound only; the redirect/ingest path is
+    ///< untouched.
     static constexpr std::size_t k_referrer_event_scan_cap = 50000;
 
     ///< Upper bound on the number of distinct referrers tracked while scanning.
@@ -463,37 +470,40 @@ public:
     static constexpr std::size_t k_referrer_distinct_cap = 1000;
 
     /**
-     * @brief Computes the per-link referrer breakdown (`analytics.link_referrers`)
-     * from the **click-event** store for the EXACT slug within the range.
+     * @brief Computes the per-link referrer breakdown
+     * (`analytics.link_referrers`) from the **click-event** store for the EXACT
+     * slug within the range.
      *
      * Real data now (not a pre-05.0 zero-state): every click event stores a
      * sanitised `referrer` (already credentials/query/fragment-stripped and
-     * length-capped by `ClickEventSanitizer`), so this pages the newest matching
-     * events via `IClickEventRepository::ListEvents` with the exact-slug
-     * `ClickEventQuery` (never a substring `q`; the hot-path repository is **not**
-     * modified) and counts them by the stored referrer string **exactly as
-     * stored** — no host extraction or other normalisation in this subtask. A
-     * missing/empty referrer is one group returned as the empty string `""` (the
-     * console labels it "Direct / none"). Each referrer is JSON-escaped and
-     * hard-capped on output like the event strings.
+     * length-capped by `ClickEventSanitizer`), so this pages the newest
+     * matching events via `IClickEventRepository::ListEvents` with the
+     * exact-slug `ClickEventQuery` (never a substring `q`; the hot-path
+     * repository is **not** modified) and counts them by the stored referrer
+     * string **exactly as stored** — no host extraction or other normalisation
+     * in this subtask. A missing/empty referrer is one group returned as the
+     * empty string `""` (the console labels it "Direct / none"). Each referrer
+     * is JSON-escaped and hard-capped on output like the event strings.
      *
-     * Bounded work (worst case): at most @ref k_referrer_event_scan_cap events are
-     * scanned (in pages of `kMaxClickEventPageSize`, each `ListEvents` call locks
-     * the store internally — the mutex is never held across the whole scan) and at
-     * most @ref k_referrer_distinct_cap distinct referrers are tracked. When
-     * either bound is hit the result carries `truncated:true` (else `false`).
-     * Ordering is count-descending then referrer-ascending; `total` is the number
-     * of distinct referrers found within the bounds; the page is `offset`/`limit`.
+     * Bounded work (worst case): at most @ref k_referrer_event_scan_cap events
+     * are scanned (in pages of `kMaxClickEventPageSize`, each `ListEvents` call
+     * locks the store internally — the mutex is never held across the whole
+     * scan) and at most @ref k_referrer_distinct_cap distinct referrers are
+     * tracked. When either bound is hit the result carries `truncated:true`
+     * (else `false`). Ordering is count-descending then referrer-ascending;
+     * `total` is the number of distinct referrers found within the bounds; the
+     * page is `offset`/`limit`.
      *
      * @param query The resolved slug + range query.
      * @param offset Paging offset over the distinct-referrer list.
      * @param limit Paging limit (clamped by the handler).
-     * @param[out] out_json Receives `{items:[{referrer,count}],offset,limit,total,
-     * truncated}`; must be non-null.
+     * @param[out] out_json Receives
+     * `{items:[{referrer,count}],offset,limit,total, truncated}`; must be
+     * non-null.
      * @param[out] error If non-null and not `ok`, receives a value-free reason.
      * @param scan_cap Test seam: overrides @ref k_referrer_event_scan_cap so a
-     * test can exercise the `truncated` path with a small bound; defaults to the
-     * production cap.
+     * test can exercise the `truncated` path with a small bound; defaults to
+     * the production cap.
      * @return The outcome category (`not_found` for an unknown slug).
      */
     AdminLinkReadStatus linkReferrers(
@@ -508,8 +518,8 @@ public:
      * @brief Computes the per-link masked visitor summaries
      * (`analytics.link_visitors`; ADR 0004 §11).
      *
-     * An empty page with top-level `tracking{available:false}` while tracking is
-     * unavailable; masked identifiers only.
+     * An empty page with top-level `tracking{available:false}` while tracking
+     * is unavailable; masked identifiers only.
      * @param slug The exact slug (already validated).
      * @param offset Paging offset.
      * @param limit Paging limit (clamped by the handler).
@@ -532,9 +542,10 @@ public:
      * filter (never the substring `q`), newest first. The projection is exactly
      * `event_id`, `occurred_at`, `status_code`, `domain`, `referrer`,
      * `user_agent` — **no** `client_id_hash`, no `link_id`, no `slug`. The
-     * attacker-controlled `referrer`/`user_agent`/`domain` are already capped by
-     * `ClickEventSanitizer` at ingest (referrer 512 / user_agent 512 / domain 255
-     * bytes) and are additionally hard-capped on output and JSON-escaped.
+     * attacker-controlled `referrer`/`user_agent`/`domain` are already capped
+     * by `ClickEventSanitizer` at ingest (referrer 512 / user_agent 512 /
+     * domain 255 bytes) and are additionally hard-capped on output and
+     * JSON-escaped.
      * @param query The resolved slug + range + status + paging query.
      * @param[out] out_json Receives `{items:[...],offset,limit,total}`; must be
      * non-null.
@@ -582,7 +593,8 @@ private:
     /**
      * @brief Zero-fills a dense redirect series across a bucket grid (shared by
      * the overview and the per-link timeseries, so the bucket code lives once).
-     * @param time_buckets The non-empty buckets returned by `GetAggregateStats`.
+     * @param time_buckets The non-empty buckets returned by
+     * `GetAggregateStats`.
      * @param from_incl Inclusive range start, UTC epoch seconds.
      * @param to_incl Inclusive range end, UTC epoch seconds.
      * @param bucket The bucket granularity.

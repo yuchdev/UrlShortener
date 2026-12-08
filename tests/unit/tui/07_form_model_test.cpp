@@ -4,7 +4,6 @@
 #include <vector>
 
 #include <boost/test/unit_test.hpp>
-
 #include <url_shortener/tui/command_client.hpp>
 #include <url_shortener/tui/form_model.hpp>
 
@@ -14,14 +13,14 @@
  *
  * Type: unit (model library, links url_shortener_tui_model).
  * Scenario: an untouched field is omitted; a set field is encoded per its kind;
- *           a required-but-missing field, an out-of-range enum, a non-numeric or
- *           overflowing integer, an invalid timestamp and an unparseable
- *           raw-object all fail advisory validation; a boolean is tri-state (only
- *           emitted once touched); clearing a non-nullable field is rejected; and
- *           an object encodes only its non-empty members.
- * Boundaries: empty optional -> untouched; required empty -> error; all-empty
- *           object omitted; unknown ArgKind degrades to a string field.
- * On failure first check: `encode_field` / `validate` in `src/tui/form_model.cpp`.
+ *           a required-but-missing field, an out-of-range enum, a non-numeric
+ * or overflowing integer, an invalid timestamp and an unparseable raw-object
+ * all fail advisory validation; a boolean is tri-state (only emitted once
+ * touched); clearing a non-nullable field is rejected; and an object encodes
+ * only its non-empty members. Boundaries: empty optional -> untouched; required
+ * empty -> error; all-empty object omitted; unknown ArgKind degrades to a
+ * string field. On failure first check: `encode_field` / `validate` in
+ * `src/tui/form_model.cpp`.
  */
 
 using url_shortener::tui::ArgInfo;
@@ -59,7 +58,8 @@ BOOST_AUTO_TEST_CASE(untouched_fields_omitted)
 {
     CommandInfo info;
     info.name = "demo.run";
-    info.args = {arg("a", ArgKind::string), arg("b", ArgKind::integer),
+    info.args = {arg("a", ArgKind::string),
+                 arg("b", ArgKind::integer),
                  arg("c", ArgKind::boolean)};
     const FormModel model(info);
     BOOST_CHECK_EQUAL(model.to_args_json(), "{}");
@@ -86,7 +86,7 @@ BOOST_AUTO_TEST_CASE(boolean_tri_state_only_emitted_when_touched)
 {
     FormModel model(one_arg_command(arg("flag", ArgKind::boolean)));
     BOOST_CHECK_EQUAL(model.to_args_json(), "{}");  // untouched: omitted
-    model.set_checked(0, false);                    // touched, value false
+    model.set_checked(0, false);  // touched, value false
     BOOST_CHECK_EQUAL(model.to_args_json(), "{\"flag\":false}");
     model.set_checked(0, true);
     BOOST_CHECK_EQUAL(model.to_args_json(), "{\"flag\":true}");
@@ -150,7 +150,7 @@ BOOST_AUTO_TEST_CASE(enum_out_of_range_fails)
     ArgInfo a = arg("mode", ArgKind::enumeration);
     a.enum_values = {"x", "y"};
     FormModel model(one_arg_command(a));
-    model.fields()[0].choice = 5;                    // force out of range
+    model.fields()[0].choice = 5;  // force out of range
     model.fields()[0].state = FieldState::set;
     BOOST_CHECK(!model.validate());
     BOOST_CHECK(model.fields()[0].error.has_value());
@@ -213,7 +213,7 @@ BOOST_AUTO_TEST_CASE(object_with_members_nested_json)
     a.members = {"name", "source", "medium"};
     FormModel model(one_arg_command(a));
     model.set_member(0, 0, "spring");  // name
-    model.set_member(0, 2, "email");   // medium (source left empty)
+    model.set_member(0, 2, "email");  // medium (source left empty)
     BOOST_CHECK_EQUAL(
         model.to_args_json(),
         "{\"campaign\":{\"name\":\"spring\",\"medium\":\"email\"}}");
@@ -340,7 +340,8 @@ BOOST_AUTO_TEST_CASE(too_many_list_items_rejected)
     }
     model.set_text(0, many);
     BOOST_CHECK(!model.validate());
-    BOOST_CHECK_EQUAL(model.to_args_json(), "{}");  // over 1000 items not emitted
+    BOOST_CHECK_EQUAL(model.to_args_json(),
+                      "{}");  // over 1000 items not emitted
 }
 
 BOOST_AUTO_TEST_CASE(too_many_map_entries_rejected)

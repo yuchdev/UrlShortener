@@ -1,8 +1,8 @@
 #define BOOST_TEST_MODULE admin_export_store_contention_test
-#include <boost/test/unit_test.hpp>
-
 #include <string>
 #include <vector>
+
+#include <boost/test/unit_test.hpp>
 
 #include "export_test_support.hpp"
 
@@ -11,13 +11,13 @@
 //
 // IMPORTANT — what this does and does NOT prove: the ExportHarness wires an
 //   in-memory click repository (analyticsClickRepository()) and an in-memory
-//   admin audit repository (InMemoryAdminAuditRepository). So this exercises the
-//   two in-process mutexes (the click store's and the audit repo's) under
-//   concurrency — it proves the paged export does not deadlock, lose, or corrupt
-//   rows while the audit trail is written concurrently, and that the export
-//   still completes with its full result. It does NOT exercise real SQLite
-//   write-lock contention / busy_timeout between export paging and audit writes:
-//   neither store is SQLite-backed here, and the export never touches
+//   admin audit repository (InMemoryAdminAuditRepository). So this exercises
+//   the two in-process mutexes (the click store's and the audit repo's) under
+//   concurrency — it proves the paged export does not deadlock, lose, or
+//   corrupt rows while the audit trail is written concurrently, and that the
+//   export still completes with its full result. It does NOT exercise real
+//   SQLite write-lock contention / busy_timeout between export paging and audit
+//   writes: neither store is SQLite-backed here, and the export never touches
 //   admin_auth.db at all (ruling 9, Task 08.0 close review). The real
 //   SQLite-lock containment property is covered by admin__30
 //   (30_admin_db_lock_contained_test) against a file-backed SQLite admin store.

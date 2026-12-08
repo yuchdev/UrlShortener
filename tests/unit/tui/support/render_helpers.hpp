@@ -44,38 +44,34 @@ namespace url_shortener::tui::testing
  * @return The rendered grid as newline-joined, right-trimmed rows. Empty when
  *         @p width or @p height clamps to 0.
  */
-inline std::string
-render_to_text(ftxui::Element element, int width = 80, int height = 24)
+inline std::string render_to_text(ftxui::Element element,
+                                  int width = 80,
+                                  int height = 24)
 {
     const int w = width < 0 ? 0 : width;
     const int h = height < 0 ? 0 : height;
 
-    ftxui::Screen screen = ftxui::Screen::Create(
-        ftxui::Dimension::Fixed(w), ftxui::Dimension::Fixed(h));
+    ftxui::Screen screen = ftxui::Screen::Create(ftxui::Dimension::Fixed(w),
+                                                 ftxui::Dimension::Fixed(h));
     ftxui::Render(screen, element);
 
     std::string out;
-    for (int y = 0; y < screen.dimy(); ++y)
-    {
+    for (int y = 0; y < screen.dimy(); ++y) {
         std::string row;
-        for (int x = 0; x < screen.dimx(); ++x)
-        {
+        for (int x = 0; x < screen.dimx(); ++x) {
             // Cell::character is the UTF-8 grapheme only - no style/colour.
             const std::string& ch = screen.PixelAt(x, y).character;
             row += ch.empty() ? std::string(" ") : ch;
         }
         // Trim trailing spaces so goldens are insensitive to right padding.
         const std::string::size_type last = row.find_last_not_of(' ');
-        if (last == std::string::npos)
-        {
+        if (last == std::string::npos) {
             row.clear();
         }
-        else
-        {
+        else {
             row.erase(last + 1);
         }
-        if (y != 0)
-        {
+        if (y != 0) {
             out += '\n';
         }
         out += row;
@@ -94,8 +90,9 @@ render_to_text(ftxui::Element element, int width = 80, int height = 24)
  * @param height    Target height in cells (clamped like the element overload).
  * @return The rendered grid, same shape and guarantees as the element overload.
  */
-inline std::string
-render_to_text(ftxui::Component component, int width = 80, int height = 24)
+inline std::string render_to_text(ftxui::Component component,
+                                  int width = 80,
+                                  int height = 24)
 {
     return render_to_text(component->Render(), width, height);
 }
@@ -113,12 +110,10 @@ render_to_text(ftxui::Component component, int width = 80, int height = 24)
  * @param events    Events to deliver, e.g. `ftxui::Event::Character("j")` or
  *                  `ftxui::Event::Return`. An empty vector is a no-op.
  */
-inline void
-send_events(ftxui::Component component,
-            const std::vector<ftxui::Event>& events)
+inline void send_events(ftxui::Component component,
+                        const std::vector<ftxui::Event>& events)
 {
-    for (const ftxui::Event& event : events)
-    {
+    for (const ftxui::Event& event : events) {
         component->OnEvent(event);
     }
 }

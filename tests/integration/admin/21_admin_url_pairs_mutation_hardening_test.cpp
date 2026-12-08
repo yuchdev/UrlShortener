@@ -1,11 +1,10 @@
 #define BOOST_TEST_MODULE admin_url_pairs_mutation_hardening_test
-#include <boost/test/unit_test.hpp>
-
 #include <chrono>
 #include <optional>
 #include <string>
 
 #include <boost/beast/http.hpp>
+#include <boost/test/unit_test.hpp>
 #include <soci/soci.h>
 #include <soci/sqlite3/soci-sqlite3.h>
 
@@ -39,14 +38,13 @@
 // (charset accepted / text-plain + missing -> 415), CSRF wrong/cross-session ->
 // 403, Origin mismatch -> 401, replay after logout -> 401, expires_at past date
 // (accepted) / clear-via-null / malformed, idempotent disable (one audit row
-// each), a read-only denial that leaves the full stored view byte-identical with
-// exactly one denied audit row, and PATCH on a deleted link (pinned 404). Every
-// rejection performs NO mutation.
-// Boundaries: each editable field at and one past its service cap; the three
-// mutating-defence headers; the soft-deleted record.
-// On failure first check: AdminSessionMiddleware (415/401/403), ArgSpec field
-// validation, LinkCommandService validateTags/validateMetadata/validateCampaign,
-// command_registry emit_audit.
+// each), a read-only denial that leaves the full stored view byte-identical
+// with exactly one denied audit row, and PATCH on a deleted link (pinned 404).
+// Every rejection performs NO mutation. Boundaries: each editable field at and
+// one past its service cap; the three mutating-defence headers; the
+// soft-deleted record. On failure first check: AdminSessionMiddleware
+// (415/401/403), ArgSpec field validation, LinkCommandService
+// validateTags/validateMetadata/validateCampaign, command_registry emit_audit.
 
 namespace bhttp = boost::beast::http;
 using namespace url_shortener;
@@ -119,10 +117,10 @@ struct Harness
     Harness()
     {
         createSchema(db);
-        users.createUser("admin", hasher.hashPassword("secret"),
-                         ControlSet::Admin);
-        users.createUser("viewer", hasher.hashPassword("viewpw"),
-                         ControlSet::User);
+        users.createUser(
+            "admin", hasher.hashPassword("secret"), ControlSet::Admin);
+        users.createUser(
+            "viewer", hasher.hashPassword("viewpw"), ControlSet::User);
         config.admin.csrf_key = k_key;
         config.admin.port = 9000;
         config.admin.bind_address = "127.0.0.1";
@@ -191,7 +189,8 @@ struct Harness
     {
         auto r = req(bhttp::verb::post, "/admin/api/v1/auth/login");
         r.set(bhttp::field::content_type, "application/json");
-        r.body() = "{\"username\":\"" + user + "\",\"password\":\"" + pw + "\"}";
+        r.body() =
+            "{\"username\":\"" + user + "\",\"password\":\"" + pw + "\"}";
         r.prepare_payload();
         const auto res = dispatch(r);
         BOOST_REQUIRE_EQUAL(res.result_int(), 200);
@@ -208,7 +207,7 @@ struct Harness
     }
 
     bhttp::response<bhttp::string_body> getDetail(const Session& ses,
-                                                 const std::string& slug)
+                                                  const std::string& slug)
     {
         auto r = req(bhttp::verb::get, "/admin/api/v1/url-pairs/" + slug);
         r.set(bhttp::field::cookie, "admin_session=" + ses.cookie);
@@ -217,9 +216,12 @@ struct Harness
 
     // A fully-specified PATCH builder so individual cases can vary each header.
     bhttp::response<bhttp::string_body> patchRaw(
-        const Session& ses, const std::string& slug, const std::string& body,
+        const Session& ses,
+        const std::string& slug,
+        const std::string& body,
         const std::string& content_type = "application/json",
-        bool with_csrf = true, const std::string& csrf_override = {},
+        bool with_csrf = true,
+        const std::string& csrf_override = {},
         const std::string& origin = {})
     {
         auto r = req(bhttp::verb::patch, "/admin/api/v1/url-pairs/" + slug);
@@ -228,8 +230,8 @@ struct Harness
             r.set(bhttp::field::content_type, content_type);
         }
         if (with_csrf) {
-            r.set("X-CSRF-Token", csrf_override.empty() ? ses.csrf
-                                                        : csrf_override);
+            r.set("X-CSRF-Token",
+                  csrf_override.empty() ? ses.csrf : csrf_override);
         }
         if (!origin.empty()) {
             r.set(bhttp::field::origin, origin);
@@ -240,8 +242,8 @@ struct Harness
     }
 
     bhttp::response<bhttp::string_body> patch(const Session& ses,
-                                             const std::string& slug,
-                                             const std::string& body)
+                                              const std::string& slug,
+                                              const std::string& body)
     {
         return patchRaw(ses, slug, body);
     }
@@ -316,15 +318,16 @@ BOOST_AUTO_TEST_CASE(content_type_charset_accepted_textplain_and_missing_415)
     const auto ses = h.login("admin", "secret");
 
     // application/json; charset=utf-8 is accepted (parameters stripped).
-    const auto ok = h.patchRaw(ses, "ct-1", "{\"enabled\":false}",
-                               "application/json; charset=utf-8");
+    const auto ok = h.patchRaw(
+        ses, "ct-1", "{\"enabled\":false}", "application/json; charset=utf-8");
     BOOST_REQUIRE_EQUAL(ok.result_int(), 200);
 
     // text/plain -> 415.
     const auto plain =
         h.patchRaw(ses, "ct-1", "{\"enabled\":true}", "text/plain");
     BOOST_REQUIRE_EQUAL(plain.result_int(), 415);
-    BOOST_TEST(plain.body().find("unsupported_media_type") != std::string::npos);
+    BOOST_TEST(plain.body().find("unsupported_media_type")
+               != std::string::npos);
 
     // Missing Content-Type -> 415.
     const auto missing = h.patchRaw(ses, "ct-1", "{\"enabled\":true}", "");
@@ -341,14 +344,18 @@ BOOST_AUTO_TEST_CASE(csrf_wrong_and_cross_session_are_403_no_side_effect)
     const auto b = h.login("admin", "secret");  // a second, distinct session
 
     // A garbage CSRF token.
-    const auto wrong = h.patchRaw(a, "csrf-x", "{\"enabled\":false}",
-                                  "application/json", true, "deadbeef");
+    const auto wrong = h.patchRaw(a,
+                                  "csrf-x",
+                                  "{\"enabled\":false}",
+                                  "application/json",
+                                  true,
+                                  "deadbeef");
     BOOST_REQUIRE_EQUAL(wrong.result_int(), 403);
     BOOST_TEST(wrong.body().find("csrf_failed") != std::string::npos);
 
     // Session a's cookie with session b's CSRF token (bound to b's session id).
-    const auto cross = h.patchRaw(a, "csrf-x", "{\"enabled\":false}",
-                                  "application/json", true, b.csrf);
+    const auto cross = h.patchRaw(
+        a, "csrf-x", "{\"enabled\":false}", "application/json", true, b.csrf);
     BOOST_REQUIRE_EQUAL(cross.result_int(), 403);
 
     // The link was never disabled.
@@ -361,8 +368,12 @@ BOOST_AUTO_TEST_CASE(origin_mismatch_is_refused)
     Harness h;
     h.createLink("org-1", "https://example.com/1");
     const auto ses = h.login("admin", "secret");
-    const auto res = h.patchRaw(ses, "org-1", "{\"enabled\":false}",
-                                "application/json", true, {},
+    const auto res = h.patchRaw(ses,
+                                "org-1",
+                                "{\"enabled\":false}",
+                                "application/json",
+                                true,
+                                {},
                                 "http://evil.example");
     BOOST_REQUIRE_EQUAL(res.result_int(), 401);
     BOOST_TEST(h.getDetail(ses, "org-1").body().find("\"status\":\"active\"")
@@ -427,19 +438,20 @@ BOOST_AUTO_TEST_CASE(metadata_and_campaign_limits_rejected_at_the_boundary)
         400);
     // A 65-char key (cap 64) -> 400.
     BOOST_REQUIRE_EQUAL(
-        h.patch(ses, "md-1",
-                "{\"metadata\":{\"" + repeat('k', 65) + "\":\"v\"}}")
+        h.patch(
+             ses, "md-1", "{\"metadata\":{\"" + repeat('k', 65) + "\":\"v\"}}")
             .result_int(),
         400);
     // A 513-char value (cap 512) -> 400.
     BOOST_REQUIRE_EQUAL(
-        h.patch(ses, "md-1",
-                "{\"metadata\":{\"k\":\"" + repeat('v', 513) + "\"}}")
+        h.patch(
+             ses, "md-1", "{\"metadata\":{\"k\":\"" + repeat('v', 513) + "\"}}")
             .result_int(),
         400);
     // A 129-char campaign field (cap 128) -> 400.
     BOOST_REQUIRE_EQUAL(
-        h.patch(ses, "md-1",
+        h.patch(ses,
+                "md-1",
                 "{\"campaign\":{\"name\":\"" + repeat('n', 129) + "\"}}")
             .result_int(),
         400);
@@ -453,13 +465,15 @@ BOOST_AUTO_TEST_CASE(type_confusion_is_rejected)
     h.createLink("tc-1", "https://example.com/1");
     const auto ses = h.login("admin", "secret");
 
-    for (const std::string& body : {
+    for (const std::string& body :
+         {
              std::string("{\"enabled\":\"false\"}"),  // string for bool
-             std::string("{\"enabled\":1}"),          // int for bool
-             std::string("{\"enabled\":null}"),       // null, not nullable
-             std::string("{\"tags\":\"single\"}"),    // string for list
+             std::string("{\"enabled\":1}"),  // int for bool
+             std::string("{\"enabled\":null}"),  // null, not nullable
+             std::string("{\"tags\":\"single\"}"),  // string for list
              std::string("{\"metadata\":{\"k\":{\"nested\":1}}}"),  // obj value
-         }) {
+         })
+    {
         BOOST_TEST_INFO("body=" << body);
         const auto res = h.patch(ses, "tc-1", body);
         BOOST_TEST(res.result_int() == 400);
@@ -477,8 +491,8 @@ BOOST_AUTO_TEST_CASE(duplicate_keys_are_400)
     Harness h;
     h.createLink("dup-1", "https://example.com/1");
     const auto ses = h.login("admin", "secret");
-    const auto res = h.patch(ses, "dup-1",
-                             "{\"enabled\":true,\"enabled\":false}");
+    const auto res =
+        h.patch(ses, "dup-1", "{\"enabled\":true,\"enabled\":false}");
     BOOST_REQUIRE_EQUAL(res.result_int(), 400);
     BOOST_TEST(res.body().find("invalid_request") != std::string::npos);
 }
@@ -547,7 +561,8 @@ BOOST_AUTO_TEST_CASE(idempotent_disable_two_rows_and_stable_status)
 
     const auto first = h.patch(ses, "idem-1", "{\"enabled\":false}");
     BOOST_REQUIRE_EQUAL(first.result_int(), 200);
-    BOOST_TEST(first.body().find("\"status\":\"disabled\"") != std::string::npos);
+    BOOST_TEST(first.body().find("\"status\":\"disabled\"")
+               != std::string::npos);
 
     const auto second = h.patch(ses, "idem-1", "{\"enabled\":false}");
     BOOST_REQUIRE_EQUAL(second.result_int(), 200);

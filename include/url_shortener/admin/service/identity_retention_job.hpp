@@ -28,7 +28,8 @@ struct IdentityRetentionResult
 {
     ///< `false` when `retention_days <= 0` (defensively disabled): no cutoff is
     ///< computed and no delete is attempted. The startup floor normally keeps
-    ///< this `true`; the flag is defense in depth against a "delete everything".
+    ///< this `true`; the flag is defense in depth against a "delete
+    ///< everything".
     bool enabled = false;
 
     ///< The computed exclusive cutoff (`now - retention_days*86400`, epoch
@@ -58,13 +59,14 @@ struct IdentityRetentionResult
  * batches, using an injected clock. The identity **summaries**
  * (`visitor_profile`/`fingerprint`/`ip_address`) are retained while referenced
  * (they are not time-expired here). Retention expiry is the milestone's erasure
- * mechanism — there is **no** per-subject purge command (documented limitation).
+ * mechanism — there is **no** per-subject purge command (documented
+ * limitation).
  *
  * The pass runs on this object's **own** dedicated thread (never the admin
- * `io_context` thread) and writes **one** values-free summary audit row per pass
- * (counts only, `admin.identity_retention`), and only when something was deleted,
- * so an idle system never grows the trail. A delete failure is logged + counted
- * and never blocks requests (`Run` is `noexcept`).
+ * `io_context` thread) and writes **one** values-free summary audit row per
+ * pass (counts only, `admin.identity_retention`), and only when something was
+ * deleted, so an idle system never grows the trail. A delete failure is logged
+ * + counted and never blocks requests (`Run` is `noexcept`).
  *
  * @par Connection contract
  * The job opens and owns its **own** SOCI session to the identity store (a
@@ -72,9 +74,9 @@ struct IdentityRetentionResult
  * races the admin thread's repositories; small batches bound the
  * cross-connection writer-lock wait.
  *
- * Lifetime: borrows the summary sink by reference; it must outlive this job. The
- * job must be stopped (its thread joined) before the sink is destroyed — the
- * destructor does so.
+ * Lifetime: borrows the summary sink by reference; it must outlive this job.
+ * The job must be stopped (its thread joined) before the sink is destroyed —
+ * the destructor does so.
  */
 class IdentityRetentionJob
 {
@@ -94,20 +96,19 @@ public:
      * @param retention_days Age threshold in days; a row older than this is
      * eligible. A non-positive value defensively disables the pass (startup
      * validation normally enforces the 7-day floor first).
-     * @param batch_limit Maximum rows per bounded delete batch; `0` is treated as
-     * `1` so a pass always makes progress without an unbounded delete.
+     * @param batch_limit Maximum rows per bounded delete batch; `0` is treated
+     * as `1` so a pass always makes progress without an unbounded delete.
      * @param now Epoch-seconds clock; empty selects the system clock.
      * @param logger Logger for delete-failure markers; copied by value.
      * @throws soci::soci_error when the session cannot be opened.
      */
-    IdentityRetentionJob(
-        const std::string& dsn,
-        PersistentAuditSink& summary_sink,
-        int retention_days,
-        std::size_t batch_limit,
-        Clock now = {},
-        observability::Logger logger =
-            observability::Logger("identity_retention"));
+    IdentityRetentionJob(const std::string& dsn,
+                         PersistentAuditSink& summary_sink,
+                         int retention_days,
+                         std::size_t batch_limit,
+                         Clock now = {},
+                         observability::Logger logger =
+                             observability::Logger("identity_retention"));
 
     /**
      * @brief Stops the background thread (if running) and joins it.
@@ -118,19 +119,20 @@ public:
     IdentityRetentionJob& operator=(const IdentityRetentionJob&) = delete;
 
     /**
-     * @brief Runs one retention pass across the three time-expiring tables; never
-     * throws.
+     * @brief Runs one retention pass across the three time-expiring tables;
+     * never throws.
      *
-     * A no-op (`enabled == false`) when `retention_days <= 0`. Otherwise computes
-     * the cutoff from the injected clock, drains each table in bounded batches,
-     * emits one `admin.identity_retention` summary row **iff** at least one row
-     * was deleted, and returns what happened.
+     * A no-op (`enabled == false`) when `retention_days <= 0`. Otherwise
+     * computes the cutoff from the injected clock, drains each table in bounded
+     * batches, emits one `admin.identity_retention` summary row **iff** at
+     * least one row was deleted, and returns what happened.
      * @return The populated @ref IdentityRetentionResult.
      */
     IdentityRetentionResult Run() noexcept;
 
     /**
-     * @brief Starts the background thread that calls @ref Run once per @p period.
+     * @brief Starts the background thread that calls @ref Run once per @p
+     * period.
      *
      * The first pass fires after one @p period (not immediately). It is a
      * programming error to call @ref start twice without an intervening
@@ -151,7 +153,8 @@ private:
      * @brief Drains one table (by its age column) in bounded batches up to the
      * cutoff.
      * @param table The fixed table-name literal (never client text).
-     * @param age_column The fixed age-column literal (`occurred_at`/`created_at`).
+     * @param age_column The fixed age-column literal
+     * (`occurred_at`/`created_at`).
      * @param cutoff The exclusive epoch-seconds cutoff.
      * @param[out] total Receives the total rows removed from this table.
      * @return `true` when the table drained without a backend error; `false`

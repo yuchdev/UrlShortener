@@ -1,8 +1,8 @@
 #define BOOST_TEST_MODULE admin_export_policy
-#include <boost/test/unit_test.hpp>
-
 #include <memory>
 #include <string>
+
+#include <boost/test/unit_test.hpp>
 
 #include "url_shortener/admin/commands/export_commands.hpp"
 #include "url_shortener/admin/service/export_policy.hpp"
@@ -13,14 +13,16 @@
 
 // Test type: unit (ExportPolicy caps + raw-event permission raise, plus the two
 //   export descriptors' declared permission/raise).
-// Scenario: export.analytics is a `read` job (available to a read-only session);
+// Scenario: export.analytics is a `read` job (available to a read-only
+// session);
 //   export.events raises to `write` unconditionally (raw-event export is
 //   Admin-only); validateRange enforces the pinned 366-day span / epoch / order
 //   caps; the per-kind row caps and the 1 MiB inline cap are the documented
 //   constants (T-233, perm-raise + caps row of 04-tests).
 // Boundaries: exact 366-day span, one second over, from==to, from>to, negative,
 //   epoch over 4e9.
-// On failure first check: export_policy.cpp (validateRange / eventsPermissionFor)
+// On failure first check: export_policy.cpp (validateRange /
+// eventsPermissionFor)
 //   and export_commands.cpp (descriptor permission + permission_for wiring).
 
 using url_shortener::admin::ExportCommandDeps;
@@ -45,8 +47,8 @@ ArgsView empty_args()
 ExportCommandDeps make_deps()
 {
     ExportCommandDeps deps;
-    deps.masking =
-        std::make_shared<MaskingService>(PrivacyPolicy {PrivacyPolicy::Config {}});
+    deps.masking = std::make_shared<MaskingService>(
+        PrivacyPolicy {PrivacyPolicy::Config {}});
     // clicks/audit/clock stay null: descriptor construction never invokes the
     // factory, so no collaborator is dereferenced here.
     return deps;

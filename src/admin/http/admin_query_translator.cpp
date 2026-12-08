@@ -1,9 +1,9 @@
-#include "url_shortener/admin/http/admin_query_translator.hpp"
-
 #include <optional>
 #include <string>
 #include <utility>
 #include <vector>
+
+#include "url_shortener/admin/http/admin_query_translator.hpp"
 
 #include "../query/admin_query_internal.hpp"
 #include "url_shortener/admin/query/sort_spec.hpp"
@@ -63,9 +63,7 @@ bool AdminQueryTranslator::toListArgs(const AdminListRoute& route,
     // huge page would still overflow a 64-bit product without this guard).
     const long long max_offset =
         static_cast<long long>(app::link_list_max_offset);
-    if (page.page_size > 0
-        && (page.page - 1) > max_offset / page.page_size)
-    {
+    if (page.page_size > 0 && (page.page - 1) > max_offset / page.page_size) {
         *error = invalid(req, config, is_tls, "page is out of range");
         return false;
     }
@@ -78,7 +76,8 @@ bool AdminQueryTranslator::toListArgs(const AdminListRoute& route,
     // mutually exclusive and resolved after the scan (the fold rule is route
     // configuration, not adapter code).
     std::vector<std::pair<std::string, FoldGroup>> folds;
-    const auto fold_for = [&folds](const std::string& arg) -> FoldGroup& {
+    const auto fold_for = [&folds](const std::string& arg) -> FoldGroup&
+    {
         for (auto& entry : folds) {
             if (entry.first == arg) {
                 return entry.second;
@@ -106,9 +105,11 @@ bool AdminQueryTranslator::toListArgs(const AdminListRoute& route,
 
     for (const auto& entry : folds) {
         if (entry.second.sources > 1) {
-            *error = invalid(req, config, is_tls,
-                             entry.first
-                                 + " has mutually exclusive filter sources");
+            *error =
+                invalid(req,
+                        config,
+                        is_tls,
+                        entry.first + " has mutually exclusive filter sources");
             return false;
         }
         if (entry.second.sources == 1) {
@@ -134,8 +135,8 @@ bool AdminQueryTranslator::toListArgs(const AdminListRoute& route,
     return true;
 }
 
-PageResponse AdminQueryTranslator::fromListResult(const std::string& result_json,
-                                                  bool* ok) const
+PageResponse AdminQueryTranslator::fromListResult(
+    const std::string& result_json, bool* ok) const
 {
     PageResponse out;
     *ok = false;

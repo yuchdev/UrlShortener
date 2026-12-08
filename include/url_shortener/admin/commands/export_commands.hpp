@@ -31,18 +31,18 @@ class MaskingService;
  * Every pointer is **process-wide** (the in-memory click repository outlives
  * every `CommandRuntime` and the process-wide `JobRunner`), so a job body may
  * capture it by raw pointer and still be valid after the submitting runtime and
- * its registry are destroyed (threat model T-87) — exactly the lifetime rule the
- * reused `link.export` follows for its (per-runtime) page source via shared
+ * its registry are destroyed (threat model T-87) — exactly the lifetime rule
+ * the reused `link.export` follows for its (per-runtime) page source via shared
  * ownership. The masking service is held by shared ownership so a body carries
  * its own copy of the pointer and the service outlives the body.
  *
- * The export job bodies write **no** audit row (D4 completion/failure auditing is
- * done admin-side by `runExportResultRoute`, which knows the job id a body
+ * The export job bodies write **no** audit row (D4 completion/failure auditing
+ * is done admin-side by `runExportResultRoute`, which knows the job id a body
  * cannot), so no audit repository is a dependency here.
  *
- * Lifetime: @ref clicks and @ref clock must outlive the process-wide `JobRunner`
- * (teardown joins every worker before destroying these); @ref masking is
- * shared-owned by each registered descriptor/body.
+ * Lifetime: @ref clicks and @ref clock must outlive the process-wide
+ * `JobRunner` (teardown joins every worker before destroying these); @ref
+ * masking is shared-owned by each registered descriptor/body.
  */
 struct ExportCommandDeps
 {
@@ -69,14 +69,14 @@ struct ExportCommandDeps
  * per-bucket aggregate rows inline (ADR 0004 §6; Task 08.0 subtask 02).
  *
  * `read` permission (available to a read-only session). Reuses the shipped
- * `IClickEventRepository::GetAggregateStats` read — no export-specific SQL and no
- * hot-path change (requirement 1). The result is `{"rows":n,"data":<string>}`
- * with inline `data` only (the admin runtime has no `allow_paths`, D1); over the
- * row cap or the 1 MiB inline cap the job fails `invalid_request` with no partial
- * body (T-233).
+ * `IClickEventRepository::GetAggregateStats` read — no export-specific SQL and
+ * no hot-path change (requirement 1). The result is
+ * `{"rows":n,"data":<string>}` with inline `data` only (the admin runtime has
+ * no `allow_paths`, D1); over the row cap or the 1 MiB inline cap the job fails
+ * `invalid_request` with no partial body (T-233).
  * @param deps The export collaborators (only @ref ExportCommandDeps::clicks and
- * @ref ExportCommandDeps::clock are read by this command; @ref masking is unused
- * by aggregate export). Captured by value into the descriptor's factory.
+ * @ref ExportCommandDeps::clock are read by this command; @ref masking is
+ * unused by aggregate export). Captured by value into the descriptor's factory.
  * @return The `export.analytics` command descriptor.
  */
 commands::CommandDescriptor makeExportAnalyticsDescriptor(
@@ -90,11 +90,12 @@ commands::CommandDescriptor makeExportAnalyticsDescriptor(
  * Admin-only; @ref ExportPolicy::eventsPermissionFor). A slug-less dump is
  * allowed under the 366-day range cap and the 50 000-row cap (D2). Every row is
  * serialized through @ref MaskingService::clickEventColumns /
- * @ref admin::appendMaskedClickEventJson, so no `client_id_hash`/`*_hash` is ever
- * emitted (T-220/T-222). Inline `data` only (D1); over the row/inline cap the job
- * fails `invalid_request` with no partial body (T-233).
+ * @ref admin::appendMaskedClickEventJson, so no `client_id_hash`/`*_hash` is
+ * ever emitted (T-220/T-222). Inline `data` only (D1); over the row/inline cap
+ * the job fails `invalid_request` with no partial body (T-233).
  * @param deps The export collaborators; @ref ExportCommandDeps::masking and
- * @ref clicks must be non-null. Captured by value into the descriptor's factory.
+ * @ref clicks must be non-null. Captured by value into the descriptor's
+ * factory.
  * @return The `export.events` command descriptor.
  */
 commands::CommandDescriptor makeExportEventsDescriptor(
@@ -104,7 +105,8 @@ commands::CommandDescriptor makeExportEventsDescriptor(
  * @brief Registers `export.analytics` and `export.events` into @p registry
  * (Task 08.0 subtask 02; admin-runtime-only, G8/T-227).
  *
- * The single place the new export commands enter a registry. Called **only** from
+ * The single place the new export commands enter a registry. Called **only**
+ * from
  * @ref registerAdminCommands when the admin bundle is present, so the public /
  * `cmd` / `serve-stdio` / `tui` registries never contain them and answer
  * `command.not_found` (standing req 9). The reused `link.export` is registered

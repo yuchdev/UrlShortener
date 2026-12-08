@@ -13,7 +13,6 @@
 #include <string>
 
 #include <boost/test/unit_test.hpp>
-
 #include <url_shortener/admin/service/admin_analytics_service.hpp>
 #include <url_shortener/analytics/aggregate_query.hpp>
 #include <url_shortener/app/app_error.hpp>

@@ -1,6 +1,6 @@
-#include "url_shortener/security/username_grammar.hpp"
-
 #include <cstddef>
+
+#include "url_shortener/security/username_grammar.hpp"
 
 namespace url_shortener::security
 {
@@ -8,7 +8,8 @@ namespace url_shortener::security
 namespace
 {
 
-///< Minimum canonical username length in bytes (first byte + at least two more).
+///< Minimum canonical username length in bytes (first byte + at least two
+///< more).
 constexpr std::size_t k_min_username = 3;
 
 ///< Maximum canonical username length in bytes.

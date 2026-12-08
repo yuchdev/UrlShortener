@@ -1,7 +1,7 @@
-#include "url_shortener/storage/inmemory/in_memory_ip_address_repository.hpp"
-
 #include <algorithm>
 #include <utility>
+
+#include "url_shortener/storage/inmemory/in_memory_ip_address_repository.hpp"
 
 namespace url_shortener
 {
@@ -84,7 +84,8 @@ bool InMemoryIpAddressRepository::List(const IpListQuery& query,
         matched.push_back(std::move(view));
     }
 
-    std::stable_sort(matched.begin(), matched.end(),
+    std::stable_sort(matched.begin(),
+                     matched.end(),
                      [&](const IpRecord& a, const IpRecord& b)
                      {
                          const bool less = lessBy(a, b, query.sort_by);
@@ -98,7 +99,8 @@ bool InMemoryIpAddressRepository::List(const IpListQuery& query,
     out->items.clear();
     out->total = static_cast<std::uint64_t>(matched.size());
     for (std::size_t i = query.offset;
-         i < matched.size() && out->items.size() < query.limit; ++i)
+         i < matched.size() && out->items.size() < query.limit;
+         ++i)
     {
         out->items.push_back(matched[i]);
     }
@@ -150,7 +152,8 @@ bool InMemoryIpAddressRepository::ListRelated(const std::string& id,
             }
             out->total = static_cast<std::uint64_t>(it->second.size());
             for (std::size_t i = offset;
-                 i < it->second.size() && out->events.size() < limit; ++i)
+                 i < it->second.size() && out->events.size() < limit;
+                 ++i)
             {
                 out->events.push_back(it->second[i]);
             }
@@ -163,7 +166,8 @@ bool InMemoryIpAddressRepository::ListRelated(const std::string& id,
             }
             out->total = static_cast<std::uint64_t>(it->second.size());
             for (std::size_t i = offset;
-                 i < it->second.size() && out->fingerprints.size() < limit; ++i)
+                 i < it->second.size() && out->fingerprints.size() < limit;
+                 ++i)
             {
                 out->fingerprints.push_back(it->second[i]);
             }
@@ -176,7 +180,8 @@ bool InMemoryIpAddressRepository::ListRelated(const std::string& id,
             }
             out->total = static_cast<std::uint64_t>(it->second.size());
             for (std::size_t i = offset;
-                 i < it->second.size() && out->visitors.size() < limit; ++i)
+                 i < it->second.size() && out->visitors.size() < limit;
+                 ++i)
             {
                 out->visitors.push_back(it->second[i]);
             }

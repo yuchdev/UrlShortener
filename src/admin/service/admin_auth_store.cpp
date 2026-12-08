@@ -1,9 +1,9 @@
-#include "url_shortener/admin/service/admin_auth_store.hpp"
-
 #include <ctime>
 #include <filesystem>
 #include <system_error>
 #include <vector>
+
+#include "url_shortener/admin/service/admin_auth_store.hpp"
 
 #include <soci/session.h>
 #include <soci/soci.h>
@@ -118,11 +118,12 @@ bool table_exists(soci::session& db, const std::string& name)
  *
  * Refuses to silently adopt a pre-existing auth schema that carries no
  * `schema_migrations` row (e.g. a DB created by the retired inline stopgap,
- * which drifts from `005_auth_tables.sql`): recording v1 over it would leave the
- * `control_set` CHECK and secondary indexes missing. Such a store must be
+ * which drifts from `005_auth_tables.sql`): recording v1 over it would leave
+ * the `control_set` CHECK and secondary indexes missing. Such a store must be
  * recreated (threat model subtask-05 review #10).
  * @param db The open session.
- * @throws AdminAuthStoreError when auth tables exist without migration metadata.
+ * @throws AdminAuthStoreError when auth tables exist without migration
+ * metadata.
  */
 void run_migrations(soci::session& db)
 {
@@ -191,15 +192,11 @@ bool is_symlink_path(const std::string& path)
  */
 bool mode_group_or_other_accessible(const std::string& path)
 {
-    struct stat st
-    {
-    };
+    struct stat st {};
     if (::lstat(path.c_str(), &st) != 0) {
         return false;
     }
-    return (st.st_mode
-            & (S_IRWXG | S_IRWXO))
-        != 0;
+    return (st.st_mode & (S_IRWXG | S_IRWXO)) != 0;
 }
 #endif
 
@@ -238,10 +235,8 @@ AdminAuthStore::AdminAuthStore(const std::string& data_dir)
     // The data dir holds password hashes, session token hashes and the audit
     // log: restrict it to 0700 (owner-only) so a sibling local user cannot
     // list/read it (threat model subtask-05 review #3).
-    fs::permissions(data_dir,
-                    fs::perms::owner_all,
-                    fs::perm_options::replace,
-                    ec);
+    fs::permissions(
+        data_dir, fs::perms::owner_all, fs::perm_options::replace, ec);
     (void)ec;
 
     // Refuse a symlinked DB target (never let SQLite follow it, CWE-59).
@@ -269,7 +264,8 @@ AdminAuthStore::AdminAuthStore(const std::string& data_dir)
                               O_CREAT | O_EXCL | O_WRONLY | O_NOFOLLOW,
                               S_IRUSR | S_IWUSR);
         if (fd < 0) {
-            throw AdminAuthStoreError("admin auth store file cannot be created");
+            throw AdminAuthStoreError(
+                "admin auth store file cannot be created");
         }
         ::close(fd);
     }
@@ -282,11 +278,9 @@ AdminAuthStore::AdminAuthStore(const std::string& data_dir)
         session_ = std::make_unique<soci::session>(soci::sqlite3, path_);
         *session_ << "PRAGMA busy_timeout = 5000;";
         run_migrations(*session_);
-    }
-    catch (const AdminAuthStoreError&) {
+    } catch (const AdminAuthStoreError&) {
         throw;  // already a value-free message (e.g. drift refusal)
-    }
-    catch (const std::exception&) {
+    } catch (const std::exception&) {
         // Value-free: never surface the SOCI message (it can echo the path).
         throw AdminAuthStoreError("admin auth store cannot be opened");
     }

@@ -7,16 +7,16 @@
  * booleans) carried on `ParseResult::cmd`; nothing is executed and the registry
  * is not consulted. The command name is carried verbatim and NOT shape-checked
  * here: a malformed name is not a parse error (the dispatcher maps it to an
- * `invalid_envelope` response); `--json`/`--arg` values are stored verbatim. The
- * mode is additive: `link <verb>` and server-flag parsing are byte-for-byte
+ * `invalid_envelope` response); `--json`/`--arg` values are stored verbatim.
+ * The mode is additive: `link <verb>` and server-flag parsing are byte-for-byte
  * unchanged, and `cmd` is recognised only as argv[1].
  *
  * Boundaries: `--json` and `--arg` are mutually exclusive; `--json -` reads
  * stdin later; `--id` is 1..request_id_max_length bytes; `--log-file` and
- * `--verbose` are mutually exclusive; a malformed command name shape is accepted
- * by the parser (rejected later by the dispatcher, not here); every error
- * message is value-free (never echoes supplied JSON/arg values, threat model
- * T-77).
+ * `--verbose` are mutually exclusive; a malformed command name shape is
+ * accepted by the parser (rejected later by the dispatcher, not here); every
+ * error message is value-free (never echoes supplied JSON/arg values, threat
+ * model T-77).
  *
  * On failure first check: whether the token loop treated the first bare token
  * as the name (options may precede or follow it) and whether `ParseResult::cmd`
@@ -31,7 +31,6 @@
 #include <vector>
 
 #include <boost/test/unit_test.hpp>
-
 #include <url_shortener/cli/cli_parser.hpp>
 #include <url_shortener/observability/logging_config.hpp>
 
@@ -66,7 +65,7 @@ private:
 ParseResult parse(std::vector<std::string> args)
 {
     ArgvBuilder argv(std::move(args));
-    return CliParser{}.parse(argv.argc(), argv.argv());
+    return CliParser {}.parse(argv.argc(), argv.argv());
 }
 }  // namespace
 
@@ -95,8 +94,15 @@ BOOST_AUTO_TEST_CASE(cmd_json_sets_fields_and_engages_cmd)
  */
 BOOST_AUTO_TEST_CASE(repeated_arg_keeps_order)
 {
-    const ParseResult r = parse({"url_shortener", "cmd", "link.list",
-        "--arg", "limit=10", "--arg", "offset=5", "--arg", "status=all"});
+    const ParseResult r = parse({"url_shortener",
+                                 "cmd",
+                                 "link.list",
+                                 "--arg",
+                                 "limit=10",
+                                 "--arg",
+                                 "offset=5",
+                                 "--arg",
+                                 "status=all"});
 
     BOOST_REQUIRE(r.cmd.has_value());
     BOOST_REQUIRE_EQUAL(r.cmd->arg_pairs.size(), 3u);
@@ -125,14 +131,13 @@ BOOST_AUTO_TEST_CASE(json_dash_sets_stdin_flag)
  */
 BOOST_AUTO_TEST_CASE(boolean_flags_individually)
 {
-    BOOST_CHECK(parse({"url_shortener", "cmd", "link.get", "--raw"})
-                    .cmd->raw);
-    BOOST_CHECK(parse({"url_shortener", "cmd", "link.get", "--dry-run"})
-                    .cmd->dry_run);
-    BOOST_CHECK(parse({"url_shortener", "cmd", "link.get", "--async"})
-                    .cmd->async);
-    BOOST_CHECK(parse({"url_shortener", "cmd", "link.get", "--no-wait"})
-                    .cmd->no_wait);
+    BOOST_CHECK(parse({"url_shortener", "cmd", "link.get", "--raw"}).cmd->raw);
+    BOOST_CHECK(
+        parse({"url_shortener", "cmd", "link.get", "--dry-run"}).cmd->dry_run);
+    BOOST_CHECK(
+        parse({"url_shortener", "cmd", "link.get", "--async"}).cmd->async);
+    BOOST_CHECK(
+        parse({"url_shortener", "cmd", "link.get", "--no-wait"}).cmd->no_wait);
     BOOST_CHECK(parse({"url_shortener", "cmd", "link.get", "--read-only"})
                     .cmd->read_only);
 }
@@ -142,8 +147,14 @@ BOOST_AUTO_TEST_CASE(boolean_flags_individually)
  */
 BOOST_AUTO_TEST_CASE(boolean_flags_combined)
 {
-    const ParseResult r = parse({"url_shortener", "cmd", "link.get",
-        "--raw", "--dry-run", "--async", "--no-wait", "--read-only"});
+    const ParseResult r = parse({"url_shortener",
+                                 "cmd",
+                                 "link.get",
+                                 "--raw",
+                                 "--dry-run",
+                                 "--async",
+                                 "--no-wait",
+                                 "--read-only"});
 
     BOOST_REQUIRE(r.cmd.has_value());
     BOOST_CHECK(r.cmd->raw);
@@ -175,8 +186,8 @@ BOOST_AUTO_TEST_CASE(logging_flags_and_config_mapping)
 {
     using url_shortener::observability::LogSink;
 
-    const ParseResult file_r = parse(
-        {"url_shortener", "cmd", "link.get", "--log-file", "x.log"});
+    const ParseResult file_r =
+        parse({"url_shortener", "cmd", "link.get", "--log-file", "x.log"});
     BOOST_REQUIRE(file_r.cmd.has_value());
     BOOST_REQUIRE(file_r.cmd->logging.log_file.has_value());
     BOOST_CHECK_EQUAL(*file_r.cmd->logging.log_file, std::string("x.log"));
@@ -203,10 +214,13 @@ BOOST_AUTO_TEST_CASE(logging_flags_and_config_mapping)
  */
 BOOST_AUTO_TEST_CASE(log_file_and_verbose_conflict)
 {
-    BOOST_CHECK_THROW(
-        parse({"url_shortener", "cmd", "link.get",
-            "--log-file", "x.log", "--verbose"}),
-        std::invalid_argument);
+    BOOST_CHECK_THROW(parse({"url_shortener",
+                             "cmd",
+                             "link.get",
+                             "--log-file",
+                             "x.log",
+                             "--verbose"}),
+                      std::invalid_argument);
 }
 
 /**
@@ -225,13 +239,17 @@ BOOST_AUTO_TEST_CASE(log_file_empty_value_is_error)
  */
 BOOST_AUTO_TEST_CASE(service_config_flags_reach_config)
 {
-    const ParseResult r = parse({"url_shortener", "cmd", "link.create",
-        "--base-domain", "https://sho.rt",
-        "--allow-private-targets", "true"});
+    const ParseResult r = parse({"url_shortener",
+                                 "cmd",
+                                 "link.create",
+                                 "--base-domain",
+                                 "https://sho.rt",
+                                 "--allow-private-targets",
+                                 "true"});
 
     BOOST_REQUIRE(r.cmd.has_value());
-    BOOST_CHECK_EQUAL(
-        r.config.shortener_base_domain, std::string("https://sho.rt"));
+    BOOST_CHECK_EQUAL(r.config.shortener_base_domain,
+                      std::string("https://sho.rt"));
     BOOST_CHECK(r.config.shortener_allow_private_targets);
 }
 
@@ -241,8 +259,8 @@ BOOST_AUTO_TEST_CASE(service_config_flags_reach_config)
  */
 BOOST_AUTO_TEST_CASE(options_before_and_after_name)
 {
-    const ParseResult r = parse({"url_shortener", "cmd",
-        "--raw", "link.get", "--dry-run"});
+    const ParseResult r =
+        parse({"url_shortener", "cmd", "--raw", "link.get", "--dry-run"});
 
     BOOST_REQUIRE(r.cmd.has_value());
     BOOST_CHECK_EQUAL(r.cmd->command, std::string("link.get"));
@@ -262,8 +280,8 @@ BOOST_AUTO_TEST_CASE(cmd_alone_is_error)
  * [Unit][CLI] A malformed command-name shape is NOT a parse error: the parser
  * carries the name verbatim on `ParseResult::cmd` (the dispatcher rejects it as
  * `invalid_envelope`, proven in `32_cmd_invalid_command_name.cpp`). This covers
- * upper case, single segment, doubled dot, an embedded slash, and a 65-byte name
- * over the length cap — none of which throws here.
+ * upper case, single segment, doubled dot, an embedded slash, and a 65-byte
+ * name over the length cap — none of which throws here.
  *
  * Regression: before the fix these threw `std::invalid_argument`, which the CLI
  * entry point surfaced as a FATAL crash (exit 1) instead of the catalog's
@@ -271,9 +289,10 @@ BOOST_AUTO_TEST_CASE(cmd_alone_is_error)
  */
 BOOST_AUTO_TEST_CASE(bad_name_shapes_are_carried_verbatim_not_thrown)
 {
-    for (const std::string& bad :
-         {std::string("Link.Get"), std::string("link"),
-          std::string("link..get"), std::string("a/b")})
+    for (const std::string& bad : {std::string("Link.Get"),
+                                   std::string("link"),
+                                   std::string("link..get"),
+                                   std::string("a/b")})
     {
         const ParseResult r = parse({"url_shortener", "cmd", bad});
         BOOST_REQUIRE(r.cmd.has_value());
@@ -307,9 +326,8 @@ BOOST_AUTO_TEST_CASE(empty_name_is_cmd_not_help)
  */
 BOOST_AUTO_TEST_CASE(unknown_option_is_rejected)
 {
-    BOOST_CHECK_THROW(
-        parse({"url_shortener", "cmd", "link.get", "--nope"}),
-        std::invalid_argument);
+    BOOST_CHECK_THROW(parse({"url_shortener", "cmd", "link.get", "--nope"}),
+                      std::invalid_argument);
 }
 
 /**
@@ -319,23 +337,29 @@ BOOST_AUTO_TEST_CASE(unknown_option_is_rejected)
 BOOST_AUTO_TEST_CASE(json_flag_errors)
 {
     // Missing value (last token).
-    BOOST_CHECK_THROW(
-        parse({"url_shortener", "cmd", "link.get", "--json"}),
-        std::invalid_argument);
+    BOOST_CHECK_THROW(parse({"url_shortener", "cmd", "link.get", "--json"}),
+                      std::invalid_argument);
     // Repeated.
-    BOOST_CHECK_THROW(
-        parse({"url_shortener", "cmd", "link.get",
-            "--json", "{\"a\":1}", "--json", "{\"b\":2}"}),
-        std::invalid_argument);
+    BOOST_CHECK_THROW(parse({"url_shortener",
+                             "cmd",
+                             "link.get",
+                             "--json",
+                             "{\"a\":1}",
+                             "--json",
+                             "{\"b\":2}"}),
+                      std::invalid_argument);
     // Empty value.
-    BOOST_CHECK_THROW(
-        parse({"url_shortener", "cmd", "link.get", "--json", ""}),
-        std::invalid_argument);
+    BOOST_CHECK_THROW(parse({"url_shortener", "cmd", "link.get", "--json", ""}),
+                      std::invalid_argument);
     // Combined with --arg.
-    BOOST_CHECK_THROW(
-        parse({"url_shortener", "cmd", "link.get",
-            "--json", "{\"a\":1}", "--arg", "x=y"}),
-        std::invalid_argument);
+    BOOST_CHECK_THROW(parse({"url_shortener",
+                             "cmd",
+                             "link.get",
+                             "--json",
+                             "{\"a\":1}",
+                             "--arg",
+                             "x=y"}),
+                      std::invalid_argument);
 }
 
 /**
@@ -344,12 +368,11 @@ BOOST_AUTO_TEST_CASE(json_flag_errors)
  */
 BOOST_AUTO_TEST_CASE(id_flag_errors)
 {
+    BOOST_CHECK_THROW(parse({"url_shortener", "cmd", "link.get", "--id", ""}),
+                      std::invalid_argument);
     BOOST_CHECK_THROW(
-        parse({"url_shortener", "cmd", "link.get", "--id", ""}),
-        std::invalid_argument);
-    BOOST_CHECK_THROW(
-        parse({"url_shortener", "cmd", "link.get",
-            "--id", std::string(65, 'x')}),
+        parse(
+            {"url_shortener", "cmd", "link.get", "--id", std::string(65, 'x')}),
         std::invalid_argument);
 }
 
@@ -358,9 +381,8 @@ BOOST_AUTO_TEST_CASE(id_flag_errors)
  */
 BOOST_AUTO_TEST_CASE(stray_positional_is_error)
 {
-    BOOST_CHECK_THROW(
-        parse({"url_shortener", "cmd", "link.get", "extra"}),
-        std::invalid_argument);
+    BOOST_CHECK_THROW(parse({"url_shortener", "cmd", "link.get", "extra"}),
+                      std::invalid_argument);
 }
 
 /**
@@ -371,12 +393,15 @@ BOOST_AUTO_TEST_CASE(error_text_omits_supplied_json)
 {
     const std::string sentinel = "do-not-leak-sentinel-42";
     try {
-        parse({"url_shortener", "cmd", "link.get",
-            "--json", "{\"k\":\"" + sentinel + "\"}",
-            "--json", "{\"b\":2}"});
+        parse({"url_shortener",
+               "cmd",
+               "link.get",
+               "--json",
+               "{\"k\":\"" + sentinel + "\"}",
+               "--json",
+               "{\"b\":2}"});
         BOOST_FAIL("expected std::invalid_argument");
-    }
-    catch (const std::invalid_argument& e) {
+    } catch (const std::invalid_argument& e) {
         BOOST_CHECK(std::string(e.what()).find(sentinel) == std::string::npos);
     }
 }
@@ -398,10 +423,9 @@ BOOST_AUTO_TEST_CASE(error_text_omits_equals_form_value)
         try {
             parse({"url_shortener", "cmd", "link.get", tok});
             BOOST_FAIL("expected std::invalid_argument");
-        }
-        catch (const std::invalid_argument& e) {
-            BOOST_CHECK(
-                std::string(e.what()).find(sentinel) == std::string::npos);
+        } catch (const std::invalid_argument& e) {
+            BOOST_CHECK(std::string(e.what()).find(sentinel)
+                        == std::string::npos);
         }
     }
 }
@@ -431,8 +455,7 @@ BOOST_AUTO_TEST_CASE(cmd_help_no_name_is_help_request)
  */
 BOOST_AUTO_TEST_CASE(cmd_name_help_sets_command_help)
 {
-    const ParseResult r =
-        parse({"url_shortener", "cmd", "link.get", "--help"});
+    const ParseResult r = parse({"url_shortener", "cmd", "link.get", "--help"});
 
     BOOST_REQUIRE(r.cmd.has_value());
     BOOST_CHECK(r.cmd->help);
@@ -474,7 +497,6 @@ BOOST_AUTO_TEST_CASE(server_mode_unchanged)
  */
 BOOST_AUTO_TEST_CASE(cmd_only_recognized_as_argv1)
 {
-    BOOST_CHECK_THROW(
-        parse({"url_shortener", "--http-port", "9000", "cmd"}),
-        std::invalid_argument);
+    BOOST_CHECK_THROW(parse({"url_shortener", "--http-port", "9000", "cmd"}),
+                      std::invalid_argument);
 }

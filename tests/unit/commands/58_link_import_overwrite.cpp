@@ -114,9 +114,8 @@ CommandRequest import_request(const std::string& data,
                               bool dry_run = false,
                               const std::string& format = "csv")
 {
-    std::string args = "{\"format\":\"" + format
-        + "\",\"data\":" + jsonString(data) + ",\"on_conflict\":\""
-        + on_conflict + "\"}";
+    std::string args = "{\"format\":\"" + format + "\",\"data\":"
+        + jsonString(data) + ",\"on_conflict\":\"" + on_conflict + "\"}";
 
     CommandRequest request;
     request.id = "import-ov";
@@ -177,7 +176,8 @@ ImportResult run_real_import(Harness& harness, const CommandRequest& request)
 //   creates a brand-new slug; counts are created=1, overwritten=1, total=2 and
 //   the existing link now points at the new target.
 // Boundaries: slug_conflict -> ReplaceLinkTarget; overwritten counter additive.
-// On failure first check: did the conflict branch stop calling ReplaceLinkTarget
+// On failure first check: did the conflict branch stop calling
+// ReplaceLinkTarget
 //   or fold overwritten into created?
 BOOST_AUTO_TEST_CASE(overwrite_retargets_existing_and_creates_new)
 {
@@ -234,8 +234,9 @@ BOOST_AUTO_TEST_CASE(overwrite_deleted_slug_fails_slug_conflict)
 // Type: unit (a row without a slug can never overwrite).
 // Scenario: under overwrite, a slug-less row gets a fresh generated slug
 //   (created), the pre-existing link is untouched and overwritten stays 0.
-// Boundaries: generated slug never collides -> never reaches the overwrite path.
-// On failure first check: did the CSV decoder start reusing an existing slug,
+// Boundaries: generated slug never collides -> never reaches the overwrite
+// path. On failure first check: did the CSV decoder start reusing an existing
+// slug,
 //   or did apply_overwrite fire for a generated slug?
 BOOST_AUTO_TEST_CASE(overwrite_row_without_slug_creates_new)
 {
@@ -266,10 +267,11 @@ BOOST_AUTO_TEST_CASE(dry_run_overwrite_is_synchronous_non_mutating)
     harness.seed_link("keep", "http://old.example/");
     const std::size_t creates_before = harness.store.create_calls();
 
-    const CommandResponse response = harness.registry.execute(
-        admin_caller(),
-        import_request("http://new.example/,keep\n", "overwrite",
-                       /*dry_run=*/true));
+    const CommandResponse response =
+        harness.registry.execute(admin_caller(),
+                                 import_request("http://new.example/,keep\n",
+                                                "overwrite",
+                                                /*dry_run=*/true));
 
     BOOST_TEST(response.ok == true);
     BOOST_TEST(response.job.has_value() == false);  // result, not a job

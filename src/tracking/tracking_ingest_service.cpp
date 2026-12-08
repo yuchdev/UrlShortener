@@ -1,7 +1,7 @@
-#include "url_shortener/tracking/tracking_ingest_service.hpp"
-
 #include <atomic>
 #include <utility>
+
+#include "url_shortener/tracking/tracking_ingest_service.hpp"
 
 namespace url_shortener
 {

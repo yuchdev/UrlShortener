@@ -1,11 +1,11 @@
 #define BOOST_TEST_MODULE admin_first_admin_cli_test
-#include <boost/test/unit_test.hpp>
-
 #include <filesystem>
 #include <iostream>
 #include <random>
 #include <sstream>
 #include <string>
+
+#include <boost/test/unit_test.hpp>
 
 #include "url_shortener/cli/admin_create_first_admin.hpp"
 #include "url_shortener/core/config.hpp"

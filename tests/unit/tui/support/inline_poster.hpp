@@ -60,8 +60,7 @@ public:
             std::lock_guard<std::mutex> lock(m_mutex_);
             batch.swap(m_pending_);
         }
-        for (std::function<void()>& task : batch)
-        {
+        for (std::function<void()>& task : batch) {
             task();
         }
         return batch.size();

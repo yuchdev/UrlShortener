@@ -14,6 +14,9 @@
 #include "url_shortener/commands/link_commands.hpp"
 #include "url_shortener/core/types.hpp"
 
+using test_fakes::FakeLinkStatsReader;
+using test_fakes::FakeLinkStore;
+using test_fakes::makeTestConfig;
 using url_shortener::app::GetLinkBy;
 using url_shortener::app::GetLinkQuery;
 using url_shortener::app::LinkCommandService;
@@ -28,9 +31,6 @@ using url_shortener::commands::CommandRequest;
 using url_shortener::commands::CommandResponse;
 using url_shortener::commands::IAuditSink;
 using url_shortener::commands::make_link_create_descriptor;
-using test_fakes::FakeLinkStatsReader;
-using test_fakes::FakeLinkStore;
-using test_fakes::makeTestConfig;
 
 namespace
 {
@@ -98,7 +98,8 @@ CommandRequest create_request(std::string args_json, bool dry_run = false)
 
 // Re-reads the stored link by slug through the service and serializes it, so a
 // create result can be compared byte-for-byte against the persisted projection.
-std::string stored_view_json(LinkCommandService& service, const std::string& slug)
+std::string stored_view_json(LinkCommandService& service,
+                             const std::string& slug)
 {
     GetLinkQuery query;
     query.by = GetLinkBy::slug;
@@ -112,7 +113,8 @@ std::string stored_view_json(LinkCommandService& service, const std::string& slu
 }  // namespace
 
 // Type: unit (happy path, contract C1/C3 parity).
-// Scenario: a minimal create (target_url + slug) succeeds and the result text is
+// Scenario: a minimal create (target_url + slug) succeeds and the result text
+// is
 //   byte-equal to serializeLinkViewJson of the link the store now holds.
 // Boundaries: result_json comes from the shared serializer, not a reformat;
 //   the link is actually persisted (re-readable through the service).
@@ -152,18 +154,19 @@ BOOST_AUTO_TEST_CASE(all_optional_args_round_trip)
             R"("campaign":{"name":"spring","source":"mail"}})"));
 
     BOOST_TEST(response.ok);
-    BOOST_TEST(response.result_json == stored_view_json(h.service, "full-slug"));
+    BOOST_TEST(response.result_json
+               == stored_view_json(h.service, "full-slug"));
 
     const auto stored = h.store.findBySlug("full-slug");
     BOOST_REQUIRE(stored.has_value());
-    BOOST_TEST((stored->redirect_type
-                == url_shortener::RedirectType::permanent));
+    BOOST_TEST(
+        (stored->redirect_type == url_shortener::RedirectType::permanent));
     BOOST_TEST(stored->enabled == false);
     BOOST_REQUIRE_EQUAL(stored->tags.size(), 2u);
     BOOST_TEST(stored->metadata.at("team") == "growth");
     BOOST_REQUIRE(stored->campaign.has_value());
-    BOOST_TEST((stored->campaign->name
-                == std::optional<std::string>("spring")));
+    BOOST_TEST(
+        (stored->campaign->name == std::optional<std::string>("spring")));
 }
 
 // Type: unit (campaign tri-state).
@@ -176,11 +179,11 @@ BOOST_AUTO_TEST_CASE(all_optional_args_round_trip)
 BOOST_AUTO_TEST_CASE(campaign_null_stores_no_campaign)
 {
     Harness h;
-    const CommandResponse response = h.run(
-        admin_caller(),
-        create_request(
-            R"({"target_url":"https://example.com/c","slug":"null-camp",)"
-            R"("campaign":null})"));
+    const CommandResponse response =
+        h.run(admin_caller(),
+              create_request(
+                  R"({"target_url":"https://example.com/c","slug":"null-camp",)"
+                  R"("campaign":null})"));
 
     BOOST_TEST(response.ok);
     const auto stored = h.store.findBySlug("null-camp");
@@ -230,11 +233,10 @@ BOOST_AUTO_TEST_CASE(legacy_url_key_is_unknown)
 BOOST_AUTO_TEST_CASE(deleted_at_key_is_unknown)
 {
     Harness h;
-    const CommandResponse response = h.run(
-        admin_caller(),
-        create_request(
-            R"({"target_url":"https://example.com/e",)"
-            R"("deleted_at":"2020-01-01T00:00:00Z"})"));
+    const CommandResponse response =
+        h.run(admin_caller(),
+              create_request(R"({"target_url":"https://example.com/e",)"
+                             R"("deleted_at":"2020-01-01T00:00:00Z"})"));
 
     BOOST_TEST(!response.ok);
     BOOST_TEST((response.error.code == CommandErrorCode::invalid_field));
@@ -249,11 +251,10 @@ BOOST_AUTO_TEST_CASE(deleted_at_key_is_unknown)
 BOOST_AUTO_TEST_CASE(unknown_campaign_member_is_invalid_field)
 {
     Harness h;
-    const CommandResponse response = h.run(
-        admin_caller(),
-        create_request(
-            R"({"target_url":"https://example.com/f",)"
-            R"("campaign":{"bogus":"x"}})"));
+    const CommandResponse response =
+        h.run(admin_caller(),
+              create_request(R"({"target_url":"https://example.com/f",)"
+                             R"("campaign":{"bogus":"x"}})"));
 
     BOOST_TEST(!response.ok);
     BOOST_TEST((response.error.code == CommandErrorCode::invalid_field));
@@ -267,9 +268,9 @@ BOOST_AUTO_TEST_CASE(unknown_campaign_member_is_invalid_field)
 BOOST_AUTO_TEST_CASE(malformed_url_is_invalid_url)
 {
     Harness h;
-    const CommandResponse response = h.run(
-        admin_caller(),
-        create_request(R"({"target_url":"ftp://example.com/x"})"));
+    const CommandResponse response =
+        h.run(admin_caller(),
+              create_request(R"({"target_url":"ftp://example.com/x"})"));
 
     BOOST_TEST(!response.ok);
     BOOST_TEST((response.error.code == CommandErrorCode::invalid_url));
@@ -284,9 +285,9 @@ BOOST_AUTO_TEST_CASE(malformed_url_is_invalid_url)
 BOOST_AUTO_TEST_CASE(private_target_is_invalid_url)
 {
     Harness h;
-    const CommandResponse response = h.run(
-        admin_caller(),
-        create_request(R"({"target_url":"http://127.0.0.1/admin"})"));
+    const CommandResponse response =
+        h.run(admin_caller(),
+              create_request(R"({"target_url":"http://127.0.0.1/admin"})"));
 
     BOOST_TEST(!response.ok);
     BOOST_TEST((response.error.code == CommandErrorCode::invalid_url));
@@ -299,10 +300,10 @@ BOOST_AUTO_TEST_CASE(private_target_is_invalid_url)
 BOOST_AUTO_TEST_CASE(reserved_slug_is_rejected)
 {
     Harness h;
-    const CommandResponse response = h.run(
-        admin_caller(),
-        create_request(
-            R"({"target_url":"https://example.com/g","slug":"admin"})"));
+    const CommandResponse response =
+        h.run(admin_caller(),
+              create_request(
+                  R"({"target_url":"https://example.com/g","slug":"admin"})"));
 
     BOOST_TEST(!response.ok);
     BOOST_TEST((response.error.code == CommandErrorCode::reserved_slug));
@@ -315,10 +316,10 @@ BOOST_AUTO_TEST_CASE(reserved_slug_is_rejected)
 BOOST_AUTO_TEST_CASE(invalid_slug_is_rejected)
 {
     Harness h;
-    const CommandResponse response = h.run(
-        admin_caller(),
-        create_request(
-            R"({"target_url":"https://example.com/h","slug":"ab"})"));
+    const CommandResponse response =
+        h.run(admin_caller(),
+              create_request(
+                  R"({"target_url":"https://example.com/h","slug":"ab"})"));
 
     BOOST_TEST(!response.ok);
     BOOST_TEST((response.error.code == CommandErrorCode::invalid_slug));
@@ -333,10 +334,10 @@ BOOST_AUTO_TEST_CASE(duplicate_slug_is_conflict)
 {
     Harness h;
     h.store.preseedSlugExists("taken");
-    const CommandResponse response = h.run(
-        admin_caller(),
-        create_request(
-            R"({"target_url":"https://example.com/i","slug":"taken"})"));
+    const CommandResponse response =
+        h.run(admin_caller(),
+              create_request(
+                  R"({"target_url":"https://example.com/i","slug":"taken"})"));
 
     BOOST_TEST(!response.ok);
     BOOST_TEST((response.error.code == CommandErrorCode::slug_conflict));
@@ -360,20 +361,22 @@ BOOST_AUTO_TEST_CASE(too_many_tags_is_invalid_field)
     }
     tags += "]";
 
-    const CommandResponse response = h.run(
-        admin_caller(),
-        create_request(R"({"target_url":"https://example.com/j","tags":)"
-                       + tags + "}"));
+    const CommandResponse response =
+        h.run(admin_caller(),
+              create_request(R"({"target_url":"https://example.com/j","tags":)"
+                             + tags + "}"));
 
     BOOST_TEST(!response.ok);
     BOOST_TEST((response.error.code == CommandErrorCode::invalid_field));
 }
 
 // Type: unit (metadata limit, invalid-field category, C3 outer-cap proof).
-// Scenario: exceeding the service metadata-entry limit (50) yields invalid_field
+// Scenario: exceeding the service metadata-entry limit (50) yields
+// invalid_field
 //   with the service's own fixed message, proving the registry's generous outer
-//   caps (k_collection_max_items=4096) do not pre-empt the service validator; the
-//   51 entries sit far below the outer cap yet above validateMetadata's limit.
+//   caps (k_collection_max_items=4096) do not pre-empt the service validator;
+//   the 51 entries sit far below the outer cap yet above validateMetadata's
+//   limit.
 // Boundaries: the service, not the ArgSpec, enforces the 50-entry limit; the
 //   message is validateMetadata's fixed text, never the ArgSpec "<name>: ..."
 //   form; nothing is persisted.
@@ -401,18 +404,21 @@ BOOST_AUTO_TEST_CASE(too_many_metadata_entries_is_invalid_field)
 
     BOOST_TEST(!response.ok);
     BOOST_TEST((response.error.code == CommandErrorCode::invalid_field));
-    BOOST_TEST(response.error.message == "metadata must be flat object with limits");
+    BOOST_TEST(response.error.message
+               == "metadata must be flat object with limits");
     BOOST_TEST(!h.store.findBySlug("meta-slug").has_value());
 }
 
-// Type: unit (campaign field limit, invalid-field category, C3 outer-cap proof).
-// Scenario: a campaign member value over validateCampaign's 128-char per-field
-//   limit yields invalid_field with the service's own fixed message; the 129-char
-//   value sits far below the registry's free-text cap (k_text_max_length=65536),
-//   proving the outer cap does not pre-empt the service validator.
+// Type: unit (campaign field limit, invalid-field category, C3 outer-cap
+// proof). Scenario: a campaign member value over validateCampaign's 128-char
+// per-field
+//   limit yields invalid_field with the service's own fixed message; the
+//   129-char value sits far below the registry's free-text cap
+//   (k_text_max_length=65536), proving the outer cap does not pre-empt the
+//   service validator.
 // Boundaries: the service, not the ArgSpec, enforces the 128-char field limit;
-//   the message is validateCampaign's fixed text, never the ArgSpec "<name>: ..."
-//   form; nothing is persisted.
+//   the message is validateCampaign's fixed text, never the ArgSpec "<name>:
+//   ..." form; nothing is persisted.
 // On failure first check: did the campaign field ArgSpec max_length drop below
 //   128 and reject first with a different message, or did validateCampaign's
 //   limit or message change?
@@ -442,11 +448,10 @@ BOOST_AUTO_TEST_CASE(oversized_campaign_field_is_invalid_field)
 BOOST_AUTO_TEST_CASE(bad_expires_at_is_invalid_field)
 {
     Harness h;
-    const CommandResponse response = h.run(
-        admin_caller(),
-        create_request(
-            R"({"target_url":"https://example.com/k",)"
-            R"("expires_at":"not-a-date"})"));
+    const CommandResponse response =
+        h.run(admin_caller(),
+              create_request(R"({"target_url":"https://example.com/k",)"
+                             R"("expires_at":"not-a-date"})"));
 
     BOOST_TEST(!response.ok);
     BOOST_TEST((response.error.code == CommandErrorCode::invalid_field));
@@ -480,11 +485,11 @@ BOOST_AUTO_TEST_CASE(forced_store_failure_is_storage_failure)
 BOOST_AUTO_TEST_CASE(dry_run_validates_without_persisting)
 {
     Harness h;
-    const CommandResponse response = h.run(
-        admin_caller(),
-        create_request(
-            R"({"target_url":"https://example.com/m","slug":"dry-slug"})",
-            /*dry_run=*/true));
+    const CommandResponse response =
+        h.run(admin_caller(),
+              create_request(
+                  R"({"target_url":"https://example.com/m","slug":"dry-slug"})",
+                  /*dry_run=*/true));
 
     BOOST_TEST(response.ok);
     BOOST_TEST(!h.store.findBySlug("dry-slug").has_value());
@@ -499,11 +504,11 @@ BOOST_AUTO_TEST_CASE(dry_run_reveals_slug_conflict)
 {
     Harness h;
     h.store.preseedSlugExists("taken");
-    const CommandResponse response = h.run(
-        admin_caller(),
-        create_request(
-            R"({"target_url":"https://example.com/n","slug":"taken"})",
-            /*dry_run=*/true));
+    const CommandResponse response =
+        h.run(admin_caller(),
+              create_request(
+                  R"({"target_url":"https://example.com/n","slug":"taken"})",
+                  /*dry_run=*/true));
 
     BOOST_TEST(!response.ok);
     BOOST_TEST((response.error.code == CommandErrorCode::slug_conflict));
@@ -528,11 +533,11 @@ BOOST_AUTO_TEST_CASE(user_denied_with_and_without_dry_run)
     BOOST_TEST((plain.error.code == CommandErrorCode::not_authorized));
     BOOST_TEST(!h.store.findBySlug("user-plain").has_value());
 
-    const CommandResponse dry = h.run(
-        user_caller(),
-        create_request(
-            R"({"target_url":"https://example.com/p","slug":"user-dry"})",
-            /*dry_run=*/true));
+    const CommandResponse dry =
+        h.run(user_caller(),
+              create_request(
+                  R"({"target_url":"https://example.com/p","slug":"user-dry"})",
+                  /*dry_run=*/true));
     BOOST_TEST(!dry.ok);
     BOOST_TEST((dry.error.code == CommandErrorCode::not_authorized));
     BOOST_TEST(!h.store.findBySlug("user-dry").has_value());
@@ -603,10 +608,10 @@ BOOST_AUTO_TEST_CASE(denied_create_is_audited_without_values)
     auto sink = std::make_shared<CapturingAuditSink>();
     h.registry.set_audit_sink(sink);
 
-    const CommandResponse response = h.run(
-        user_caller(),
-        create_request(
-            R"({"target_url":"https://example.com/s","slug":"denied"})"));
+    const CommandResponse response =
+        h.run(user_caller(),
+              create_request(
+                  R"({"target_url":"https://example.com/s","slug":"denied"})"));
 
     BOOST_TEST(!response.ok);
     BOOST_REQUIRE_EQUAL(sink->records.size(), 1u);

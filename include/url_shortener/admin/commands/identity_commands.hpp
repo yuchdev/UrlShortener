@@ -9,7 +9,7 @@ namespace storage
 class IVisitorProfileRepository;
 class IFingerprintRepository;
 class IIpAddressRepository;
-}
+}  // namespace storage
 
 namespace admin
 {
@@ -18,12 +18,12 @@ namespace admin
  * @brief Builds the `visitor.list` command descriptor (ADR 0004 §6, Task 05.0).
  *
  * Admin-only (`Permission::write`), `sync`, non-mutating. Args: paging
- * (`offset`/`limit`), a fixed `sort`/`order` (the route's `sort_by` allowlist is
- * `last_seen_at`/`first_seen_at`/`redirect_count`/`current_risk_score`, default
- * `last_seen_at desc`), and an optional exact-match `risk_level` enum — **no**
- * free-text `q` and no hash filter (T-170). Result:
- * `{items:[VisitorProfileView], offset, limit, total}`; every id is a surrogate,
- * never a `*_hash` (T-168).
+ * (`offset`/`limit`), a fixed `sort`/`order` (the route's `sort_by` allowlist
+ * is `last_seen_at`/`first_seen_at`/`redirect_count`/`current_risk_score`,
+ * default `last_seen_at desc`), and an optional exact-match `risk_level` enum —
+ * **no** free-text `q` and no hash filter (T-170). Result:
+ * `{items:[VisitorProfileView], offset, limit, total}`; every id is a
+ * surrogate, never a `*_hash` (T-168).
  * @param repo The visitor-profile repository; borrowed, must outlive the
  * registry.
  * @return The `visitor.list` descriptor.
@@ -85,9 +85,10 @@ commands::CommandDescriptor makeFingerprintListDescriptor(
  * 05.0 subtask 02).
  *
  * Admin-only, `sync`, non-mutating. Arg: `id` (surrogate). Result: a
- * `FingerprintView` plus `{signals:[{name,value}], risk_reasons:[]}` — `signals`
- * is **absent** when none recorded (never `null`, T-185); `risk_reasons` is an
- * empty array pre-06.0. Never a `*_hash` and never a raw component.
+ * `FingerprintView` plus `{signals:[{name,value}], risk_reasons:[]}` —
+ * `signals` is **absent** when none recorded (never `null`, T-185);
+ * `risk_reasons` is an empty array pre-06.0. Never a `*_hash` and never a raw
+ * component.
  * @param repo The fingerprint repository; borrowed, must outlive the registry.
  * @return The `fingerprint.get` descriptor.
  */
@@ -116,10 +117,11 @@ commands::CommandDescriptor makeFingerprintRelatedDescriptor(
  *
  * Admin-only, `sync`, non-mutating. Args: paging, a fixed `sort`/`order`
  * (allowlist `last_seen_at`/`first_seen_at`/`redirect_count`/
- * `current_risk_score`, default `last_seen_at desc`), and an optional exact-match
- * `risk_level` enum. Result: `{items:[IpView], offset, limit, total}` where each
- * item carries only the coarse `ip_coarse` network and the surrogate `id` — never
- * `ip_hash` and never a full IP (T-168/T-169). No `ips:read_full` branch.
+ * `current_risk_score`, default `last_seen_at desc`), and an optional
+ * exact-match `risk_level` enum. Result: `{items:[IpView], offset, limit,
+ * total}` where each item carries only the coarse `ip_coarse` network and the
+ * surrogate `id` — never `ip_hash` and never a full IP (T-168/T-169). No
+ * `ips:read_full` branch.
  * @param repo The IP-address repository; borrowed, must outlive the registry.
  * @return The `ip.list` descriptor.
  */
@@ -147,8 +149,9 @@ commands::CommandDescriptor makeIpGetDescriptor(
  * (`events`|`fingerprints`|`visitors`, wired as a constant per route), and
  * paging. Result: `{items:[…], offset, limit, total}` whose item shape depends
  * on the relation (events → `{occurred_at, slug, risk_level, referrer}`;
- * fingerprints → `{id, provider, confidence, last_seen_at, current_risk_level}`;
- * visitors → `{id, last_seen_at, redirect_count, current_risk_level}`).
+ * fingerprints → `{id, provider, confidence, last_seen_at,
+ * current_risk_level}`; visitors → `{id, last_seen_at, redirect_count,
+ * current_risk_level}`).
  * @param repo The IP-address repository; borrowed, must outlive the registry.
  * @return The `ip.related` descriptor.
  */

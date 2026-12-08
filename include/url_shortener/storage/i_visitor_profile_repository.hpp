@@ -15,19 +15,20 @@ namespace storage
  * @brief One stored visitor-profile summary row (ADR 0004 §12).
  *
  * Hash-only: the row carries **no** raw client id — the per-visitor HMAC
- * (`visitor_id_hash`) lives on the joined `fingerprint` rows and never leaves the
- * server. Every identifier surfaced to a console is the opaque surrogate @ref id.
- * `current_risk_*` / `*_count` / `regeneration_attempt_count` are written only by
- * Task 06.0's tracking pipeline and read `0`/`low` until then (T-180).
+ * (`visitor_id_hash`) lives on the joined `fingerprint` rows and never leaves
+ * the server. Every identifier surfaced to a console is the opaque surrogate
+ * @ref id. `current_risk_*` / `*_count` / `regeneration_attempt_count` are
+ * written only by Task 06.0's tracking pipeline and read `0`/`low` until then
+ * (T-180).
  */
 struct VisitorProfileRecord
 {
-    ///< Opaque surrogate id (lowercase 32-hex; @ref isValidIdentityId). The only
-    ///< cross-reference identifier a response emits for this row.
+    ///< Opaque surrogate id (lowercase 32-hex; @ref isValidIdentityId). The
+    ///< only cross-reference identifier a response emits for this row.
     std::string id;
 
-    ///< Surrogate id of the profile's primary fingerprint, or empty when none is
-    ///< designated yet.
+    ///< Surrogate id of the profile's primary fingerprint, or empty when none
+    ///< is designated yet.
     std::string primary_fingerprint_id;
 
     ///< First time this visitor was seen, UTC epoch seconds.
@@ -51,14 +52,14 @@ struct VisitorProfileRecord
     ///< Current coarse risk score (`0..100`), written by Task 06.0.
     std::uint32_t current_risk_score = 0;
 
-    ///< Current coarse risk level (`low`/`medium`/`high`/`critical`), written by
-    ///< Task 06.0; `low` until then.
+    ///< Current coarse risk level (`low`/`medium`/`high`/`critical`), written
+    ///< by Task 06.0; `low` until then.
     std::string current_risk_level = "low";
 };
 
 /**
- * @brief The `sort_by` fields the `visitor.list` allowlist accepts (ADR 0004 §6;
- * the command validates the wire token against this set).
+ * @brief The `sort_by` fields the `visitor.list` allowlist accepts (ADR 0004
+ * §6; the command validates the wire token against this set).
  */
 enum class VisitorSortBy
 {
@@ -76,12 +77,12 @@ enum class VisitorSortBy
 };
 
 /**
- * @brief A validated `visitor.list` query: paging, a fixed sort, and exact-match
- * enumerated filters only (ADR 0004 §6; threat model T-170).
+ * @brief A validated `visitor.list` query: paging, a fixed sort, and
+ * exact-match enumerated filters only (ADR 0004 §6; threat model T-170).
  *
  * There is **no** free-text `q` and no `LIKE`/prefix on any column; the only
- * filter is the optional exact `risk_level`. All predicates are bound parameters
- * in the SQL adapter.
+ * filter is the optional exact `risk_level`. All predicates are bound
+ * parameters in the SQL adapter.
  */
 struct VisitorListQuery
 {
@@ -97,7 +98,8 @@ struct VisitorListQuery
     ///< `true` for descending order (the default), `false` for ascending.
     bool descending = true;
 
-    ///< Optional exact-match `current_risk_level` filter; empty means no filter.
+    ///< Optional exact-match `current_risk_level` filter; empty means no
+    ///< filter.
     std::string risk_level;
 };
 
@@ -114,7 +116,8 @@ struct VisitorListPage
 };
 
 /**
- * @brief A related fingerprint summary for `visitor.related{relation=fingerprints}`.
+ * @brief A related fingerprint summary for
+ * `visitor.related{relation=fingerprints}`.
  *
  * Carries only the surrogate @ref id and coarse display fields — never
  * `fingerprint_hash`/`visitor_id_hash` or any raw component (T-168).
@@ -196,8 +199,9 @@ enum class VisitorRelation
 };
 
 /**
- * @brief One page of `visitor.related` rows: exactly one of the typed vectors is
- * filled (per the requested @ref VisitorRelation), plus the pre-paging total.
+ * @brief One page of `visitor.related` rows: exactly one of the typed vectors
+ * is filled (per the requested @ref VisitorRelation), plus the pre-paging
+ * total.
  */
 struct VisitorRelatedPage
 {
@@ -249,36 +253,37 @@ struct VisitorCounterDelta
 };
 
 /**
- * @brief Storage port for the `visitor.*` read surface and Task 06.0's write path
- * (ADR 0004 §6/§12).
+ * @brief Storage port for the `visitor.*` read surface and Task 06.0's write
+ * path (ADR 0004 §6/§12).
  *
- * Reached only through the typed, masked `visitor.*` commands — never through the
- * generic `db.rows` browser (the identity tables are in `k_forbidden_names` and
- * no identity `ITableSource` is registered). Hash-only: no method returns a
+ * Reached only through the typed, masked `visitor.*` commands — never through
+ * the generic `db.rows` browser (the identity tables are in `k_forbidden_names`
+ * and no identity `ITableSource` is registered). Hash-only: no method returns a
  * `*_hash` value or a raw IP. Expected failures use the `bool` + `*error`
- * convention and never throw; an empty/pre-06.0 database is a zero-state success.
- * Two adapters implement it (in-memory, SQL) and pass the shared contract suite.
+ * convention and never throw; an empty/pre-06.0 database is a zero-state
+ * success. Two adapters implement it (in-memory, SQL) and pass the shared
+ * contract suite.
  */
 class IVisitorProfileRepository
 {
 public:
     /**
-     * @brief Virtual destructor; implementations may be destroyed through a base
-     * pointer.
+     * @brief Virtual destructor; implementations may be destroyed through a
+     * base pointer.
      */
     virtual ~IVisitorProfileRepository() = default;
 
     /**
      * @brief Lists visitor-profile summaries for @p query (paged, sorted,
      * exact-match filtered).
-     * @param query The validated list query (paging + fixed sort + optional exact
-     * `risk_level`).
-     * @param[out] out Receives the page on success; cleared then filled. Must be
-     * non-null; left unmodified on failure.
+     * @param query The validated list query (paging + fixed sort + optional
+     * exact `risk_level`).
+     * @param[out] out Receives the page on success; cleared then filled. Must
+     * be non-null; left unmodified on failure.
      * @param[out] error If non-null and the call fails, receives a backend
      * reason; left untouched on success.
-     * @return `true` on success (including an empty zero-state); `false` only on
-     * a backend failure or when @p out is null.
+     * @return `true` on success (including an empty zero-state); `false` only
+     * on a backend failure or when @p out is null.
      */
     virtual bool List(const VisitorListQuery& query,
                       VisitorListPage* out,
@@ -308,12 +313,12 @@ public:
      * @param relation Which relation to traverse (events/fingerprints/ips).
      * @param offset Rows to skip.
      * @param limit Maximum rows to return.
-     * @param[out] out Receives the page (only the matching typed vector filled);
-     * cleared then filled. Must be non-null.
+     * @param[out] out Receives the page (only the matching typed vector
+     * filled); cleared then filled. Must be non-null.
      * @param[out] error If non-null and the call fails, receives a backend
      * reason.
-     * @return `true` on success (including an empty zero-state); `false` only on
-     * a backend failure or when @p out is null.
+     * @return `true` on success (including an empty zero-state); `false` only
+     * on a backend failure or when @p out is null.
      */
     virtual bool ListRelated(const std::string& id,
                              VisitorRelation relation,
@@ -325,10 +330,10 @@ public:
     /**
      * @brief Inserts or replaces a visitor-profile row (Task 06.0's writer).
      *
-     * Present so the schema owner (Task 05.0) pins the write contract the tracking
-     * pipeline will call; the `visitor.*` read commands never invoke it. The
-     * record's surrogate @ref VisitorProfileRecord::id must be a valid identity id
-     * (minted via `storage::generateIdentityId`).
+     * Present so the schema owner (Task 05.0) pins the write contract the
+     * tracking pipeline will call; the `visitor.*` read commands never invoke
+     * it. The record's surrogate @ref VisitorProfileRecord::id must be a valid
+     * identity id (minted via `storage::generateIdentityId`).
      * @param record The row to upsert.
      * @param[out] error If non-null and the call fails, receives a backend
      * reason.
@@ -347,18 +352,19 @@ public:
      * (never a read-modify-write race). A positive @ref
      * VisitorCounterDelta::last_seen_at advances `last_seen_at` to the later of
      * the stored value and the delta; the risk score/level are never written
-     * here (T-180). A delta of all-zero is a well-formed no-op that still reports
-     * whether the row exists.
+     * here (T-180). A delta of all-zero is a well-formed no-op that still
+     * reports whether the row exists.
      * @param id The target visitor's surrogate id (already grammar-validated by
      * the caller). An empty id is rejected.
      * @param delta The counter increments and optional `last_seen_at` advance.
      * @param[out] found Receives `true` when the row existed and was updated,
-     * `false` when no row has @p id (then nothing was written); must be non-null.
-     * Only meaningful when the call returns `true`.
+     * `false` when no row has @p id (then nothing was written); must be
+     * non-null. Only meaningful when the call returns `true`.
      * @param[out] error If non-null and the call fails, receives a backend
      * reason; left untouched on success.
-     * @return `true` on a successful bump attempt (whether or not a row matched);
-     * `false` only on a backend failure, an empty @p id, or a null @p found.
+     * @return `true` on a successful bump attempt (whether or not a row
+     * matched); `false` only on a backend failure, an empty @p id, or a null @p
+     * found.
      */
     virtual bool BumpCounters(const std::string& id,
                               const VisitorCounterDelta& delta,

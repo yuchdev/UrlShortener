@@ -4,28 +4,29 @@
 // Type: integration (the public tracking handler + ingest front end over a
 // BoundedTrackingQueue, the off-io_context worker over writer-dedicated SQL
 // identity repos on the real SQLite admin store, then the admin read-side repos
-// read it back). Scenario: a well-formed POST to /api/v1/tracking/fingerprint on
-// the public router enqueues a self-contained item; the worker drains it and
+// read it back). Scenario: a well-formed POST to /api/v1/tracking/fingerprint
+// on the public router enqueues a self-contained item; the worker drains it and
 // persists identity + tracking_event rows into admin_auth.db; the admin reads
-// (visitor list + the tracking.available existence probe) then read NON-ZERO over
-// the same real SQLite store - end to end, with the request path itself opening
-// no database. On failure first check: tracking_handlers.cpp (enqueue),
-// TrackingIngestWorker::process_one (persist), and the SQL identity repositories.
+// (visitor list + the tracking.available existence probe) then read NON-ZERO
+// over the same real SQLite store - end to end, with the request path itself
+// opening no database. On failure first check: tracking_handlers.cpp (enqueue),
+// TrackingIngestWorker::process_one (persist), and the SQL identity
+// repositories.
 
 #define BOOST_TEST_MODULE tracking_write_lights_up_reads
 #include <chrono>
+#include <filesystem>
 #include <string>
 
 #include <boost/asio/ip/address.hpp>
 #include <boost/beast/http.hpp>
 #include <boost/test/unit_test.hpp>
 
-#include <filesystem>
-
 #if !defined(_WIN32)
 #    include <unistd.h>
 #endif
 
+#include "../../unit/admin/support/tracking_worker_harness.hpp"
 #include "url_shortener/admin/service/admin_auth_store.hpp"
 #include "url_shortener/analytics/identity_hasher.hpp"
 #include "url_shortener/core/clock.hpp"
@@ -43,8 +44,6 @@
 #include "url_shortener/tracking/bounded_tracking_queue.hpp"
 #include "url_shortener/tracking/tracking_ingest_service.hpp"
 #include "url_shortener/tracking/tracking_ingest_worker.hpp"
-
-#include "../../unit/admin/support/tracking_worker_harness.hpp"
 
 using namespace url_shortener;
 namespace bhttp = boost::beast::http;
@@ -76,7 +75,7 @@ BOOST_AUTO_TEST_CASE(public_post_populates_admin_identity_reads)
 #if !defined(_WIN32)
                    + std::to_string(::getpid())
 #endif
-          );
+        );
     fs::remove_all(dir);
     fs::create_directories(dir);
 
@@ -127,7 +126,8 @@ BOOST_AUTO_TEST_CASE(public_post_populates_admin_identity_reads)
     BOOST_TEST(res.result_int() == 204);
     BOOST_TEST(service.metrics().accepted.load() == 1u);
 
-    // The worker drains the queue and persists over the real SQLite admin store.
+    // The worker drains the queue and persists over the real SQLite admin
+    // store.
     worker.flush_once();
     BOOST_TEST(worker.metrics().written.load() == 1u);
 
@@ -141,16 +141,18 @@ BOOST_AUTO_TEST_CASE(public_post_populates_admin_identity_reads)
     // The surrogate id is a 32-hex opaque id, never a hash.
     BOOST_TEST(vpage.items[0].id.size() == 32u);
 
-    // The tracking.available existence probe (behind analytics.overview) is true.
+    // The tracking.available existence probe (behind analytics.overview) is
+    // true.
     storage::sql::SqlTrackingEventRepository r_events {db_path};
     bool any = false;
     BOOST_REQUIRE(r_events.HasAny(&any, &err));
     BOOST_TEST(any);
 
-    // Per-slug identity counts (behind analytics.links) read non-zero for the slug.
+    // Per-slug identity counts (behind analytics.links) read non-zero for the
+    // slug.
     std::map<std::string, storage::SlugIdentityCounts> counts;
-    BOOST_REQUIRE(r_events.PerSlugCounts(storage::AnalyticsRange {}, {"promo"},
-                                         &counts, &err));
+    BOOST_REQUIRE(r_events.PerSlugCounts(
+        storage::AnalyticsRange {}, {"promo"}, &counts, &err));
     BOOST_TEST(counts["promo"].total_events >= 1u);
     BOOST_TEST(counts["promo"].unique_visitors >= 1u);
 

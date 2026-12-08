@@ -1,8 +1,8 @@
 #define BOOST_TEST_MODULE admin_visitor_commands
-#include <boost/test/unit_test.hpp>
-
 #include <regex>
 #include <string>
+
+#include <boost/test/unit_test.hpp>
 
 #include "url_shortener/admin/commands/admin_command_registration.hpp"
 #include "url_shortener/commands/command_registry.hpp"
@@ -11,7 +11,8 @@
 #include "url_shortener/security/control_set.hpp"
 #include "url_shortener/storage/inmemory/in_memory_visitor_profile_repository.hpp"
 
-// Test type: unit (the visitor.* descriptors + their surrogate-id-only, hash-free
+// Test type: unit (the visitor.* descriptors + their surrogate-id-only,
+// hash-free
 //   projection over an in-memory repository).
 // Scenario: register visitor.list/get/related, run them as an Admin caller and
 //   assert the documented shapes, the Admin-only gate (read-only ->
@@ -75,11 +76,13 @@ struct Registry
     InMemoryVisitorProfileRepository& repo;
     CommandRegistry registry;
 
-    explicit Registry(InMemoryVisitorProfileRepository& r) : repo(r)
+    explicit Registry(InMemoryVisitorProfileRepository& r)
+        : repo(r)
     {
         url_shortener::admin::AdminRuntimeServices services;
         services.visitor_profiles = &repo;
-        url_shortener::admin::registerAdminCommands(registry, services, nullptr);
+        url_shortener::admin::registerAdminCommands(
+            registry, services, nullptr);
     }
 };
 
@@ -98,7 +101,8 @@ VisitorProfileRecord sampleProfile(const std::string& id, long long last_seen)
     return v;
 }
 
-// No console response ever carries a `*_hash` key or a bare 64-hex value (T-168).
+// No console response ever carries a `*_hash` key or a bare 64-hex value
+// (T-168).
 void assertNoHash(const std::string& body)
 {
     BOOST_TEST(body.find("_hash") == std::string::npos);
@@ -111,8 +115,8 @@ void assertNoHash(const std::string& body)
 BOOST_AUTO_TEST_CASE(list_returns_surrogate_ids_and_no_hash)
 {
     InMemoryVisitorProfileRepository repo;
-    repo.setProfiles({sampleProfile(k_id_a, 2000),
-                      sampleProfile(k_id_b, 3000)});
+    repo.setProfiles(
+        {sampleProfile(k_id_a, 2000), sampleProfile(k_id_b, 3000)});
     Registry reg(repo);
 
     const CommandResponse res =
@@ -149,12 +153,14 @@ BOOST_AUTO_TEST_CASE(get_returns_view_plus_related_totals)
     repo.setProfiles({sampleProfile(k_id_a, 2000)});
     repo.setRelatedFingerprints(
         k_id_a, {RelatedFingerprint {k_id_b, "thumbmark", 0.5, 1500, "low"}});
-    repo.setRelatedIps(k_id_a, {RelatedIp {k_id_b, "203.0.113.0/24", 1500,
-                                           "low"}});
+    repo.setRelatedIps(k_id_a,
+                       {RelatedIp {k_id_b, "203.0.113.0/24", 1500, "low"}});
     repo.setRelatedEvents(k_id_a, {});
     Registry reg(repo);
 
-    const CommandResponse res = run(reg.registry, admin_caller(), "visitor.get",
+    const CommandResponse res = run(reg.registry,
+                                    admin_caller(),
+                                    "visitor.get",
                                     std::string("{\"id\":\"") + k_id_a + "\"}");
     BOOST_REQUIRE(res.ok);
     BOOST_TEST(res.result_json.find("\"id\":\"" + k_id_a + "\"")
@@ -171,7 +177,9 @@ BOOST_AUTO_TEST_CASE(get_unknown_id_is_not_found)
 {
     InMemoryVisitorProfileRepository repo;
     Registry reg(repo);
-    const CommandResponse res = run(reg.registry, admin_caller(), "visitor.get",
+    const CommandResponse res = run(reg.registry,
+                                    admin_caller(),
+                                    "visitor.get",
                                     std::string("{\"id\":\"") + k_id_a + "\"}");
     BOOST_TEST(!res.ok);
     BOOST_TEST((res.error.code == CommandErrorCode::not_found));
@@ -190,7 +198,9 @@ BOOST_AUTO_TEST_CASE(related_events_referrer_is_origin_only)
     Registry reg(repo);
 
     const CommandResponse res =
-        run(reg.registry, admin_caller(), "visitor.related",
+        run(reg.registry,
+            admin_caller(),
+            "visitor.related",
             std::string("{\"id\":\"") + k_id_a + "\",\"relation\":\"events\"}");
     BOOST_REQUIRE(res.ok);
     // Origin only: no userinfo, no path, no query, no fragment.
@@ -206,10 +216,11 @@ BOOST_AUTO_TEST_CASE(related_read_only_is_refused)
     InMemoryVisitorProfileRepository repo;
     repo.setProfiles({sampleProfile(k_id_a, 2000)});
     Registry reg(repo);
-    const CommandResponse res =
-        run(reg.registry, user_caller(), "visitor.related",
-            std::string("{\"id\":\"") + k_id_a
-                + "\",\"relation\":\"fingerprints\"}");
+    const CommandResponse res = run(reg.registry,
+                                    user_caller(),
+                                    "visitor.related",
+                                    std::string("{\"id\":\"") + k_id_a
+                                        + "\",\"relation\":\"fingerprints\"}");
     BOOST_TEST(!res.ok);
     BOOST_TEST((res.error.code == CommandErrorCode::not_authorized));
 }
@@ -218,7 +229,8 @@ BOOST_AUTO_TEST_CASE(not_registered_without_repository)
 {
     // Public/non-admin runtimes pass no visitor repo, so visitor.* are absent.
     CommandRegistry registry;
-    url_shortener::admin::AdminRuntimeServices services;  // visitor_profiles null
+    url_shortener::admin::AdminRuntimeServices
+        services;  // visitor_profiles null
     url_shortener::admin::registerAdminCommands(registry, services, nullptr);
     const CommandResponse res =
         run(registry, admin_caller(), "visitor.list", "{}");

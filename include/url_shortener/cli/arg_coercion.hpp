@@ -1,26 +1,26 @@
 /**
  * @file arg_coercion.hpp
- * @brief Turns the shell-friendly `cmd --arg <name>=<value>` form into the typed
- * `args` JSON object a command expects, using the command's own @ref
+ * @brief Turns the shell-friendly `cmd --arg <name>=<value>` form into the
+ * typed `args` JSON object a command expects, using the command's own @ref
  * url_shortener::commands::ArgSpec list as the only schema.
  *
  * This is the "flags compiled from `ArgSpec`" half of the generic `cmd`
  * subcommand (ADR 0002): one definition - the descriptor - decides how
  * `limit=10` becomes the integer `10` and `enabled=true` becomes a boolean. It
  * is a pure library with no transport dependency; the parsing of the CLI tokens
- * (subtask 12) and the execution (subtask 13) live elsewhere. The header is free
- * of Boost.ProgramOptions and Beast includes (milestone contract C9).
+ * (subtask 12) and the execution (subtask 13) live elsewhere. The header is
+ * free of Boost.ProgramOptions and Beast includes (milestone contract C9).
  *
  * The coercer never validates domain rules (URLs, slugs, enum membership): it
  * only chooses the JSON *type* for each value from the arg's @ref
- * url_shortener::commands::ArgType. Every rejection a user ultimately sees comes
- * from the single `validate_args` path in the registry, not from here - an
- * unknown name, a wrong-typed integer or a bad boolean is emitted as a JSON
+ * url_shortener::commands::ArgType. Every rejection a user ultimately sees
+ * comes from the single `validate_args` path in the registry, not from here -
+ * an unknown name, a wrong-typed integer or a bad boolean is emitted as a JSON
  * string so the registry reports it (`<arg>: unknown` / `<arg>: wrong_type`).
  * The `args` text is assembled only through `commands::args_builder`, so JSON
- * escaping lives in exactly one place and no argv byte is ever concatenated into
- * the output (threat model T-78): a hostile name can neither forge a member nor
- * reach the builder's programming-error throw.
+ * escaping lives in exactly one place and no argv byte is ever concatenated
+ * into the output (threat model T-78): a hostile name can neither forge a
+ * member nor reach the builder's programming-error throw.
  */
 #pragma once
 
@@ -38,9 +38,9 @@ namespace url_shortener::cli
  *
  * Produced by @ref split_arg_pair (or by the subtask-12 parser) from a single
  * `--arg` token. Both halves are stored verbatim; neither is validated or
- * escaped here. @ref name is the undotted-or-dotted argument name exactly as the
- * user typed it; @ref value is everything after the first `=`, so it may itself
- * contain `=`, quotes, backslashes or newlines.
+ * escaped here. @ref name is the undotted-or-dotted argument name exactly as
+ * the user typed it; @ref value is everything after the first `=`, so it may
+ * itself contain `=`, quotes, backslashes or newlines.
  */
 struct arg_pair
 {
@@ -75,8 +75,8 @@ bool split_arg_pair(std::string_view text, arg_pair* out);
  * @brief Builds the `args` object text for one command from its `--arg` pairs.
  *
  * Groups @p pairs by argument name (preserving first-seen order), then emits
- * each group as the JSON type its matching @ref url_shortener::commands::ArgSpec
- * declares, via `commands::args_builder`:
+ * each group as the JSON type its matching @ref
+ * url_shortener::commands::ArgSpec declares, via `commands::args_builder`:
  *
  * - `string`, `enumeration`, `timestamp`, and any **unknown** name: the value
  *   as a JSON string (so the registry validates it, or reports it unknown).
@@ -90,8 +90,8 @@ bool split_arg_pair(std::string_view text, arg_pair* out);
  *   `["a","b"]`); a single `tags=x` is `["x"]` and `tags=` is `[""]`. List
  *   elements are kept literal (commas are not split). Empty lists use `--json`.
  * - `string_map` / `object`: built from dotted names (`metadata.utm=email` ->
- *   `{"metadata":{"utm":"email"}}`). Map keys (the part after the first `.`) are
- *   data, escaped by the builder.
+ *   `{"metadata":{"utm":"email"}}`). Map keys (the part after the first `.`)
+ * are data, escaped by the builder.
  * - `nullable` arg with the exact value `null`: JSON `null` (clears a field); a
  *   non-nullable arg with `null` is an ordinary string.
  *

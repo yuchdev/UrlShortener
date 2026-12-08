@@ -1,8 +1,8 @@
-#include "url_shortener/admin/service/privacy_policy.hpp"
-
 #include <array>
 #include <string_view>
 #include <utility>
+
+#include "url_shortener/admin/service/privacy_policy.hpp"
 
 #include "url_shortener/core/config.hpp"
 
@@ -50,7 +50,8 @@ std::string normalize_provider(const std::string& value)
 
 }  // namespace
 
-PrivacyPolicy::PrivacyPolicy(Config config) : m_config_(std::move(config))
+PrivacyPolicy::PrivacyPolicy(Config config)
+    : m_config_(std::move(config))
 {
 }
 
@@ -62,10 +63,12 @@ const PrivacyPolicy::Config& PrivacyPolicy::config() const noexcept
 PrivacyPolicy makePrivacyPolicy(const ServerConfig& config)
 {
     PrivacyPolicy::Config out;
-    // Retention day counts are stored signed in ServerConfig; clamp any negative
-    // value to 0 before narrowing to the unsigned policy field (a negative count
-    // means "disabled" to the jobs; the Settings view renders 0).
-    const std::int32_t identity_days = config.admin.admin_identity_retention_days;
+    // Retention day counts are stored signed in ServerConfig; clamp any
+    // negative value to 0 before narrowing to the unsigned policy field (a
+    // negative count means "disabled" to the jobs; the Settings view renders
+    // 0).
+    const std::int32_t identity_days =
+        config.admin.admin_identity_retention_days;
     const std::int32_t audit_days = config.admin.admin_audit_retention_days;
     out.identity_retention_days =
         identity_days < 0 ? 0u : static_cast<std::uint32_t>(identity_days);

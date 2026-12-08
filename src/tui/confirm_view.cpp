@@ -1,12 +1,11 @@
-#include "url_shortener/tui/confirm_view.hpp"
-
 #include <cstddef>
 #include <string>
 #include <utility>
 
+#include "url_shortener/tui/confirm_view.hpp"
+
 #include <ftxui/component/component.hpp>
 #include <ftxui/component/event.hpp>
-
 #include <url_shortener/tui/text_fit.hpp>
 #include <url_shortener/tui/theme_ftxui.hpp>
 
@@ -32,12 +31,10 @@ std::string first_word(const std::string& s)
 /// character rather than a byte.
 void pop_back_codepoint(std::string& s)
 {
-    while (!s.empty())
-    {
+    while (!s.empty()) {
         const auto b = static_cast<unsigned char>(s.back());
         s.pop_back();
-        if ((b & 0xC0u) != 0x80u)
-        {
+        if ((b & 0xC0u) != 0x80u) {
             break;  // dropped a lead/ASCII byte; the code point is gone
         }
     }
@@ -56,13 +53,12 @@ ftxui::Element render_confirm(const ConfirmModel& model, const Theme& theme)
     // for defence in depth (T-110), then wrap to the dialog width.
     body.push_back(paragraph(sanitize_for_terminal(req.prompt)));
 
-    if (req.kind == ConfirmKind::type_token)
-    {
+    if (req.kind == ConfirmKind::type_token) {
         // Show the operator's typed input, sanitized (never the raw token).
-        const std::string shown = pad_to_width(
-            truncate_to_width(sanitize_for_terminal(model.input()),
-                              k_confirm_inner_width),
-            k_confirm_inner_width);
+        const std::string shown =
+            pad_to_width(truncate_to_width(sanitize_for_terminal(model.input()),
+                                           k_confirm_inner_width),
+                         k_confirm_inner_width);
         body.push_back(text(shown) | border);
     }
 
@@ -70,8 +66,7 @@ ftxui::Element render_confirm(const ConfirmModel& model, const Theme& theme)
     // enabled/disabled state is visible without relying on colour (mono-safe).
     const std::string action = first_word(req.title);
     Element action_btn = text("[ " + sanitize_for_terminal(action) + " ]");
-    if (!model.can_submit())
-    {
+    if (!model.can_submit()) {
         action_btn = action_btn | to_decorator(theme.disabled);
     }
     body.push_back(hbox({
@@ -80,15 +75,14 @@ ftxui::Element render_confirm(const ConfirmModel& model, const Theme& theme)
         text("[ Cancel ]"),
     }));
 
-    Element title =
-        text(" " + truncate_to_width(sanitize_for_terminal(req.title),
-                                     k_confirm_inner_width) +
-             " ") |
-        to_decorator(theme.title);
+    Element title = text(" "
+                         + truncate_to_width(sanitize_for_terminal(req.title),
+                                             k_confirm_inner_width)
+                         + " ")
+        | to_decorator(theme.title);
 
-    Element win = window(std::move(title), vbox(std::move(body))) |
-                  size(WIDTH, EQUAL,
-                       static_cast<int>(k_confirm_inner_width) + 4);
+    Element win = window(std::move(title), vbox(std::move(body)))
+        | size(WIDTH, EQUAL, static_cast<int>(k_confirm_inner_width) + 4);
     return clear_under(center(std::move(win)));
 }
 
@@ -102,14 +96,14 @@ ftxui::Component confirm_dialog(ConfirmModel& model, const Theme& theme)
     {
     public:
         ConfirmDialogComponent(ConfirmModel& model, const Theme& theme)
-            : m_model_(model), m_theme_(theme)
+            : m_model_(model)
+            , m_theme_(theme)
         {
         }
 
         Element OnRender() override
         {
-            if (m_model_.result().has_value())
-            {
+            if (m_model_.result().has_value()) {
                 return text("");  // decided; the dialog is gone
             }
             return render_confirm(m_model_, m_theme_);
@@ -117,31 +111,25 @@ ftxui::Component confirm_dialog(ConfirmModel& model, const Theme& theme)
 
         bool OnEvent(Event event) override
         {
-            if (m_model_.result().has_value())
-            {
+            if (m_model_.result().has_value()) {
                 return false;
             }
-            if (event == Event::Escape)
-            {
+            if (event == Event::Escape) {
                 m_model_.cancel();
                 return true;
             }
-            if (event == Event::Return)
-            {
+            if (event == Event::Return) {
                 m_model_.submit();  // a no-op unless can_submit()
                 return true;
             }
-            if (m_model_.request().kind == ConfirmKind::type_token)
-            {
-                if (event == Event::Backspace)
-                {
+            if (m_model_.request().kind == ConfirmKind::type_token) {
+                if (event == Event::Backspace) {
                     std::string input = m_model_.input();
                     pop_back_codepoint(input);
                     m_model_.set_input(std::move(input));
                     return true;
                 }
-                if (event.is_character())
-                {
+                if (event.is_character()) {
                     // Keep the RAW typed bytes so the comparison is against the
                     // raw token, not a sanitized form (T-110).
                     m_model_.set_input(m_model_.input() + event.character());

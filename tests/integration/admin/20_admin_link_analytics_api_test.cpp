@@ -1,12 +1,11 @@
 #define BOOST_TEST_MODULE admin_link_analytics_api_test
-#include <boost/test/unit_test.hpp>
-
 #include <chrono>
 #include <cstdint>
 #include <optional>
 #include <string>
 
 #include <boost/beast/http.hpp>
+#include <boost/test/unit_test.hpp>
 #include <soci/soci.h>
 #include <soci/sqlite3/soci-sqlite3.h>
 
@@ -78,7 +77,8 @@ void createSchema(soci::session& db)
 
 // Seeds an event a few seconds before "now" so the default last-24h admin
 // window (SystemClock) includes it.
-analytics::ClickEvent recentEvent(int seconds_ago, const std::string& slug,
+analytics::ClickEvent recentEvent(int seconds_ago,
+                                  const std::string& slug,
                                   std::uint16_t status,
                                   const std::string& domain,
                                   const std::string& referrer)
@@ -117,8 +117,8 @@ struct Harness
     Harness()
     {
         createSchema(db);
-        users.createUser("admin", hasher.hashPassword("secret"),
-                         ControlSet::Admin);
+        users.createUser(
+            "admin", hasher.hashPassword("secret"), ControlSet::Admin);
         config.admin.csrf_key = k_key;
         config.admin.port = 9000;
         config.admin.bind_address = "127.0.0.1";
@@ -136,7 +136,8 @@ struct Harness
         app::CreateLinkCommand cmd;
         cmd.target_url = url;
         cmd.slug = slug;
-        const app::Result<app::LinkView> r = runtime.link_service->CreateLink(cmd);
+        const app::Result<app::LinkView> r =
+            runtime.link_service->CreateLink(cmd);
         BOOST_REQUIRE_MESSAGE(r.ok(), "create " << slug << " failed");
     }
 

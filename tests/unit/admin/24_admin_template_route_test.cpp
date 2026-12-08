@@ -1,11 +1,10 @@
 #define BOOST_TEST_MODULE admin_template_route_test
-#include <boost/test/unit_test.hpp>
-
 #include <chrono>
 #include <optional>
 #include <string>
 
 #include <boost/beast/http.hpp>
+#include <boost/test/unit_test.hpp>
 
 #include "url_shortener/admin/http/admin_command_endpoints.hpp"
 #include "url_shortener/admin/http/admin_list_route.hpp"
@@ -22,12 +21,11 @@
 // any command runs; exact routes win over templates; a trailing slash does not
 // match; a known shape with a wrong method is 405 + Allow; a hostile slug is
 // 400 invalid_request with no command; the path slug cannot be overridden by a
-// query parameter of the same name. decodeSlugSegment is exercised directly over
-// a hostile corpus.
-// Boundaries: encoded separator / NUL / control / dot-segment / empty /
-// over-long / too-short; exact vs template precedence; DELETE on a GET+PATCH
-// shape; PATCH on the list path (no slug).
-// On failure first check: AdminCommandEndpoints::dispatch /
+// query parameter of the same name. decodeSlugSegment is exercised directly
+// over a hostile corpus. Boundaries: encoded separator / NUL / control /
+// dot-segment / empty / over-long / too-short; exact vs template precedence;
+// DELETE on a GET+PATCH shape; PATCH on the list path (no slug). On failure
+// first check: AdminCommandEndpoints::dispatch /
 // AdminCommandEndpoints::decodeSlugSegment in admin_command_endpoints.cpp.
 
 namespace bhttp = boost::beast::http;
@@ -52,9 +50,11 @@ commands::CommandDescriptor getCmd()
     slug.type = ArgType::string;
     slug.required = true;
     d.args = {slug};
-    d.handler = [](commands::CommandContext&, const commands::ArgsView& a) {
+    d.handler = [](commands::CommandContext&, const commands::ArgsView& a)
+    {
         commands::CommandResult r;
-        r.result_json = "{\"slug\":\"" + a.get_string("slug").value_or("") + "\"}";
+        r.result_json =
+            "{\"slug\":\"" + a.get_string("slug").value_or("") + "\"}";
         return r;
     };
     return d;
@@ -69,7 +69,8 @@ commands::CommandDescriptor exactCmd()
     d.summary = "the exact collection route";
     d.permission = commands::Permission::read;
     d.kind = commands::ExecutionKind::sync;
-    d.handler = [](commands::CommandContext&, const commands::ArgsView&) {
+    d.handler = [](commands::CommandContext&, const commands::ArgsView&)
+    {
         commands::CommandResult r;
         r.result_json = "{\"exact\":true}";
         return r;
@@ -90,10 +91,12 @@ commands::CommandDescriptor updateCmd()
     slug.type = ArgType::string;
     slug.required = true;
     d.args = {slug};
-    d.handler = [](commands::CommandContext&, const commands::ArgsView& a) {
+    d.handler = [](commands::CommandContext&, const commands::ArgsView& a)
+    {
         commands::CommandResult r;
         r.audit_target = a.get_string("slug").value_or("");
-        r.result_json = "{\"slug\":\"" + a.get_string("slug").value_or("") + "\"}";
+        r.result_json =
+            "{\"slug\":\"" + a.get_string("slug").value_or("") + "\"}";
         return r;
     };
     return d;
@@ -175,20 +178,27 @@ BOOST_AUTO_TEST_CASE(decode_slug_rejects_hostile_segments)
     BOOST_TEST(!AdminCommandEndpoints::decodeSlugSegment("", &out));
     BOOST_TEST(!AdminCommandEndpoints::decodeSlugSegment(".", &out));
     BOOST_TEST(!AdminCommandEndpoints::decodeSlugSegment("..", &out));
-    BOOST_TEST(!AdminCommandEndpoints::decodeSlugSegment("%2e%2e", &out));  // ..
+    BOOST_TEST(
+        !AdminCommandEndpoints::decodeSlugSegment("%2e%2e", &out));  // ..
     BOOST_TEST(!AdminCommandEndpoints::decodeSlugSegment("a/b", &out));
     BOOST_TEST(!AdminCommandEndpoints::decodeSlugSegment("a%2fb", &out));  // /
     BOOST_TEST(!AdminCommandEndpoints::decodeSlugSegment("a%5cb", &out));  // \
     BOOST_TEST(!AdminCommandEndpoints::decodeSlugSegment("a%00b", &out));  // NUL
-    BOOST_TEST(!AdminCommandEndpoints::decodeSlugSegment("a%01b", &out));  // ctrl
+    BOOST_TEST(
+        !AdminCommandEndpoints::decodeSlugSegment("a%01b", &out));  // ctrl
     BOOST_TEST(!AdminCommandEndpoints::decodeSlugSegment("a%25b", &out));  // %
-    BOOST_TEST(!AdminCommandEndpoints::decodeSlugSegment("a b", &out));  // space
-    BOOST_TEST(!AdminCommandEndpoints::decodeSlugSegment("ab", &out));  // 2 bytes
-    BOOST_TEST(!AdminCommandEndpoints::decodeSlugSegment("%", &out));  // partial
-    BOOST_TEST(!AdminCommandEndpoints::decodeSlugSegment("%2", &out));  // partial
-    BOOST_TEST(!AdminCommandEndpoints::decodeSlugSegment("%zz", &out));  // non-hex
-    BOOST_TEST(!AdminCommandEndpoints::decodeSlugSegment(
-        std::string(65, 'a'), &out));  // over-long
+    BOOST_TEST(
+        !AdminCommandEndpoints::decodeSlugSegment("a b", &out));  // space
+    BOOST_TEST(
+        !AdminCommandEndpoints::decodeSlugSegment("ab", &out));  // 2 bytes
+    BOOST_TEST(
+        !AdminCommandEndpoints::decodeSlugSegment("%", &out));  // partial
+    BOOST_TEST(
+        !AdminCommandEndpoints::decodeSlugSegment("%2", &out));  // partial
+    BOOST_TEST(
+        !AdminCommandEndpoints::decodeSlugSegment("%zz", &out));  // non-hex
+    BOOST_TEST(!AdminCommandEndpoints::decodeSlugSegment(std::string(65, 'a'),
+                                                         &out));  // over-long
 }
 
 // --- dispatch: template matching, precedence, 405 ---------------------------
@@ -239,7 +249,8 @@ BOOST_AUTO_TEST_CASE(patch_on_list_path_is_not_misrouted_to_slug_handler)
     const auto allow = (*res)[bhttp::field::allow];
     const std::string allow_s(allow.data(), allow.size());
     BOOST_TEST(allow_s.find("GET") != std::string::npos);
-    BOOST_TEST(allow_s.find("PATCH") == std::string::npos);  // not the slug route
+    BOOST_TEST(allow_s.find("PATCH")
+               == std::string::npos);  // not the slug route
 }
 
 BOOST_AUTO_TEST_CASE(wrong_method_on_known_shape_is_405_with_allow)

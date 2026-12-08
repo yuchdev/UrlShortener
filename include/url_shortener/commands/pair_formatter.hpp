@@ -9,8 +9,8 @@ namespace app
 
 // Forward declaration: the pair formatters read an already-decoded link view by
 // const reference and copy out only its public fields. The full definition
-// lives in `app/link_command_service.hpp`, which transitively pulls in Beast via
-// `core/utils.hpp`; that header is therefore included only by the formatter
+// lives in `app/link_command_service.hpp`, which transitively pulls in Beast
+// via `core/utils.hpp`; that header is therefore included only by the formatter
 // `.cpp`, never here (01.0/13 include-hygiene test).
 struct LinkView;
 
@@ -35,8 +35,8 @@ std::string csv_header();
 /**
  * @brief Serializes one link as a CSV `full_url,slug` row (RFC 4180 subset).
  *
- * The inverse of the CSV grammar @ref PairLineParser accepts (subtask 06), so an
- * exported CSV stream round-trips back through `link.import` unchanged (the
+ * The inverse of the CSV grammar @ref PairLineParser accepts (subtask 06), so
+ * an exported CSV stream round-trips back through `link.import` unchanged (the
  * export contract of subtask 10). A field is double-quoted when it contains a
  * comma, a double quote, a CR or an LF, and every embedded double quote is
  * doubled (`"` -> `""`); any other byte is emitted verbatim, so the escaping is
@@ -60,8 +60,8 @@ std::string format_csv_row(const app::LinkView& link);
  * `target_url`, `slug`, `redirect_type`, `enabled`, `tags` and `metadata`
  * always, plus `expires_at` and `campaign` only when the link carries them.
  * Server-assigned fields (`id`, `short_url`, timestamps, computed `status`) are
- * never emitted - they are not valid `link.create` args and would be rejected on
- * re-import. All string values are escaped with the sanctioned `jsonString`
+ * never emitted - they are not valid `link.create` args and would be rejected
+ * on re-import. All string values are escaped with the sanctioned `jsonString`
  * helper (contract C9), and `metadata` keys are emitted in sorted order for a
  * deterministic line.
  *

@@ -1,6 +1,4 @@
 #define BOOST_TEST_MODULE CommandBridge
-#include <boost/test/unit_test.hpp>
-
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -9,7 +7,7 @@
 #include <string>
 
 #include <boost/beast/http.hpp>
-
+#include <boost/test/unit_test.hpp>
 #include <url_shortener/app/link_backend.hpp>
 #include <url_shortener/commands/arg_spec.hpp>
 #include <url_shortener/commands/command_descriptor.hpp>
@@ -108,10 +106,11 @@ struct recorded
 
 /// Builds a sync descriptor with the given name/permission whose handler marks
 /// @p rec called and copies the context it saw.
-commands::CommandDescriptor make_descriptor(const std::string& name,
-                                            const commands::Permission permission,
-                                            std::shared_ptr<recorded> rec,
-                                            const bool with_note_arg = false)
+commands::CommandDescriptor make_descriptor(
+    const std::string& name,
+    const commands::Permission permission,
+    std::shared_ptr<recorded> rec,
+    const bool with_note_arg = false)
 {
     commands::CommandDescriptor descriptor;
     descriptor.name = name;
@@ -124,8 +123,9 @@ commands::CommandDescriptor make_descriptor(const std::string& name,
         note.type = commands::ArgType::string;
         descriptor.args.push_back(note);
     }
-    descriptor.handler = [rec](commands::CommandContext& ctx,
-                               const commands::ArgsView&) {
+    descriptor.handler =
+        [rec](commands::CommandContext& ctx, const commands::ArgsView&)
+    {
         rec->called = true;
         rec->principal = ctx.caller.principal;
         rec->transport = ctx.caller.transport;
@@ -163,13 +163,11 @@ BOOST_AUTO_TEST_CASE(every_error_code_maps_to_legacy_status_and_code)
             resource_response(req, config, false, response);
 
         BOOST_TEST(http.result_int() == info.legacy_rest_status);
-        BOOST_TEST(body_has(http,
-                            "\"code\":\"" + std::string(info.legacy_rest_code)
-                                + "\""));
+        BOOST_TEST(body_has(
+            http, "\"code\":\"" + std::string(info.legacy_rest_code) + "\""));
         BOOST_TEST(body_has(http, "\"message\":\"boom\""));
-        BOOST_TEST(body_has(http,
-                            "\"request_id\":\"" + std::string(k_request_id)
-                                + "\""));
+        BOOST_TEST(body_has(
+            http, "\"request_id\":\"" + std::string(k_request_id) + "\""));
         BOOST_TEST(std::string(http[bhttp::field::content_type])
                    == "application/json");
     }
@@ -200,9 +198,10 @@ BOOST_AUTO_TEST_CASE(invalid_field_detail_promotion)
     const commands::CommandError bucket {
         commands::CommandErrorCode::invalid_field, "invalid_bucket"};
     BOOST_TEST(legacy_error_code(bucket) == "invalid_bucket");
-    BOOST_TEST(body_has(
-        resource_response(req, config, false, commands::make_failure("i", bucket)),
-        "\"code\":\"invalid_bucket\""));
+    BOOST_TEST(
+        body_has(resource_response(
+                     req, config, false, commands::make_failure("i", bucket)),
+                 "\"code\":\"invalid_bucket\""));
 
     const commands::CommandError missing {
         commands::CommandErrorCode::invalid_field, "slug: missing"};
@@ -227,7 +226,8 @@ BOOST_AUTO_TEST_CASE(success_renders_result_json_verbatim)
 {
     const auto req = make_request();
     const auto config = test_config();
-    const std::string result = R"({"slug":"abc","target_url":"https://e.test/"})";
+    const std::string result =
+        R"({"slug":"abc","target_url":"https://e.test/"})";
 
     const BeastResponse ok200 = resource_response(
         req, config, false, commands::make_success("i", result), 200);
@@ -278,8 +278,12 @@ BOOST_AUTO_TEST_CASE(execute_passes_command_args_id_and_caller_through)
                                  rec,
                                  /*with_note_arg=*/true));
 
-    const commands::CommandResponse response = execute_resource_command(
-        registry, "test.echo", R"({"note":"hi"})", "rid-9", resource_route_caller());
+    const commands::CommandResponse response =
+        execute_resource_command(registry,
+                                 "test.echo",
+                                 R"({"note":"hi"})",
+                                 "rid-9",
+                                 resource_route_caller());
 
     BOOST_TEST(response.ok);
     BOOST_TEST(response.id == "rid-9");
@@ -305,15 +309,18 @@ BOOST_AUTO_TEST_CASE(manage_users_is_refused_before_execute)
     auto read_rec = std::make_shared<recorded>();
     auto write_rec = std::make_shared<recorded>();
     commands::CommandRegistry registry;
+    registry.add(make_descriptor(
+        "user.create", commands::Permission::manage_users, manage_rec));
     registry.add(
-        make_descriptor("user.create", commands::Permission::manage_users, manage_rec));
-    registry.add(make_descriptor("test.read", commands::Permission::read, read_rec));
-    registry.add(make_descriptor("test.write", commands::Permission::write, write_rec));
+        make_descriptor("test.read", commands::Permission::read, read_rec));
+    registry.add(
+        make_descriptor("test.write", commands::Permission::write, write_rec));
 
     const auto refusal = rest_policy_refusal(registry, "user.create", "id1");
     BOOST_REQUIRE(refusal.has_value());
     BOOST_TEST(!refusal->ok);
-    BOOST_TEST((refusal->error.code == commands::CommandErrorCode::not_authorized));
+    BOOST_TEST(
+        (refusal->error.code == commands::CommandErrorCode::not_authorized));
     BOOST_TEST(refusal->id == "id1");
     BOOST_TEST(!manage_rec->called);
 
@@ -380,7 +387,8 @@ BOOST_AUTO_TEST_CASE(explicit_user_caller_is_denied_write_by_execute)
     const commands::CommandResponse response =
         execute_resource_command(config, "link.create", "{}", "rid", user);
     BOOST_TEST(!response.ok);
-    BOOST_TEST((response.error.code == commands::CommandErrorCode::not_authorized));
+    BOOST_TEST(
+        (response.error.code == commands::CommandErrorCode::not_authorized));
 
     const BeastResponse http = resource_response(req, config, false, response);
     BOOST_TEST(http.result_int() == 403);
@@ -444,23 +452,25 @@ BOOST_AUTO_TEST_CASE(request_runtime_is_reused_across_calls)
 }
 
 // Type: unit (no split brain under an active persistent backend, the core fix).
-// Scenario: with a SQLite-backed handle installed as the process runtime, a link
+// Scenario: with a SQLite-backed handle installed as the process runtime, a
+// link
 //   created through the bridge (link.create -> LinkBackend::store()) is visible
 //   to link.list through the same process runtime — both read/write the one
 //   installed store, not an empty legacy store.
 // Boundaries: before the fix the bridge built a per-request runtime over an
 //   inactive handle, so link.list read the empty global linkRepository() while
-//   CRUD went to the SQLite store (split brain). On failure first check: did the
-//   bridge stop using process_command_runtime, or did the active handle stop
-//   selecting the RepositoryLinkLister?
-BOOST_AUTO_TEST_CASE(process_runtime_link_list_sees_link_created_through_backend)
+//   CRUD went to the SQLite store (split brain). On failure first check: did
+//   the bridge stop using process_command_runtime, or did the active handle
+//   stop selecting the RepositoryLinkLister?
+BOOST_AUTO_TEST_CASE(
+    process_runtime_link_list_sees_link_created_through_backend)
 {
     const auto db = unique_temp_path(".db");
     const auto yaml = unique_temp_path(".yaml");
     std::filesystem::remove(db);
-    write_file(yaml,
-               "metadata:\n  backend: sqlite\n  sqlite_path: " + db.string()
-                   + "\n");
+    write_file(
+        yaml,
+        "metadata:\n  backend: sqlite\n  sqlite_path: " + db.string() + "\n");
 
     ServerConfig server;
     server.storage_config_path = yaml.string();
@@ -489,8 +499,8 @@ BOOST_AUTO_TEST_CASE(process_runtime_link_list_sees_link_created_through_backend
     BOOST_REQUIRE(listed.ok);
     BOOST_TEST(listed.result_json.find(slug) != std::string::npos);
 
-    // Teardown: drop the runtime before the handle it borrows from, then restore
-    // the process-wide defaults for any following case / executable.
+    // Teardown: drop the runtime before the handle it borrows from, then
+    // restore the process-wide defaults for any following case / executable.
     composition::reset_process_command_runtime();
     url_shortener::app::LinkBackend::reset();
     std::filesystem::remove(db);

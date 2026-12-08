@@ -1,6 +1,4 @@
 #define BOOST_TEST_MODULE admin_no_listener_in_local_modes_test
-#include <boost/test/unit_test.hpp>
-
 #include <array>
 #include <filesystem>
 #include <fstream>
@@ -9,22 +7,26 @@
 #include <string_view>
 #include <vector>
 
+#include <boost/test/unit_test.hpp>
+
 // Test type: unit (structural include/symbol guard; ADR 0004 §1 contract C5,
-//   threat model T-18/T-114). Mirrors commands__79_no_http_server_in_local_modes
-//   for the admin listener: the dedicated loopback AdminHttpServer is built ONLY
-//   in server mode (src/main.cpp), so the local-operator entry points
+//   threat model T-18/T-114). Mirrors
+//   commands__79_no_http_server_in_local_modes for the admin listener: the
+//   dedicated loopback AdminHttpServer is built ONLY in server mode
+//   (src/main.cpp), so the local-operator entry points
 //   (`cmd` / `tui` / `serve-stdio`) and the one-shot `admin-create-first-admin`
 //   subcommand must never include or construct it, and must bind no socket —
-//   regardless of whether `--admin-enabled` and the other admin flags are passed
-//   (those flags are parsed by cli_parser, but none of these code paths reach
-//   AdminHttpServer, so a flag cannot conjure a listener into them).
+//   regardless of whether `--admin-enabled` and the other admin flags are
+//   passed (those flags are parsed by cli_parser, but none of these code paths
+//   reach AdminHttpServer, so a flag cannot conjure a listener into them).
 // Scenario: none of src/cli/cmd_dispatch.cpp, src/cli/serve_stdio_dispatch.cpp,
 //   src/tui/tui_entry.cpp, src/cli/admin_create_first_admin.cpp includes
 //   url_shortener/http/admin_http_server.hpp or mentions AdminHttpServer /
 //   admin_http_server / a listener-or-socket symbol (comment-stripped).
-// Boundaries: adding an AdminHttpServer construction or an admin_http_server.hpp
-//   include to any of the four files fails here with the exact file; the planted
-//   self-test proves the scan is not vacuous.
+// Boundaries: adding an AdminHttpServer construction or an
+// admin_http_server.hpp
+//   include to any of the four files fails here with the exact file; the
+//   planted self-test proves the scan is not vacuous.
 // On failure first check: did a local mode or the first-admin bootstrap start
 //   constructing the admin listener? The admin acceptor lives only in server
 //   mode (src/main.cpp, guarded by config.admin.enabled).
@@ -36,9 +38,10 @@ namespace
 
 /// Symbols that would betray a translation unit constructing the admin listener
 /// or any socket/acceptor. The first two are the admin-specific additions over
-/// the commands__79 set; the rest are the shared listener/Asio/raw-socket tokens
-/// (a local mode binds nothing, TCP or UNIX-domain). Matched textually after
-/// comment stripping — every target file documents the invariant in prose.
+/// the commands__79 set; the rest are the shared listener/Asio/raw-socket
+/// tokens (a local mode binds nothing, TCP or UNIX-domain). Matched textually
+/// after comment stripping — every target file documents the invariant in
+/// prose.
 constexpr std::array<std::string_view, 9> k_forbidden_symbols = {
     "AdminHttpServer",
     "admin_http_server",
@@ -71,8 +74,8 @@ std::string read_file(const fs::path& path)
 }
 
 /// @brief Returns @p text with `//` line and `/* */` block comment bodies
-///        removed, newlines preserved (so prose documenting the forbidden tokens
-///        never false-positives the symbol scan).
+///        removed, newlines preserved (so prose documenting the forbidden
+///        tokens never false-positives the symbol scan).
 std::string strip_comments(const std::string& text)
 {
     std::string out;
@@ -157,8 +160,8 @@ BOOST_AUTO_TEST_CASE(entry_points_construct_no_admin_listener)
     bool scanned_any = false;
     for (const fs::path& file : scanned_entries(root)) {
         const std::string raw = read_file(file);
-        BOOST_REQUIRE_MESSAGE(!raw.empty(),
-                              "entry source empty/unreadable: " << file.string());
+        BOOST_REQUIRE_MESSAGE(
+            !raw.empty(), "entry source empty/unreadable: " << file.string());
         scanned_any = true;
 
         // Include scan on the raw text (includes are never in comments here).

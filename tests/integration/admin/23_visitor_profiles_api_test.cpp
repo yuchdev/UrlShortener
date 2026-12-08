@@ -1,10 +1,9 @@
 #define BOOST_TEST_MODULE admin_visitor_profiles_api_test
-#include <boost/test/unit_test.hpp>
-
 #include <optional>
 #include <string>
 
 #include <boost/beast/http.hpp>
+#include <boost/test/unit_test.hpp>
 #include <soci/soci.h>
 #include <soci/sqlite3/soci-sqlite3.h>
 
@@ -37,7 +36,8 @@
 //   (T-174). A hostile {id} (a/b, %2f, 64-hex hash, ..) is 400 before any
 //   command; an unknown relation is 404; a wrong method is 405 + Allow. No
 //   response carries a *_hash (T-168).
-// On failure first check: AdminCommandEndpoints identity routes + recordIdentityRead,
+// On failure first check: AdminCommandEndpoints identity routes +
+// recordIdentityRead,
 //   the visitor.* descriptors, registerAdminCommands' visitor wiring.
 
 namespace bhttp = boost::beast::http;
@@ -92,10 +92,10 @@ struct Harness
     Harness()
     {
         createSchema(db);
-        users.createUser("admin", hasher.hashPassword("secret"),
-                         ControlSet::Admin);
-        users.createUser("viewer", hasher.hashPassword("secret2"),
-                         ControlSet::User);
+        users.createUser(
+            "admin", hasher.hashPassword("secret"), ControlSet::Admin);
+        users.createUser(
+            "viewer", hasher.hashPassword("secret2"), ControlSet::User);
         config.admin.csrf_key = k_key;
         config.admin.port = 9000;
         config.admin.bind_address = "127.0.0.1";
@@ -119,7 +119,10 @@ struct Harness
         opts.admin = services;
         runtime = composition::build_command_runtime(config, backend, opts);
         router.emplace(admin::AdminRouterBuilder::buildAdminRouter(
-            svc, *runtime.registry, config.admin, &sink.value(),
+            svc,
+            *runtime.registry,
+            config.admin,
+            &sink.value(),
             config.analytics_client_hash_salt));
     }
 
@@ -144,9 +147,10 @@ struct Harness
         return router->dispatch(r, config, false, peer);
     }
 
-    bhttp::response<bhttp::string_body> getFrom(const std::string& target,
-                                                const std::string& token,
-                                                const boost::asio::ip::address& peer)
+    bhttp::response<bhttp::string_body> getFrom(
+        const std::string& target,
+        const std::string& token,
+        const boost::asio::ip::address& peer)
     {
         auto r = req(bhttp::verb::get, target);
         r.set(bhttp::field::cookie, "admin_session=" + token);
@@ -156,7 +160,7 @@ struct Harness
     // The `source_ip_hash` of the newest audit row for (action, result), or an
     // empty optional when the row has none / no such row exists.
     std::optional<std::string> auditSourceIpHash(const std::string& action,
-                                                  const std::string& result)
+                                                 const std::string& result)
     {
         storage::AdminAuditQuery q;
         storage::AdminAuditPage page;
@@ -174,8 +178,8 @@ struct Harness
     {
         auto r = req(bhttp::verb::post, "/admin/api/v1/auth/login");
         r.set(bhttp::field::content_type, "application/json");
-        r.body() = "{\"username\":\"" + user + "\",\"password\":\"" + pass
-            + "\"}";
+        r.body() =
+            "{\"username\":\"" + user + "\",\"password\":\"" + pass + "\"}";
         r.prepare_payload();
         const auto res = dispatch(r);
         const auto header = res[bhttp::field::set_cookie];
@@ -240,8 +244,7 @@ BOOST_AUTO_TEST_CASE(admin_gets_single_visitor)
 {
     Harness h;
     const std::string token = h.login("admin", "secret");
-    const auto res =
-        h.get("/admin/api/v1/visitor-profiles/" + k_vid, token);
+    const auto res = h.get("/admin/api/v1/visitor-profiles/" + k_vid, token);
     BOOST_REQUIRE_EQUAL(res.result_int(), 200);
     BOOST_TEST(res.body().find("\"related\":{") != std::string::npos);
     BOOST_TEST(res.body().find("_hash") == std::string::npos);
@@ -253,21 +256,21 @@ BOOST_AUTO_TEST_CASE(hostile_id_is_400_before_any_command)
     Harness h;
     const std::string token = h.login("admin", "secret");
     // A 64-hex hash is not a valid 32-hex surrogate id.
-    BOOST_TEST(h.get("/admin/api/v1/visitor-profiles/" + std::string(64, 'a'),
-                     token)
-                   .result_int()
-               == 400);
-    // Encoded separator.
-    BOOST_TEST(h.get("/admin/api/v1/visitor-profiles/aa%2fbb", token)
-                   .result_int()
-               == 400);
-    // Dot-segment.
     BOOST_TEST(
-        h.get("/admin/api/v1/visitor-profiles/..", token).result_int() == 400);
-    // Wrong charset / length.
-    BOOST_TEST(h.get("/admin/api/v1/visitor-profiles/not-an-id", token)
-                   .result_int()
+        h.get("/admin/api/v1/visitor-profiles/" + std::string(64, 'a'), token)
+            .result_int()
+        == 400);
+    // Encoded separator.
+    BOOST_TEST(
+        h.get("/admin/api/v1/visitor-profiles/aa%2fbb", token).result_int()
+        == 400);
+    // Dot-segment.
+    BOOST_TEST(h.get("/admin/api/v1/visitor-profiles/..", token).result_int()
                == 400);
+    // Wrong charset / length.
+    BOOST_TEST(
+        h.get("/admin/api/v1/visitor-profiles/not-an-id", token).result_int()
+        == 400);
 }
 
 BOOST_AUTO_TEST_CASE(related_and_unknown_relation)
@@ -279,7 +282,8 @@ BOOST_AUTO_TEST_CASE(related_and_unknown_relation)
             .result_int()
         == 200);
     BOOST_TEST(
-        h.get("/admin/api/v1/visitor-profiles/" + k_vid + "/fingerprints", token)
+        h.get("/admin/api/v1/visitor-profiles/" + k_vid + "/fingerprints",
+              token)
             .result_int()
         == 200);
     // An unknown relation matches no declared route -> 404 (router terminal).
@@ -292,8 +296,8 @@ BOOST_AUTO_TEST_CASE(related_and_unknown_relation)
 BOOST_AUTO_TEST_CASE(identity_read_audit_row_carries_hashed_peer)
 {
     // T-174: every identity read-audit row carries the HASHED peer
-    // (`source_ip_hash`), computed with the same ClientIdHasher mechanism as the
-    // login/permission_denied rows — never the raw IP, never the salt.
+    // (`source_ip_hash`), computed with the same ClientIdHasher mechanism as
+    // the login/permission_denied rows — never the raw IP, never the salt.
     Harness h;
     const std::string token = h.login("admin", "secret");
     const auto peer = boost::asio::ip::make_address("203.0.113.9");  // RFC 5737
@@ -318,7 +322,8 @@ BOOST_AUTO_TEST_CASE(mutating_method_on_identity_route_is_rejected)
     // shape is covered by the adapter unit tests). Either way, never 200.
     Harness h;
     const std::string token = h.login("admin", "secret");
-    auto r = Harness::req(bhttp::verb::delete_, "/admin/api/v1/visitor-profiles");
+    auto r =
+        Harness::req(bhttp::verb::delete_, "/admin/api/v1/visitor-profiles");
     r.set(bhttp::field::cookie, "admin_session=" + token);
     const auto res = h.dispatch(r);
     const int code = res.result_int();

@@ -52,7 +52,8 @@ std::string read_file(const fs::path& path)
     return ss.str();
 }
 
-/// @brief Collects every regular file under @p dir with an extension in @p exts.
+/// @brief Collects every regular file under @p dir with an extension in @p
+/// exts.
 std::vector<fs::path> files_under(const fs::path& dir,
                                   const std::vector<std::string>& exts)
 {
@@ -112,17 +113,27 @@ BOOST_AUTO_TEST_CASE(fingerprint_module_names_no_networking_primitive)
                           "no fingerprint sources found under " << root);
 
     static const std::vector<std::string_view> k_networking_tokens = {
-        "boost/asio", "boost/beast", "asio::", "sys/socket.h", "netinet/",
-        "arpa/inet.h", "winsock", "tcp::socket", "ip::tcp", "async_connect",
-        "resolver", "SSL_connect", "curl_easy", "<curl/"};
+        "boost/asio",
+        "boost/beast",
+        "asio::",
+        "sys/socket.h",
+        "netinet/",
+        "arpa/inet.h",
+        "winsock",
+        "tcp::socket",
+        "ip::tcp",
+        "async_connect",
+        "resolver",
+        "SSL_connect",
+        "curl_easy",
+        "<curl/"};
 
     for (const auto& file : sources) {
         const std::string text = read_file(file);
         for (const std::string_view token : k_networking_tokens) {
             BOOST_TEST(text.find(token) == std::string::npos,
                        "networking primitive '"
-                           << token << "' found in "
-                           << file.filename().string()
+                           << token << "' found in " << file.filename().string()
                            << " (T-216: no outbound client this milestone)");
         }
     }

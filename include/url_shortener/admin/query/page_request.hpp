@@ -18,13 +18,13 @@ namespace admin
  * query string into (ADR 0004 §6, plan C3 wire format).
  *
  * Defaults and bounds (ruled 2026-12-02): `page` is 1-based (default `1`),
- * `page_size` is `1..500` (default `50`) and a value **above** 500 is **capped**
- * to 500, not rejected (ruling). `sort_by`/`sort_direction` are supplied both or
- * neither; the field token is allowlist-validated later by the query translator
- * (per-list), not here. Every other failure (a non-integer or below-range value,
- * exactly one of the sort pair, an unknown `sort_direction`) is answered with
- * `400 invalid_request` in the common envelope (`makeApiErrorResponse`); this
- * primitive never throws for expected input.
+ * `page_size` is `1..500` (default `50`) and a value **above** 500 is
+ * **capped** to 500, not rejected (ruling). `sort_by`/`sort_direction` are
+ * supplied both or neither; the field token is allowlist-validated later by the
+ * query translator (per-list), not here. Every other failure (a non-integer or
+ * below-range value, exactly one of the sort pair, an unknown `sort_direction`)
+ * is answered with `400 invalid_request` in the common envelope
+ * (`makeApiErrorResponse`); this primitive never throws for expected input.
  */
 struct PageRequest
 {
@@ -44,9 +44,9 @@ struct PageRequest
      *
      * Reads only those four keys from @p params (every value is already
      * percent-decoded and the endpoint has already rejected duplicate names, so
-     * each key appears at most once). Validates and caps per the wire format and,
-     * on any violation, renders @p error via `makeApiErrorResponse` with code
-     * `invalid_request` and returns `false`.
+     * each key appears at most once). Validates and caps per the wire format
+     * and, on any violation, renders @p error via `makeApiErrorResponse` with
+     * code `invalid_request` and returns `false`.
      *
      * @param params The decoded query parameters (name/value pairs).
      * @param req The incoming admin request, for the error envelope's request

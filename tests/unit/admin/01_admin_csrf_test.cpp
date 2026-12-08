@@ -1,8 +1,8 @@
 #define BOOST_TEST_MODULE admin_csrf_test
-#include <boost/test/unit_test.hpp>
-
 #include <cstddef>
 #include <string>
+
+#include <boost/test/unit_test.hpp>
 
 #include "url_shortener/admin/http/admin_csrf.hpp"
 
@@ -28,8 +28,7 @@ BOOST_AUTO_TEST_CASE(derive_is_64_hex_and_deterministic)
     BOOST_TEST(a.size() == 64U);
     BOOST_TEST(a == b);
     for (char c : a) {
-        const bool hex =
-            (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f');
+        const bool hex = (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f');
         BOOST_TEST(hex);
     }
 }

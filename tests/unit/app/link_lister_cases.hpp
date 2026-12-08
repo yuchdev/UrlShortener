@@ -245,11 +245,10 @@ inline std::vector<ListerCase> lister_cases()
         q.status = list_status::not_deleted;
         q.sort = list_sort::slug;
         q.descending = false;
-        cases.push_back(
-            {"status_not_deleted",
-             q,
-             {"alpha", "bravo", "charlie", "echo", "foxtrot"},
-             5});
+        cases.push_back({"status_not_deleted",
+                         q,
+                         {"alpha", "bravo", "charlie", "echo", "foxtrot"},
+                         5});
     }
 
     // Free text: "Alpha" (mixed case) matches the "alpha" slug and the

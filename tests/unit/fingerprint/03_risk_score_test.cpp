@@ -62,24 +62,20 @@ BOOST_AUTO_TEST_CASE(total_sums_and_clamps)
  */
 BOOST_AUTO_TEST_CASE(points_for_pinned_values)
 {
-    BOOST_CHECK_EQUAL(fp::RiskScore::points_for(fp::RiskReason::bad_bot_detected),
-                      40u);
     BOOST_CHECK_EQUAL(
-        fp::RiskScore::points_for(
-            fp::RiskReason::anti_detect_browser_detected),
+        fp::RiskScore::points_for(fp::RiskReason::bad_bot_detected), 40u);
+    BOOST_CHECK_EQUAL(
+        fp::RiskScore::points_for(fp::RiskReason::anti_detect_browser_detected),
         40u);
-    BOOST_CHECK_EQUAL(
-        fp::RiskScore::points_for(
-            fp::RiskReason::browser_tampering_high_confidence),
-        35u);
-    BOOST_CHECK_EQUAL(
-        fp::RiskScore::points_for(
-            fp::RiskReason::browser_tampering_medium_confidence),
-        20u);
-    BOOST_CHECK_EQUAL(
-        fp::RiskScore::points_for(
-            fp::RiskReason::fingerprint_regeneration_burst),
-        30u);
+    BOOST_CHECK_EQUAL(fp::RiskScore::points_for(
+                          fp::RiskReason::browser_tampering_high_confidence),
+                      35u);
+    BOOST_CHECK_EQUAL(fp::RiskScore::points_for(
+                          fp::RiskReason::browser_tampering_medium_confidence),
+                      20u);
+    BOOST_CHECK_EQUAL(fp::RiskScore::points_for(
+                          fp::RiskReason::fingerprint_regeneration_burst),
+                      30u);
 }
 
 /**
@@ -109,7 +105,6 @@ BOOST_AUTO_TEST_CASE(labels_are_canonical)
     BOOST_CHECK_EQUAL(fp::to_string(fp::RiskLevel::critical), "critical");
     BOOST_CHECK_EQUAL(fp::to_string(fp::RiskReason::bad_bot_detected),
                       "bad_bot_detected");
-    BOOST_CHECK(
-        fp::is_server_observed(fp::RiskReason::redirect_rate_too_high));
+    BOOST_CHECK(fp::is_server_observed(fp::RiskReason::redirect_rate_too_high));
     BOOST_CHECK(!fp::is_server_observed(fp::RiskReason::bad_bot_detected));
 }

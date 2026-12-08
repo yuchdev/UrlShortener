@@ -1,9 +1,9 @@
 #define BOOST_TEST_MODULE admin_masking_service
-#include <boost/test/unit_test.hpp>
-
 #include <regex>
 #include <string>
 #include <vector>
+
+#include <boost/test/unit_test.hpp>
 
 #include "../app/app_test_fakes.hpp"
 #include "url_shortener/admin/commands/admin_command_registration.hpp"
@@ -197,8 +197,8 @@ BOOST_AUTO_TEST_CASE(visitor_get_is_byte_identical)
     storage::InMemoryIpAddressRepository ips;
     visitors.setProfiles({sampleVisitor()});
     visitors.setRelatedFingerprints(
-        k_vid, {storage::RelatedFingerprint {k_fid, "thumbmark", 0.5, 1500,
-                                             "low"}});
+        k_vid,
+        {storage::RelatedFingerprint {k_fid, "thumbmark", 0.5, 1500, "low"}});
     visitors.setRelatedIps(
         k_vid, {storage::RelatedIp {k_iid, "203.0.113.0/24", 1500, "low"}});
     visitors.setRelatedEvents(k_vid, {});
@@ -229,9 +229,10 @@ BOOST_AUTO_TEST_CASE(visitor_related_events_is_byte_identical)
     CommandRegistry reg;
     wireIdentity(reg, visitors, fingerprints, ips);
 
-    const CommandResponse res = run(
-        reg, "visitor.related",
-        "{\"id\":\"" + k_vid + "\",\"relation\":\"events\"}");
+    const CommandResponse res =
+        run(reg,
+            "visitor.related",
+            "{\"id\":\"" + k_vid + "\",\"relation\":\"events\"}");
     BOOST_REQUIRE(res.ok);
     const std::string expected =
         "{\"items\":[{\"occurred_at\":1500,\"slug\":\"abc\","
@@ -251,9 +252,10 @@ BOOST_AUTO_TEST_CASE(visitor_related_ips_is_byte_identical)
     CommandRegistry reg;
     wireIdentity(reg, visitors, fingerprints, ips);
 
-    const CommandResponse res = run(
-        reg, "visitor.related",
-        "{\"id\":\"" + k_vid + "\",\"relation\":\"ips\"}");
+    const CommandResponse res =
+        run(reg,
+            "visitor.related",
+            "{\"id\":\"" + k_vid + "\",\"relation\":\"ips\"}");
     BOOST_REQUIRE(res.ok);
     const std::string expected =
         "{\"items\":[{\"id\":\"" + k_iid +
@@ -293,8 +295,9 @@ BOOST_AUTO_TEST_CASE(fingerprint_get_is_byte_identical)
     storage::InMemoryIpAddressRepository ips;
     fingerprints.setFingerprints({sampleFingerprint()});
     fingerprints.setSignals(
-        k_fid, {storage::FingerprintSignal {"browser_family", "chrome"},
-                storage::FingerprintSignal {"bot", "false"}});
+        k_fid,
+        {storage::FingerprintSignal {"browser_family", "chrome"},
+         storage::FingerprintSignal {"bot", "false"}});
     CommandRegistry reg;
     wireIdentity(reg, visitors, fingerprints, ips);
 
@@ -324,9 +327,10 @@ BOOST_AUTO_TEST_CASE(fingerprint_related_ips_is_byte_identical)
     CommandRegistry reg;
     wireIdentity(reg, visitors, fingerprints, ips);
 
-    const CommandResponse res = run(
-        reg, "fingerprint.related",
-        "{\"id\":\"" + k_fid + "\",\"relation\":\"ips\"}");
+    const CommandResponse res =
+        run(reg,
+            "fingerprint.related",
+            "{\"id\":\"" + k_fid + "\",\"relation\":\"ips\"}");
     BOOST_REQUIRE(res.ok);
     const std::string expected =
         "{\"items\":[{\"id\":\"" + k_iid +
@@ -386,14 +390,15 @@ BOOST_AUTO_TEST_CASE(ip_related_fingerprints_is_byte_identical)
     storage::InMemoryIpAddressRepository ips;
     ips.setIps({sampleIp()});
     ips.setRelatedFingerprints(
-        k_iid, {storage::RelatedFingerprint {k_fid, "thumbmark", 0.5, 1500,
-                                             "low"}});
+        k_iid,
+        {storage::RelatedFingerprint {k_fid, "thumbmark", 0.5, 1500, "low"}});
     CommandRegistry reg;
     wireIdentity(reg, visitors, fingerprints, ips);
 
-    const CommandResponse res = run(
-        reg, "ip.related",
-        "{\"id\":\"" + k_iid + "\",\"relation\":\"fingerprints\"}");
+    const CommandResponse res =
+        run(reg,
+            "ip.related",
+            "{\"id\":\"" + k_iid + "\",\"relation\":\"fingerprints\"}");
     BOOST_REQUIRE(res.ok);
     const std::string expected =
         "{\"items\":[{\"id\":\"" + k_fid +
@@ -415,9 +420,10 @@ BOOST_AUTO_TEST_CASE(ip_related_visitors_is_byte_identical)
     CommandRegistry reg;
     wireIdentity(reg, visitors, fingerprints, ips);
 
-    const CommandResponse res = run(
-        reg, "ip.related",
-        "{\"id\":\"" + k_iid + "\",\"relation\":\"visitors\"}");
+    const CommandResponse res =
+        run(reg,
+            "ip.related",
+            "{\"id\":\"" + k_iid + "\",\"relation\":\"visitors\"}");
     BOOST_REQUIRE(res.ok);
     const std::string expected =
         "{\"items\":[{\"id\":\"" + k_vid +
@@ -472,8 +478,8 @@ BOOST_AUTO_TEST_CASE(link_events_projection_is_byte_identical)
     app::LinkCommandService link_service {store, reader, cfg};
     ManualClock clock {tp(1'000'000)};
 
-    admin::AdminAnalyticsService svc {clicks, lister, identity, clock,
-                                      &link_service};
+    admin::AdminAnalyticsService svc {
+        clicks, lister, identity, clock, &link_service};
     admin::AdminLinkEventsQuery q;
     q.slug = "ab";
     q.from = 0;
@@ -529,8 +535,8 @@ BOOST_AUTO_TEST_CASE(link_visitors_projection_is_byte_identical)
     app::LinkCommandService link_service {store, reader, cfg};
     ManualClock clock {tp(1'000'000)};
 
-    admin::AdminAnalyticsService svc {clicks, lister, identity, clock,
-                                      &link_service};
+    admin::AdminAnalyticsService svc {
+        clicks, lister, identity, clock, &link_service};
     std::string json;
     std::string err;
     BOOST_REQUIRE(svc.linkVisitors("ab", 0, 50, &json, &err)
@@ -585,9 +591,12 @@ BOOST_AUTO_TEST_CASE(every_identity_field_is_suppressed)
 BOOST_AUTO_TEST_CASE(click_event_columns_are_the_hash_free_allowlist)
 {
     const MaskingService masking {PrivacyPolicy {PrivacyPolicy::Config {}}};
-    const std::vector<std::string> expected = {
-        "event_id", "occurred_at", "status_code",
-        "domain",   "referrer",    "user_agent"};
+    const std::vector<std::string> expected = {"event_id",
+                                               "occurred_at",
+                                               "status_code",
+                                               "domain",
+                                               "referrer",
+                                               "user_agent"};
     BOOST_REQUIRE_EQUAL(masking.clickEventColumns().size(), expected.size());
     for (std::size_t i = 0; i < expected.size(); ++i) {
         BOOST_TEST(masking.clickEventColumns()[i] == expected[i]);

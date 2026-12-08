@@ -1,12 +1,11 @@
 #define BOOST_TEST_MODULE admin_link_analytics_hardening_test
-#include <boost/test/unit_test.hpp>
-
 #include <chrono>
 #include <cstdint>
 #include <optional>
 #include <string>
 
 #include <boost/beast/http.hpp>
+#include <boost/test/unit_test.hpp>
 #include <soci/soci.h>
 #include <soci/sqlite3/soci-sqlite3.h>
 
@@ -34,16 +33,17 @@
 
 // Test type: integration (per-link analytics read hardening through the real
 // admin router; T-158/T-159/T-160, C6/C7, ADR 0004 §7).
-// Scenario: none of the six per-link bodies leak client_id_hash; the status_code
-// filter is bounded at the HTTP edge (100 ok, 600/non-numeric rejected); the
-// 366-day span cap and undeclared-parameter gate fire on every route that takes
-// them; a read never writes an admin_audit_log row; an anonymous request is 401;
-// the base security headers and Cache-Control: no-store ride both a 200 and an
-// error; and a wrong method on every registered admin path is 405 + Allow.
-// Boundaries: status 99/100/600/non-numeric; 367-day span; bucket-on-events,
-// page-on-timeseries, sort_by-on-events; cookie present vs absent; GET vs POST.
-// On failure first check: AdminCommandEndpoints::runListRoute/runObjectRoute,
-// TimeRange parsing, the analytics.link* descriptors, applyBaseSecurityHeaders.
+// Scenario: none of the six per-link bodies leak client_id_hash; the
+// status_code filter is bounded at the HTTP edge (100 ok, 600/non-numeric
+// rejected); the 366-day span cap and undeclared-parameter gate fire on every
+// route that takes them; a read never writes an admin_audit_log row; an
+// anonymous request is 401; the base security headers and Cache-Control:
+// no-store ride both a 200 and an error; and a wrong method on every registered
+// admin path is 405 + Allow. Boundaries: status 99/100/600/non-numeric; 367-day
+// span; bucket-on-events, page-on-timeseries, sort_by-on-events; cookie present
+// vs absent; GET vs POST. On failure first check:
+// AdminCommandEndpoints::runListRoute/runObjectRoute, TimeRange parsing, the
+// analytics.link* descriptors, applyBaseSecurityHeaders.
 
 namespace bhttp = boost::beast::http;
 using namespace url_shortener;
@@ -82,7 +82,8 @@ void createSchema(soci::session& db)
           "reason TEXT NULL, created_at INTEGER NOT NULL)";
 }
 
-analytics::ClickEvent recentEvent(int seconds_ago, const std::string& slug,
+analytics::ClickEvent recentEvent(int seconds_ago,
+                                  const std::string& slug,
                                   std::uint16_t status)
 {
     analytics::ClickEvent e;
@@ -122,11 +123,11 @@ struct Harness
     Harness()
     {
         createSchema(db);
-        users.createUser("admin", hasher.hashPassword("secret"),
-                         ControlSet::Admin);
+        users.createUser(
+            "admin", hasher.hashPassword("secret"), ControlSet::Admin);
         // A read-only operator (ControlSet::User) for authorization tests.
-        users.createUser("viewer", hasher.hashPassword("secret"),
-                         ControlSet::User);
+        users.createUser(
+            "viewer", hasher.hashPassword("secret"), ControlSet::User);
         config.admin.csrf_key = k_key;
         config.admin.port = 9000;
         config.admin.bind_address = "127.0.0.1";
@@ -172,7 +173,8 @@ struct Harness
     {
         auto r = req(bhttp::verb::post, "/admin/api/v1/auth/login");
         r.set(bhttp::field::content_type, "application/json");
-        r.body() = "{\"username\":\"" + user + "\",\"password\":\"" + pw + "\"}";
+        r.body() =
+            "{\"username\":\"" + user + "\",\"password\":\"" + pw + "\"}";
         r.prepare_payload();
         const auto res = dispatch(r);
         BOOST_REQUIRE_EQUAL(res.result_int(), 200);
@@ -247,14 +249,16 @@ BOOST_AUTO_TEST_CASE(no_client_id_hash_in_any_of_the_six_bodies)
     });
     h.login();
     const std::string base = "/admin/api/v1/analytics/links";
-    for (const std::string& target : {
+    for (const std::string& target :
+         {
              base,
              base + "/hsh",
              base + "/hsh/timeseries?from=1700000000&to=1700003600&bucket=hour",
              base + "/hsh/referrers",
              base + "/hsh/visitors",
              base + "/hsh/events",
-         }) {
+         })
+    {
         BOOST_TEST_INFO("target=" << target);
         const auto res = h.get(target);
         BOOST_REQUIRE_EQUAL(res.result_int(), 200);
@@ -288,7 +292,7 @@ BOOST_AUTO_TEST_CASE(time_range_cap_and_undeclared_params_per_route)
     const std::string base = "/admin/api/v1/analytics/links/rng";
     // 367-day span (> 366 cap) on each range-taking route.
     const std::string span = "?from=0&to=31708800";
-    BOOST_TEST(h.get(base + span).result_int() == 400);               // detail
+    BOOST_TEST(h.get(base + span).result_int() == 400);  // detail
     BOOST_TEST(h.get(base + "/timeseries" + span + "&bucket=hour").result_int()
                == 400);
     BOOST_TEST(h.get(base + "/referrers" + span).result_int() == 400);
@@ -368,7 +372,8 @@ BOOST_AUTO_TEST_CASE(security_headers_on_success_and_error)
     const auto ok = h.get("/admin/api/v1/analytics/links/sec");
     BOOST_REQUIRE_EQUAL(ok.result_int(), 200);
     assertSecureHeaders(ok);
-    const auto err = h.get("/admin/api/v1/analytics/links/sec/events?status_code=600");
+    const auto err =
+        h.get("/admin/api/v1/analytics/links/sec/events?status_code=600");
     BOOST_REQUIRE_EQUAL(err.result_int(), 400);
     assertSecureHeaders(err);
     const auto anon = h.getAnon("/admin/api/v1/analytics/links");
@@ -382,7 +387,8 @@ BOOST_AUTO_TEST_CASE(wrong_method_405_on_every_admin_path)
     Harness h;
     h.createLink("wmx", "http://one.test/");
     h.login();
-    for (const std::string& path : {
+    for (const std::string& path :
+         {
              std::string("/admin/api/v1/analytics/links"),
              std::string("/admin/api/v1/analytics/links/wmx"),
              std::string("/admin/api/v1/analytics/links/wmx/timeseries"),
@@ -390,7 +396,8 @@ BOOST_AUTO_TEST_CASE(wrong_method_405_on_every_admin_path)
              std::string("/admin/api/v1/analytics/links/wmx/visitors"),
              std::string("/admin/api/v1/analytics/links/wmx/events"),
              std::string("/admin/api/v1/analytics/overview"),
-         }) {
+         })
+    {
         BOOST_TEST_INFO("path=" << path);
         const auto res = h.post(path);  // POST on a GET-only route
         BOOST_REQUIRE_EQUAL(res.result_int(), 405);

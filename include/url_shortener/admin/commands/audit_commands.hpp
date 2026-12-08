@@ -19,8 +19,8 @@ namespace admin
  * **Permission is `manage_users` (Admin-only), not `read` (T-192).** The trail
  * is the console's security-operations log — it aggregates who logged in and
  * failed, which Admin created/disabled/demoted whom, the `source_ip_hash`, and
- * attacker-seeded failed-login usernames — so it aligns with "who may administer
- * security" rather than "who may read resources". A read-only
+ * attacker-seeded failed-login usernames — so it aligns with "who may
+ * administer security" rather than "who may read resources". A read-only
  * (`ControlSet::User`) session is refused with `not_authorized` inside
  * `CommandRegistry::execute`, before the repository runs. No new `Permission`
  * enum value is introduced. The command is non-mutating and is registered

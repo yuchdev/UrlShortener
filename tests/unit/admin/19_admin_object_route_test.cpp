@@ -1,11 +1,10 @@
 #define BOOST_TEST_MODULE admin_object_route_test
-#include <boost/test/unit_test.hpp>
-
 #include <chrono>
 #include <optional>
 #include <string>
 
 #include <boost/beast/http.hpp>
+#include <boost/test/unit_test.hpp>
 
 #include "url_shortener/admin/http/admin_command_endpoints.hpp"
 #include "url_shortener/admin/http/admin_list_route.hpp"
@@ -20,14 +19,14 @@
 // validation + Retry-After on 429).
 // Scenario: an object route returns the command's result object verbatim (200),
 // rejects an undeclared parameter (400), 500s a non-object result body, accepts
-// but does not forward `timezone`, forwards from/to/bucket/declared filters, and
-// adds a Retry-After header on the per-session 429. Registration-time validation
-// fails fast (throws) on an empty arg, a duplicate param, a time-range route
-// with an empty time-range arg, and a duplicate method+path.
-// Boundaries: non-object result body; undeclared param; timezone validated-only;
-// rate-limit window of 1; the four bad descriptors.
-// On failure first check: AdminCommandEndpoints::runObjectRoute /
-// registerObjectRoute in admin_command_endpoints.cpp.
+// but does not forward `timezone`, forwards from/to/bucket/declared filters,
+// and adds a Retry-After header on the per-session 429. Registration-time
+// validation fails fast (throws) on an empty arg, a duplicate param, a
+// time-range route with an empty time-range arg, and a duplicate method+path.
+// Boundaries: non-object result body; undeclared param; timezone
+// validated-only; rate-limit window of 1; the four bad descriptors. On failure
+// first check: AdminCommandEndpoints::runObjectRoute / registerObjectRoute in
+// admin_command_endpoints.cpp.
 
 namespace bhttp = boost::beast::http;
 using namespace url_shortener;
@@ -45,7 +44,8 @@ commands::CommandDescriptor objOk()
     d.summary = "returns an object";
     d.permission = commands::Permission::read;
     d.kind = commands::ExecutionKind::sync;
-    d.handler = [](commands::CommandContext&, const commands::ArgsView&) {
+    d.handler = [](commands::CommandContext&, const commands::ArgsView&)
+    {
         commands::CommandResult r;
         r.result_json = "{\"ok\":true}";
         return r;
@@ -60,7 +60,8 @@ commands::CommandDescriptor objBad()
     d.summary = "returns a non-object";
     d.permission = commands::Permission::read;
     d.kind = commands::ExecutionKind::sync;
-    d.handler = [](commands::CommandContext&, const commands::ArgsView&) {
+    d.handler = [](commands::CommandContext&, const commands::ArgsView&)
+    {
         commands::CommandResult r;
         r.result_json = "[1,2,3]";  // not an object -> 500
         return r;
@@ -92,7 +93,8 @@ commands::CommandDescriptor objEcho()
     slug.name = "slug";
     slug.type = ArgType::string;
     d.args = {from, to, bucket, slug};
-    d.handler = [](commands::CommandContext&, const commands::ArgsView& a) {
+    d.handler = [](commands::CommandContext&, const commands::ArgsView& a)
+    {
         commands::CommandResult r;
         std::string out = "{";
         out += "\"from\":" + std::to_string(a.get_int("from").value_or(-1));
@@ -198,7 +200,8 @@ BOOST_AUTO_TEST_CASE(time_range_forwarded_but_timezone_not)
     ep.registerObjectRoute(r);
 
     auto req = Fixture::req(
-        "/admin/api/v1/test/tr?from=1000&to=2000&bucket=day&timezone=UTC&slug=abc");
+        "/admin/api/v1/test/"
+        "tr?from=1000&to=2000&bucket=day&timezone=UTC&slug=abc");
     const auto res = ep.dispatch(req, f.config, false, f.admin(), "s1");
     BOOST_REQUIRE(res.has_value());
     // timezone was accepted (not an unknown-parameter 400) and NOT forwarded to
@@ -281,6 +284,7 @@ BOOST_AUTO_TEST_CASE(builtin_overview_route_duplicate_is_rejected)
     admin::AdminCommandEndpoints ep(f.registry, f.config.admin, f.clock);
     // The constructor already registered the analytics overview object route;
     // re-registering its path must fail fast.
-    BOOST_CHECK_THROW(ep.registerObjectRoute(admin::analyticsOverviewObjectRoute()),
-                      std::invalid_argument);
+    BOOST_CHECK_THROW(
+        ep.registerObjectRoute(admin::analyticsOverviewObjectRoute()),
+        std::invalid_argument);
 }

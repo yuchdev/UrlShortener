@@ -1,10 +1,9 @@
 #define BOOST_TEST_MODULE admin_list_route_declarative_test
-#include <boost/test/unit_test.hpp>
-
 #include <optional>
 #include <string>
 
 #include <boost/beast/http.hpp>
+#include <boost/test/unit_test.hpp>
 
 #include "url_shortener/admin/http/admin_command_endpoints.hpp"
 #include "url_shortener/admin/http/admin_list_route.hpp"
@@ -25,8 +24,9 @@
 // (review follow-up items 1/3). The built-in url-pairs route rejects the
 // identity-side and time-range parameters it does not declare; a second
 // test-only route with a different filter set proves the adapter is generic
-// (declared filters forwarded; an undeclared shared-vocabulary filter rejected).
-// Boundaries: visitor_profile_id/fingerprint_id/ip_id/referrer_domain/risk_level/
+// (declared filters forwarded; an undeclared shared-vocabulary filter
+// rejected). Boundaries:
+// visitor_profile_id/fingerprint_id/ip_id/referrer_domain/risk_level/
 // from/timezone on url-pairs; status (declared) vs tag (undeclared) on the
 // test-only route; tag declared on url-pairs.
 // On failure first check: AdminCommandEndpoints::runListRoute (acceptedParams)
@@ -80,11 +80,11 @@ struct Harness
 
     int status(const std::string& path_with_query)
     {
-        bhttp::request<bhttp::string_body> r {bhttp::verb::get,
-                                              path_with_query, 11};
+        bhttp::request<bhttp::string_body> r {
+            bhttp::verb::get, path_with_query, 11};
         r.set(bhttp::field::host, "127.0.0.1:9000");
-        const std::optional<http::BeastResponse> res = endpoints->dispatch(
-            r, config, false, admin_caller(), "session-1");
+        const std::optional<http::BeastResponse> res =
+            endpoints->dispatch(r, config, false, admin_caller(), "session-1");
         BOOST_REQUIRE(res.has_value());
         return res->result_int();
     }
@@ -103,10 +103,11 @@ BOOST_AUTO_TEST_CASE(url_pairs_rejects_undeclared_parameters)
                               "?referrer_domain=ref.example",
                               "?risk_level=high",
                               "?from=1000&to=2000",
-                              "?timezone=UTC"}) {
-        BOOST_TEST(h.status(std::string("/admin/api/v1/url-pairs") + query)
-                       == 400,
-                   query);
+                              "?timezone=UTC"})
+    {
+        BOOST_TEST(
+            h.status(std::string("/admin/api/v1/url-pairs") + query) == 400,
+            query);
     }
 }
 
@@ -115,12 +116,16 @@ BOOST_AUTO_TEST_CASE(url_pairs_rejects_undeclared_parameters)
 BOOST_AUTO_TEST_CASE(url_pairs_accepts_declared_filters)
 {
     Harness h;
-    for (const char* query : {"?status=all", "?tag=promo", "?campaign=spring",
-                              "?q=needle", "?short_code=abc",
-                              "?target_domain=example.com"}) {
-        BOOST_TEST(h.status(std::string("/admin/api/v1/url-pairs") + query)
-                       == 200,
-                   query);
+    for (const char* query : {"?status=all",
+                              "?tag=promo",
+                              "?campaign=spring",
+                              "?q=needle",
+                              "?short_code=abc",
+                              "?target_domain=example.com"})
+    {
+        BOOST_TEST(
+            h.status(std::string("/admin/api/v1/url-pairs") + query) == 200,
+            query);
     }
 }
 

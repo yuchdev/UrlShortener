@@ -1,13 +1,14 @@
 #define BOOST_TEST_MODULE admin_io_backoff
-#include <boost/test/unit_test.hpp>
-
 #include <chrono>
+
+#include <boost/test/unit_test.hpp>
 
 #include "url_shortener/http/admin_io_backoff.hpp"
 
 // Test type: unit (the admin io resume-loop backoff policy as a pure function,
 //   close-review R2-N2).
-// Scenario: after an exception escapes the admin io_context run loop it sleeps a
+// Scenario: after an exception escapes the admin io_context run loop it sleeps
+// a
 //   bounded geometric backoff before re-entering run(); a run() that lasted a
 //   quiet period resets the backoff. The policy must double from the minimum to
 //   a cap and must never spin (never return 0 on a throw).
@@ -23,10 +24,10 @@ using url_shortener::nextAdminIoBackoff;
 
 namespace
 {
-// A short-tailed config so the arithmetic is easy to read: 10 ms -> 1000 ms cap,
-// reset after 5000 ms of quiet run().
-constexpr AdminIoBackoffConfig cfg {milliseconds(10), milliseconds(1000),
-                                    milliseconds(5000)};
+// A short-tailed config so the arithmetic is easy to read: 10 ms -> 1000 ms
+// cap, reset after 5000 ms of quiet run().
+constexpr AdminIoBackoffConfig cfg {
+    milliseconds(10), milliseconds(1000), milliseconds(5000)};
 }  // namespace
 
 BOOST_AUTO_TEST_CASE(first_throw_starts_at_the_minimum)
@@ -39,12 +40,15 @@ BOOST_AUTO_TEST_CASE(first_throw_starts_at_the_minimum)
 
 BOOST_AUTO_TEST_CASE(doubles_up_to_the_cap)
 {
-    BOOST_TEST(nextAdminIoBackoff(milliseconds(10), milliseconds(1), cfg).count()
-               == 20);
-    BOOST_TEST(nextAdminIoBackoff(milliseconds(20), milliseconds(1), cfg).count()
-               == 40);
-    BOOST_TEST(nextAdminIoBackoff(milliseconds(500), milliseconds(1), cfg).count()
-               == 1000);
+    BOOST_TEST(
+        nextAdminIoBackoff(milliseconds(10), milliseconds(1), cfg).count()
+        == 20);
+    BOOST_TEST(
+        nextAdminIoBackoff(milliseconds(20), milliseconds(1), cfg).count()
+        == 40);
+    BOOST_TEST(
+        nextAdminIoBackoff(milliseconds(500), milliseconds(1), cfg).count()
+        == 1000);
 }
 
 BOOST_AUTO_TEST_CASE(saturates_at_the_cap)

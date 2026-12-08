@@ -1,11 +1,10 @@
 #define BOOST_TEST_MODULE admin_url_pairs_list_test
-#include <boost/test/unit_test.hpp>
-
 #include <chrono>
 #include <optional>
 #include <string>
 
 #include <boost/beast/http.hpp>
+#include <boost/test/unit_test.hpp>
 #include <soci/soci.h>
 #include <soci/sqlite3/soci-sqlite3.h>
 
@@ -84,8 +83,8 @@ struct Harness
     Harness()
     {
         createSchema(db);
-        users.createUser("admin", hasher.hashPassword("secret"),
-                         ControlSet::Admin);
+        users.createUser(
+            "admin", hasher.hashPassword("secret"), ControlSet::Admin);
         config.admin.csrf_key = k_key;
         config.admin.port = 9000;
         config.admin.bind_address = "127.0.0.1";
@@ -114,7 +113,8 @@ struct Harness
         req.command = "link.create";
         req.args_json = args.str();
         const auto res = runtime.registry->execute(caller, req);
-        BOOST_REQUIRE_MESSAGE(res.ok, "link.create failed: " + res.error.message);
+        BOOST_REQUIRE_MESSAGE(res.ok,
+                              "link.create failed: " + res.error.message);
     }
 
     bhttp::response<bhttp::string_body> dispatch(
@@ -168,8 +168,9 @@ BOOST_AUTO_TEST_CASE(url_pairs_list_returns_page_envelope)
     // Filter by the unique slug token so the count is deterministic even if the
     // process-global in-memory store carried links from another case.
     const auto res = h.getUrlPairs(
-        token, "?page=1&page_size=50&sort_by=created_at&sort_direction=desc"
-               "&q=upt-");
+        token,
+        "?page=1&page_size=50&sort_by=created_at&sort_direction=desc"
+        "&q=upt-");
     BOOST_REQUIRE_EQUAL(res.result_int(), 200);
     const std::string& body = res.body();
     BOOST_TEST(body.find("\"items\":[") != std::string::npos);
@@ -203,8 +204,7 @@ BOOST_AUTO_TEST_CASE(unknown_sort_by_is_400)
 {
     Harness h;
     const std::string token = h.login();
-    const auto res =
-        h.getUrlPairs(token, "?sort_by=nope&sort_direction=asc");
+    const auto res = h.getUrlPairs(token, "?sort_by=nope&sort_direction=asc");
     BOOST_REQUIRE_EQUAL(res.result_int(), 400);
     BOOST_TEST(res.body().find("\"code\":\"invalid_request\"")
                != std::string::npos);
@@ -214,8 +214,7 @@ BOOST_AUTO_TEST_CASE(over_long_q_is_400)
 {
     Harness h;
     const std::string token = h.login();
-    const auto res =
-        h.getUrlPairs(token, "?q=" + std::string(129, 'a'));
+    const auto res = h.getUrlPairs(token, "?q=" + std::string(129, 'a'));
     BOOST_REQUIRE_EQUAL(res.result_int(), 400);
     BOOST_TEST(res.body().find("\"code\":\"invalid_request\"")
                != std::string::npos);

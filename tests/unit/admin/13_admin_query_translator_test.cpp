@@ -1,9 +1,8 @@
 #define BOOST_TEST_MODULE admin_query_translator_test
-#include <boost/test/unit_test.hpp>
-
 #include <string>
 
 #include <boost/beast/http.hpp>
+#include <boost/test/unit_test.hpp>
 
 #include "url_shortener/admin/http/admin_list_route.hpp"
 #include "url_shortener/admin/http/admin_query_translator.hpp"
@@ -18,11 +17,10 @@
 // Test type: unit (pure query<->args translation).
 // Scenario: the one translation (ADR 0004 §6/§7) - pagination/sort/filter ->
 // link.list args, and the list result -> PageResponse. Sort allowlist, offset =
-// (page-1)*page_size, q folding of short_code/target_domain, mutual exclusivity,
-// overflow guard, items/total projection.
-// Boundaries: bad sort_by, conflicting q sources, huge page (offset overflow),
-// malformed result.
-// On failure first check: AdminQueryTranslator in admin_query_translator.cpp and
+// (page-1)*page_size, q folding of short_code/target_domain, mutual
+// exclusivity, overflow guard, items/total projection. Boundaries: bad sort_by,
+// conflicting q sources, huge page (offset overflow), malformed result. On
+// failure first check: AdminQueryTranslator in admin_query_translator.cpp and
 // the link.list arg names (link_list_command.cpp).
 
 namespace bhttp = boost::beast::http;
@@ -39,8 +37,8 @@ namespace
 
 bhttp::request<bhttp::string_body> makeReq()
 {
-    bhttp::request<bhttp::string_body> r {bhttp::verb::get,
-                                          "/admin/api/v1/url-pairs", 11};
+    bhttp::request<bhttp::string_body> r {
+        bhttp::verb::get, "/admin/api/v1/url-pairs", 11};
     r.set(bhttp::field::host, "127.0.0.1:9000");
     return r;
 }
@@ -59,8 +57,15 @@ Translated translate(const PageRequest& page, const AdminFilter& filter)
     AdminQueryTranslator t;
     args_builder out;
     Translated result;
-    result.ok = t.toListArgs(urlPairsListRoute(), page, filter, TimeRange {},
-                             req, config, false, &out, &result.error);
+    result.ok = t.toListArgs(urlPairsListRoute(),
+                             page,
+                             filter,
+                             TimeRange {},
+                             req,
+                             config,
+                             false,
+                             &out,
+                             &result.error);
     result.args = out.str();
     return result;
 }
@@ -228,7 +233,8 @@ BOOST_AUTO_TEST_CASE(page_response_default_serializes_sane_wire_shape)
 {
     const PageResponse page;
     BOOST_TEST(page.page == 1);
-    BOOST_TEST(page.page_size == url_shortener::admin::k_admin_default_page_size);
+    BOOST_TEST(page.page_size
+               == url_shortener::admin::k_admin_default_page_size);
     BOOST_TEST(page.serialize()
                == "{\"items\":[],\"total\":0,\"page\":1,\"page_size\":50}");
 }

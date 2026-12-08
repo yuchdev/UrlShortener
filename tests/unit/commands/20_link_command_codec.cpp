@@ -28,8 +28,8 @@ using url_shortener::app::Result;
 using url_shortener::app::serializeLinkPreviewJson;
 using url_shortener::app::serializeLinkStatsJson;
 using url_shortener::app::serializeLinkViewJson;
-using url_shortener::commands::ArgsView;
 using url_shortener::commands::ArgSpec;
+using url_shortener::commands::ArgsView;
 using url_shortener::commands::ArgType;
 using url_shortener::commands::CallerContext;
 using url_shortener::commands::CommandContext;
@@ -191,7 +191,7 @@ bool ends_with(const std::string& text, const std::string& suffix)
 {
     return text.size() >= suffix.size()
         && text.compare(text.size() - suffix.size(), suffix.size(), suffix)
-            == 0;
+        == 0;
 }
 
 }  // namespace
@@ -347,13 +347,15 @@ BOOST_AUTO_TEST_CASE(decode_campaign_full_object)
 // Type: unit (object decode, empty + partial).
 // Scenario: an empty campaign object yields a present campaign with all fields
 //   unset; a partial object leaves absent members nullopt.
-// Boundaries: `{}` is a present value (not absent); absent members stay nullopt.
-// On failure first check: did decode_campaign confuse an absent member with a
+// Boundaries: `{}` is a present value (not absent); absent members stay
+// nullopt. On failure first check: did decode_campaign confuse an absent member
+// with a
 //   present-but-empty one?
 
 BOOST_AUTO_TEST_CASE(decode_campaign_empty_and_partial)
 {
-    const ArgsView empty_view = view_of({campaign_spec()}, R"({"campaign":{}})");
+    const ArgsView empty_view =
+        view_of({campaign_spec()}, R"({"campaign":{}})");
     std::optional<Link::Campaign> empty_out;
     CommandError error;
     BOOST_TEST(decode_campaign(empty_view, "campaign", &empty_out, &error));
@@ -361,8 +363,8 @@ BOOST_AUTO_TEST_CASE(decode_campaign_empty_and_partial)
     BOOST_TEST(!empty_out->name.has_value());
     BOOST_TEST(!empty_out->id.has_value());
 
-    const ArgsView partial_view = view_of(
-        {campaign_spec()}, R"({"campaign":{"name":"n","id":"i"}})");
+    const ArgsView partial_view =
+        view_of({campaign_spec()}, R"({"campaign":{"name":"n","id":"i"}})");
     std::optional<Link::Campaign> partial_out;
     BOOST_TEST(decode_campaign(partial_view, "campaign", &partial_out, &error));
     BOOST_REQUIRE(partial_out.has_value());
@@ -465,8 +467,8 @@ BOOST_AUTO_TEST_CASE(slug_or_id_through_registry_one_of_group)
     BOOST_TEST(ok.ok);
     BOOST_TEST(ok.result_json == R"({"by":"slug","value":"abc"})");
 
-    const CommandResponse both = registry.execute(
-        caller, probe_request(R"({"slug":"abc","id":"xyz"})"));
+    const CommandResponse both =
+        registry.execute(caller, probe_request(R"({"slug":"abc","id":"xyz"})"));
     BOOST_TEST(!both.ok);
     BOOST_TEST((both.error.code == CommandErrorCode::invalid_field));
     BOOST_TEST(ends_with(both.error.message, "one_of_violation"));

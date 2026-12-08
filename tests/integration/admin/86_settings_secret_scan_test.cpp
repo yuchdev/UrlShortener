@@ -1,23 +1,24 @@
 #define BOOST_TEST_MODULE admin_settings_secret_scan_test
-#include <boost/test/unit_test.hpp>
-
 #include <string>
 
+#include <boost/test/unit_test.hpp>
 #include <url_shortener/app/system_info.hpp>
 #include <url_shortener/config/storage_config.hpp>
 #include <url_shortener/core/config.hpp>
 
 #include "export_test_support.hpp"
 
-// Test type: integration (GET /admin/api/v1/settings secret denylist, D5/T-229).
-// Scenario: the Settings view publishes the allowlisted non-secret privacy facts
+// Test type: integration (GET /admin/api/v1/settings secret denylist,
+// D5/T-229). Scenario: the Settings view publishes the allowlisted non-secret
+// privacy facts
 //   (retention days, coarse-IP label, fingerprint provider NAME, tracking flag,
 //   fixed masking label) and NONE of the named secrets (analytics salt,
 //   Fingerprint Pro API key, CSRF key, DSN, TLS key path, admin-data-dir, bind
 //   address) even when every one of those fields is set to a distinctive value.
 // Boundaries: non-default provider/tracking/retention surfaced; every secret
 //   sentinel absent.
-// On failure first check: app::make_system_info allowlist, serializeSystemInfoJson
+// On failure first check: app::make_system_info allowlist,
+// serializeSystemInfoJson
 //   privacy block, admin::makePrivacyPolicy.
 
 using namespace exporttest;
@@ -25,8 +26,9 @@ using namespace exporttest;
 namespace
 {
 
-// A unique, obviously-fake marker every secret sentinel shares; built at runtime
-// (never a literal credential) so the settings body can be scanned for it.
+// A unique, obviously-fake marker every secret sentinel shares; built at
+// runtime (never a literal credential) so the settings body can be scanned for
+// it.
 const std::string k_marker = std::string("SENT1NEL_") + "08x02";
 
 void publishSnapshotWithSecrets()
@@ -56,14 +58,15 @@ BOOST_AUTO_TEST_CASE(settings_surfaces_privacy_facts_and_leaks_no_secret)
 {
     publishSnapshotWithSecrets();
     ExportHarness h;
-    const auto res =
-        h.get("/admin/api/v1/settings", ExportHarness::caller(ControlSet::Admin));
+    const auto res = h.get("/admin/api/v1/settings",
+                           ExportHarness::caller(ControlSet::Admin));
     BOOST_REQUIRE_EQUAL(res.result_int(), 200);
     const std::string& body = res.body();
 
     // Allowlisted privacy facts present, reflecting the config.
     BOOST_TEST(body.find("\"privacy\":{") != std::string::npos);
-    BOOST_TEST(body.find("\"identity_retention_days\":42") != std::string::npos);
+    BOOST_TEST(body.find("\"identity_retention_days\":42")
+               != std::string::npos);
     BOOST_TEST(body.find("\"audit_retention_days\":99") != std::string::npos);
     BOOST_TEST(body.find("\"coarse_ip_granularity\":\"ipv4_24_ipv6_48\"")
                != std::string::npos);

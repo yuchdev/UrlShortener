@@ -1,16 +1,16 @@
-#include "url_shortener/observability/file_sink.hpp"
-
 #include <cstddef>
 
+#include "url_shortener/observability/file_sink.hpp"
+
 #if defined(_WIN32)
-#include <io.h>
-#include <share.h>
-#include <sys/stat.h>
-#include <fcntl.h>
+#    include <fcntl.h>
+#    include <io.h>
+#    include <share.h>
+#    include <sys/stat.h>
 #else
-#include <fcntl.h>
-#include <sys/stat.h>
-#include <unistd.h>
+#    include <fcntl.h>
+#    include <sys/stat.h>
+#    include <unistd.h>
 #endif
 
 namespace url_shortener::observability
@@ -34,10 +34,12 @@ std::unique_ptr<FileSink> FileSink::Open(const std::string& path,
     // used and the reduced guarantees are documented on the header.
     // _O_NOINHERIT mirrors O_CLOEXEC so children do not inherit the handle.
     int fd = -1;
-    const errno_t rc = _sopen_s(&fd, path.c_str(),
-                                _O_WRONLY | _O_APPEND | _O_CREAT | _O_BINARY
-                                    | _O_NOINHERIT,
-                                _SH_DENYNO, _S_IREAD | _S_IWRITE);
+    const errno_t rc =
+        _sopen_s(&fd,
+                 path.c_str(),
+                 _O_WRONLY | _O_APPEND | _O_CREAT | _O_BINARY | _O_NOINHERIT,
+                 _SH_DENYNO,
+                 _S_IREAD | _S_IWRITE);
     if (rc != 0 || fd < 0) {
         error = k_open_failure;
         return nullptr;
@@ -47,10 +49,10 @@ std::unique_ptr<FileSink> FileSink::Open(const std::string& path,
     // mode 0600 is umask-independent for these bits because open() ANDs the
     // mode with ~umask but the owner bits are what we request and the file is
     // private either way. O_CLOEXEC keeps the fd out of exec'd children.
-    const int fd = ::open(path.c_str(),
-                          O_WRONLY | O_APPEND | O_CREAT | O_CLOEXEC
-                              | O_NOFOLLOW,
-                          0600);
+    const int fd =
+        ::open(path.c_str(),
+               O_WRONLY | O_APPEND | O_CREAT | O_CLOEXEC | O_NOFOLLOW,
+               0600);
     if (fd < 0) {
         error = k_open_failure;
         return nullptr;
@@ -71,7 +73,8 @@ std::unique_ptr<FileSink> FileSink::Open(const std::string& path,
     struct stat st;
     if (::fstat(fd, &st) != 0 || !S_ISREG(st.st_mode)
         || st.st_uid != ::geteuid() || st.st_nlink != 1
-        || (st.st_mode & 077) != 0) {
+        || (st.st_mode & 077) != 0)
+    {
         ::close(fd);
         error = k_open_failure;
         return nullptr;
@@ -108,8 +111,8 @@ void FileSink::Write(const std::string& line)
     std::size_t remaining = line.size();
     while (remaining > 0) {
 #if defined(_WIN32)
-        const int n = ::_write(m_fd_, data,
-                               static_cast<unsigned int>(remaining));
+        const int n =
+            ::_write(m_fd_, data, static_cast<unsigned int>(remaining));
 #else
         const ssize_t n = ::write(m_fd_, data, remaining);
 #endif

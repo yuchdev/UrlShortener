@@ -53,9 +53,10 @@ enum class list_status
     ///<
     ///< This value is internal to the `db.*` browse surface (the `links` table
     ///< source, which must never expose soft-deleted rows to a read-only
-    ///< `User`; threat model T-71). It is deliberately absent from `link.list`'s
-    ///< public `status` token set (`all|active|disabled|expired|deleted`), so
-    ///< adding it here does not change `link.list`'s public enum semantics.
+    ///< `User`; threat model T-71). It is deliberately absent from
+    ///< `link.list`'s public `status` token set
+    ///< (`all|active|disabled|expired|deleted`), so adding it here does not
+    ///< change `link.list`'s public enum semantics.
     not_deleted
 };
 

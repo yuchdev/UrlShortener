@@ -8,8 +8,8 @@
 #include "url_shortener/storage/i_fingerprint_repository.hpp"
 
 // Forward declaration: the shared redirect-event row serializer projects an
-// `analytics::ClickEvent`, but the header stays free of the analytics include so
-// identity handlers that only need the field transforms do not pull it in.
+// `analytics::ClickEvent`, but the header stays free of the analytics include
+// so identity handlers that only need the field transforms do not pull it in.
 namespace url_shortener
 {
 namespace analytics
@@ -25,7 +25,8 @@ namespace admin
 
 /**
  * @brief The server-side identity fields that @ref MaskingService categorically
- * suppresses from every admin response (ADR 0004 §11; threat model T-168/T-222).
+ * suppresses from every admin response (ADR 0004 §11; threat model
+ * T-168/T-222).
  *
  * Each enumerator names an HMAC join key stored to correlate identity rows. The
  * keys are a server-side implementation detail: they must never appear in any
@@ -56,17 +57,17 @@ enum class IdentityField
 using FingerprintSignals = std::vector<storage::FingerprintSignal>;
 
 /**
- * @brief The one place field suppression, IP display coarsening, raw-fingerprint
- * stripping and redirect-event column selection live (ADR 0004 §11; threat model
- * T-221/T-222).
+ * @brief The one place field suppression, IP display coarsening,
+ * raw-fingerprint stripping and redirect-event column selection live (ADR 0004
+ * §11; threat model T-221/T-222).
  *
- * Every admin surface that emits identity or redirect-event data routes the field
- * through this service before serialization, so the output never contains a full
- * IP, a raw fingerprint component, or any `*_hash` (including `client_id_hash`).
- * The transforms are **role-independent** — there is no `currentUser`/role branch
- * and no full-IP code path for any role (`ips:read_full` is dropped, ADR 0004
- * §5). The service is stateless apart from the policy it owns, so it is cheap to
- * copy and safe to share.
+ * Every admin surface that emits identity or redirect-event data routes the
+ * field through this service before serialization, so the output never contains
+ * a full IP, a raw fingerprint component, or any `*_hash` (including
+ * `client_id_hash`). The transforms are **role-independent** — there is no
+ * `currentUser`/role branch and no full-IP code path for any role
+ * (`ips:read_full` is dropped, ADR 0004 §5). The service is stateless apart
+ * from the policy it owns, so it is cheap to copy and safe to share.
  *
  * Lifetime: the service owns a copy of the @ref PrivacyPolicy it is constructed
  * from, so it does not depend on the caller's policy outliving it.
@@ -81,8 +82,8 @@ public:
     explicit MaskingService(const PrivacyPolicy& policy);
 
     /**
-     * @brief Returns the coarse display network for an IP value already coarsened
-     * at ingest (IPv4 `/24`, IPv6 `/48`).
+     * @brief Returns the coarse display network for an IP value already
+     * coarsened at ingest (IPv4 `/24`, IPv6 `/48`).
      *
      * The stored value is already the coarse network, so this is the identity
      * transform over it — it is the single, named choke point every IP display
@@ -94,8 +95,8 @@ public:
     std::string maskIp(const std::string& coarse) const;
 
     /**
-     * @brief Drops any raw fingerprint component (canvas/audio/font/WebGL) from a
-     * normalized signal envelope.
+     * @brief Drops any raw fingerprint component (canvas/audio/font/WebGL) from
+     * a normalized signal envelope.
      *
      * Raw components are never stored, so this is a defensive strip: it removes
      * any signal whose name is a known raw-component name and leaves the
@@ -106,7 +107,8 @@ public:
     void stripRawFingerprintComponents(FingerprintSignals& signals) const;
 
     /**
-     * @brief Whether an identity field must be OMITTED from the output entirely.
+     * @brief Whether an identity field must be OMITTED from the output
+     * entirely.
      *
      * The serializer skips the key rather than writing `null` when this returns
      * `true` (absent, not `null`; contract C5, standing requirement 17). Every
@@ -122,10 +124,10 @@ public:
      * shared by `analytics.link_events` (live) and `export.events` (export,
      * subtask 02).
      *
-     * The set is exactly `{event_id, occurred_at, status_code, domain, referrer,
-     * user_agent}` in output order. `client_id_hash` and every `*_hash` are ABSENT
-     * from the set, so no serializer that consumes it can project a hash (contract
-     * C5 single path; threat model T-220/T-222).
+     * The set is exactly `{event_id, occurred_at, status_code, domain,
+     * referrer, user_agent}` in output order. `client_id_hash` and every
+     * `*_hash` are ABSENT from the set, so no serializer that consumes it can
+     * project a hash (contract C5 single path; threat model T-220/T-222).
      * @return A const reference to the ordered column list; valid for the
      * service's lifetime.
      */
@@ -151,14 +153,14 @@ private:
  * @brief Appends one masked redirect-event row as a JSON object, projecting the
  * event through **exactly** @ref MaskingService::clickEventColumns in order.
  *
- * The single serializer the live `analytics.link_events` read and the subtask 02
- * `export.events` export both use, so the two surfaces can never drift (contract
- * C5 single path; threat model T-220/T-222). No `client_id_hash` and no `*_hash`
- * is emitted — the column allowlist omits them. `referrer` is reduced to its
- * origin (`ClickEventSanitizer::ReduceReferrer`); `domain` and `user_agent` are
- * control-stripped; each string column is hard-capped at @p max_field_length so a
- * row persisted before ingest sanitisation existed is still bounded. `occurred_at`
- * is emitted as UTC epoch seconds.
+ * The single serializer the live `analytics.link_events` read and the subtask
+ * 02 `export.events` export both use, so the two surfaces can never drift
+ * (contract C5 single path; threat model T-220/T-222). No `client_id_hash` and
+ * no `*_hash` is emitted — the column allowlist omits them. `referrer` is
+ * reduced to its origin (`ClickEventSanitizer::ReduceReferrer`); `domain` and
+ * `user_agent` are control-stripped; each string column is hard-capped at @p
+ * max_field_length so a row persisted before ingest sanitisation existed is
+ * still bounded. `occurred_at` is emitted as UTC epoch seconds.
  * @param[out] out The buffer the object is appended to (not cleared).
  * @param masking The masking service supplying the column allowlist.
  * @param event The redirect event to project.

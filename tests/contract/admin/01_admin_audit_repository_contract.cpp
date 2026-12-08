@@ -1,6 +1,4 @@
 #define BOOST_TEST_MODULE admin_audit_repository_contract
-#include <boost/test/unit_test.hpp>
-
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -12,6 +10,7 @@
 #include <system_error>
 #include <vector>
 
+#include <boost/test/unit_test.hpp>
 #include <soci/postgresql/soci-postgresql.h>
 #include <soci/soci.h>
 
@@ -24,7 +23,8 @@
 //   is set), covering round-trip, filter correctness, paging, newest-first
 //   ordering, and the control-byte-stripping / no-secret invariant.
 // Boundaries: null out page, inverted paging, control bytes in stored fields.
-// On failure first check: the filter predicate in sql_admin_audit_repository.cpp
+// On failure first check: the filter predicate in
+// sql_admin_audit_repository.cpp
 //   and the sanitizeAuditRecord() stripping shared by both adapters.
 
 using url_shortener::storage::AdminAuditPage;
@@ -54,8 +54,10 @@ const std::string& sqlite_path()
         const auto draw = (static_cast<unsigned long long>(device()) << 32U)
             ^ static_cast<unsigned long long>(device());
         char buffer[64];
-        std::snprintf(buffer, sizeof(buffer),
-                      "url_shortener_admin_audit_%llx.sqlite3", draw);
+        std::snprintf(buffer,
+                      sizeof(buffer),
+                      "url_shortener_admin_audit_%llx.sqlite3",
+                      draw);
         return (std::filesystem::temp_directory_path() / buffer).string();
     }();
     return path;
@@ -71,20 +73,19 @@ std::string postgres_base_dsn()
 std::vector<Harness> make_harnesses()
 {
     std::vector<Harness> out;
-    out.push_back({"inmemory",
-                   []
-                   { return std::make_shared<InMemoryAdminAuditRepository>(); }});
-    out.push_back({"sqlite",
-                   []
-                   {
-                       std::error_code ec;
-                       for (const char* suffix : {"", "-wal", "-shm", "-journal"})
-                       {
-                           std::filesystem::remove(sqlite_path() + suffix, ec);
-                       }
-                       return std::make_shared<SqlAdminAuditRepository>(
-                           sqlite_path());
-                   }});
+    out.push_back(
+        {"inmemory",
+         [] { return std::make_shared<InMemoryAdminAuditRepository>(); }});
+    out.push_back(
+        {"sqlite",
+         []
+         {
+             std::error_code ec;
+             for (const char* suffix : {"", "-wal", "-shm", "-journal"}) {
+                 std::filesystem::remove(sqlite_path() + suffix, ec);
+             }
+             return std::make_shared<SqlAdminAuditRepository>(sqlite_path());
+         }});
     if (const std::string base = postgres_base_dsn(); !base.empty()) {
         out.push_back({"postgres",
                        [base]
@@ -124,15 +125,15 @@ BOOST_AUTO_TEST_CASE(append_then_query_roundtrip_newest_first)
     for (auto& h : make_harnesses()) {
         auto repo = h.make();
         std::string error;
-        BOOST_TEST(repo->append(row(100, "alice", "user.create", "ok", "bob"),
-                                &error),
-                   h.name);
+        BOOST_TEST(
+            repo->append(row(100, "alice", "user.create", "ok", "bob"), &error),
+            h.name);
         BOOST_TEST(repo->append(row(200, "alice", "user.disable", "ok", "bob"),
                                 &error),
                    h.name);
-        BOOST_TEST(repo->append(row(150, "carol", "link.disable", "ok", "s1"),
-                                &error),
-                   h.name);
+        BOOST_TEST(
+            repo->append(row(150, "carol", "link.disable", "ok", "s1"), &error),
+            h.name);
 
         AdminAuditQuery q;
         AdminAuditPage page;
@@ -229,7 +230,8 @@ BOOST_AUTO_TEST_CASE(control_bytes_are_stripped_from_stored_fields)
     for (auto& h : make_harnesses()) {
         auto repo = h.make();
         std::string error;
-        AdminAuditRecord r = row(100, "al\nice", "user.\rcreate", "ok", "b\tob");
+        AdminAuditRecord r =
+            row(100, "al\nice", "user.\rcreate", "ok", "b\tob");
         r.metadata_json = std::string("{\"k\":\"v\x01\"}");
         BOOST_REQUIRE(repo->append(r, &error));
 
@@ -257,9 +259,11 @@ BOOST_AUTO_TEST_CASE(oversized_fields_are_capped_and_marked)
     for (auto& h : make_harnesses()) {
         auto repo = h.make();
         std::string error;
-        AdminAuditRecord r =
-            row(100, std::string(300, 'u'), "login.failure", "failure",
-                std::string(300, 't'));
+        AdminAuditRecord r = row(100,
+                                 std::string(300, 'u'),
+                                 "login.failure",
+                                 "failure",
+                                 std::string(300, 't'));
         BOOST_REQUIRE(repo->append(r, &error));
 
         AdminAuditQuery q;

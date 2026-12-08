@@ -4,12 +4,12 @@
 // only (never added to a source list): each test translation unit includes it.
 //
 // It builds a real admin command runtime (one process-wide JobRunner, the
-// `export.analytics`/`export.events` job commands, `job.get`, `system.info`, the
-// admin audit sink) and an `AdminCommandEndpoints` over it, then dispatches
+// `export.analytics`/`export.events` job commands, `job.get`, `system.info`,
+// the admin audit sink) and an `AdminCommandEndpoints` over it, then dispatches
 // requests directly with an already-resolved caller — bypassing the session
-// middleware (CSRF/Host/Content-Type are the middleware's job and are covered by
-// their own tests) so each export test exercises only the route + command + job
-// path it owns.
+// middleware (CSRF/Host/Content-Type are the middleware's job and are covered
+// by their own tests) so each export test exercises only the route + command +
+// job path it owns.
 
 #include <chrono>
 #include <cstdint>
@@ -26,11 +26,11 @@
 #include "url_shortener/admin/service/persistent_audit_sink.hpp"
 #include "url_shortener/analytics/click_event.hpp"
 #include "url_shortener/app/link_backend.hpp"
-#include "url_shortener/composition/link_backend_bootstrap.hpp"
 #include "url_shortener/commands/args_builder.hpp"
 #include "url_shortener/commands/command_registry.hpp"
 #include "url_shortener/commands/envelope.hpp"
 #include "url_shortener/composition/command_runtime.hpp"
+#include "url_shortener/composition/link_backend_bootstrap.hpp"
 #include "url_shortener/core/clock.hpp"
 #include "url_shortener/core/config.hpp"
 #include "url_shortener/observability/logger.hpp"
@@ -46,8 +46,8 @@
 
 namespace url_shortener
 {
-// The process-global in-memory click repository the redirect path writes and the
-// admin analytics service + export commands read.
+// The process-global in-memory click repository the redirect path writes and
+// the admin analytics service + export commands read.
 namespace storage::memory
 {
 class InMemoryClickEventRepository;
@@ -82,14 +82,15 @@ inline void createAuthSchema(soci::session& db)
           "reason TEXT NULL, created_at INTEGER NOT NULL)";
 }
 
-inline analytics::ClickEvent clickAt(long long epoch, const std::string& slug,
+inline analytics::ClickEvent clickAt(long long epoch,
+                                     const std::string& slug,
                                      std::uint16_t status,
                                      const std::string& referrer = {},
                                      const std::string& user_agent = {})
 {
     analytics::ClickEvent e;
-    e.event_id = slug + "-" + std::to_string(epoch) + "-"
-        + std::to_string(status);
+    e.event_id =
+        slug + "-" + std::to_string(epoch) + "-" + std::to_string(status);
     e.occurred_at =
         std::chrono::system_clock::time_point {std::chrono::seconds(epoch)};
     e.slug = slug;
@@ -103,8 +104,8 @@ inline analytics::ClickEvent clickAt(long long epoch, const std::string& slug,
     return e;
 }
 
-///< One submitted export: the HTTP status of the `POST`, the parsed job id (empty
-///< when not accepted), and the raw response body.
+///< One submitted export: the HTTP status of the `POST`, the parsed job id
+///< (empty when not accepted), and the raw response body.
 struct Submitted
 {
     int status = 0;
@@ -129,8 +130,8 @@ struct ExportHarness
     observability::Logger logger {"export_test"};
     // The audit repository the sink and the runtime write through: the built-in
     // in-memory trail by default, or a test-supplied repository (e.g. a
-    // failure-injecting fake) when one is passed to the constructor. Bound before
-    // `sink` so `sink` can reference it.
+    // failure-injecting fake) when one is passed to the constructor. Bound
+    // before `sink` so `sink` can reference it.
     storage::IAdminAuditRepository& auditRepo;
     admin::PersistentAuditSink sink;
     SystemClock clock;
@@ -148,8 +149,8 @@ struct ExportHarness
         , sink(auditRepo, logger)
     {
         createAuthSchema(db);
-        users.createUser("admin", hasher.hashPassword("secret"),
-                         ControlSet::Admin);
+        users.createUser(
+            "admin", hasher.hashPassword("secret"), ControlSet::Admin);
         config.admin.csrf_key = k_csrf_key;
         config.admin.port = 9000;
         config.admin.bind_address = "127.0.0.1";
@@ -164,7 +165,9 @@ struct ExportHarness
         }
         opts.admin = services;
         runtime = composition::build_command_runtime(config, backend, opts);
-        ep.emplace(*runtime.registry, config.admin, clock,
+        ep.emplace(*runtime.registry,
+                   config.admin,
+                   clock,
                    wire_audit ? &sink : nullptr);
     }
 
@@ -221,7 +224,8 @@ struct ExportHarness
         return body.substr(start, end - start);
     }
 
-    Submitted submit(const std::string& path, const std::string& json,
+    Submitted submit(const std::string& path,
+                     const std::string& json,
                      const commands::CallerContext& who,
                      const std::string& session = "s1")
     {
@@ -237,7 +241,8 @@ struct ExportHarness
 
     /**
      * @brief Polls `GET /exports/{id}` as the owner until the job reaches a
-     * terminal state, then returns the final result body (the `job.get` record).
+     * terminal state, then returns the final result body (the `job.get`
+     * record).
      */
     bhttp::response<bhttp::string_body> poll(const std::string& id,
                                              const commands::CallerContext& who,
@@ -255,7 +260,8 @@ struct ExportHarness
                 return res;
             }
             if (res.result_int() != 200) {
-                return res;  // an authz/not_found answer is terminal for the test
+                return res;  // an authz/not_found answer is terminal for the
+                             // test
             }
             std::this_thread::sleep_for(std::chrono::milliseconds(10));
         }

@@ -29,12 +29,12 @@ class AdminAuthService;
  *
  * The `auth.me` command result is a trusted `{...}` object, but it may contain
  * nested objects/arrays or string values that themselves contain `}`. Rather
- * than splice before "the last `}`" (which such content would break), this scans
- * the object with the sanctioned command tokenizer (`commands::scan_object`) and
- * rebuilds it member-by-member — each key re-encoded, each value copied as its
- * exact raw source text — then appends `csrf_token` as a new top-level member.
- * Any pre-existing `csrf_token` member is dropped so the supplied value is the
- * only one emitted.
+ * than splice before "the last `}`" (which such content would break), this
+ * scans the object with the sanctioned command tokenizer
+ * (`commands::scan_object`) and rebuilds it member-by-member — each key
+ * re-encoded, each value copied as its exact raw source text — then appends
+ * `csrf_token` as a new top-level member. Any pre-existing `csrf_token` member
+ * is dropped so the supplied value is the only one emitted.
  *
  * @param result_json The command result body; expected to be exactly one JSON
  * object. Treated as trusted-but-structurally-untrusted input.

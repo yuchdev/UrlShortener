@@ -12,6 +12,9 @@
 #include "url_shortener/commands/link_commands.hpp"
 #include "url_shortener/core/types.hpp"
 
+using test_fakes::FakeLinkStatsReader;
+using test_fakes::FakeLinkStore;
+using test_fakes::makeTestConfig;
 using url_shortener::Link;
 using url_shortener::app::AppError;
 using url_shortener::app::AppErrorCode;
@@ -31,9 +34,6 @@ using url_shortener::commands::CommandResponse;
 using url_shortener::commands::make_link_get_descriptor;
 using url_shortener::commands::make_link_preview_descriptor;
 using url_shortener::commands::make_link_stats_descriptor;
-using test_fakes::FakeLinkStatsReader;
-using test_fakes::FakeLinkStore;
-using test_fakes::makeTestConfig;
 
 namespace
 {
@@ -74,7 +74,8 @@ CallerContext user_caller()
 
 // Seeds a link with the given slug/id into the store (bypassing validation) and
 // returns it, so the caller can build the expected serializer output.
-Link seed_link(FakeLinkStore& store, const std::string& slug,
+Link seed_link(FakeLinkStore& store,
+               const std::string& slug,
                const std::string& id)
 {
     Link link;
@@ -166,9 +167,8 @@ BOOST_AUTO_TEST_CASE(get_by_id_matches_view_serializer)
 BOOST_AUTO_TEST_CASE(get_both_selectors_is_one_of_violation)
 {
     Harness h;
-    const CommandResponse response = h.run(
-        user_caller(),
-        request("link.get", R"({"slug":"a","id":"b"})"));
+    const CommandResponse response =
+        h.run(user_caller(), request("link.get", R"({"slug":"a","id":"b"})"));
 
     BOOST_TEST(!response.ok);
     BOOST_TEST((response.error.code == CommandErrorCode::invalid_field));
@@ -232,8 +232,8 @@ BOOST_AUTO_TEST_CASE(preview_enabled_matches_preview_serializer)
     Harness h;
     seed_link(h.store, "prev-on", "id-prev-1");
 
-    const CommandResponse response = h.run(
-        user_caller(), request("link.preview", R"({"slug":"prev-on"})"));
+    const CommandResponse response =
+        h.run(user_caller(), request("link.preview", R"({"slug":"prev-on"})"));
 
     BOOST_TEST(response.ok);
     BOOST_TEST(response.result_json == preview_json(h.service, "prev-on"));
@@ -249,8 +249,8 @@ BOOST_AUTO_TEST_CASE(preview_by_id_matches_preview_serializer)
     Harness h;
     seed_link(h.store, "prev-on", "id-prev-1");
 
-    const CommandResponse response = h.run(
-        user_caller(), request("link.preview", R"({"id":"id-prev-1"})"));
+    const CommandResponse response =
+        h.run(user_caller(), request("link.preview", R"({"id":"id-prev-1"})"));
 
     BOOST_TEST(response.ok);
     BOOST_TEST(response.result_json == preview_json(h.service, "prev-on"));
@@ -258,10 +258,12 @@ BOOST_AUTO_TEST_CASE(preview_by_id_matches_preview_serializer)
 
 // Type: unit (preview status, disabled link, success criterion 2).
 // Scenario: a disabled link previews with "status":"disabled" and carries no
-//   full-view-only keys (short_url, tags), byte-equal to the preview serializer.
+//   full-view-only keys (short_url, tags), byte-equal to the preview
+//   serializer.
 // Boundaries: the reduced projection omits short_url/tags; status reflects the
 //   disabled state.
-// On failure first check: did resolveLinkStatus order change, or did the preview
+// On failure first check: did resolveLinkStatus order change, or did the
+// preview
 //   serializer start leaking full-view keys?
 BOOST_AUTO_TEST_CASE(preview_disabled_has_disabled_status_and_no_full_keys)
 {
@@ -270,8 +272,8 @@ BOOST_AUTO_TEST_CASE(preview_disabled_has_disabled_status_and_no_full_keys)
     link.enabled = false;
     h.store.seed(link);
 
-    const CommandResponse response = h.run(
-        user_caller(), request("link.preview", R"({"slug":"prev-off"})"));
+    const CommandResponse response =
+        h.run(user_caller(), request("link.preview", R"({"slug":"prev-off"})"));
 
     BOOST_TEST(response.ok);
     BOOST_TEST(response.result_json == preview_json(h.service, "prev-off"));
@@ -293,8 +295,8 @@ BOOST_AUTO_TEST_CASE(preview_expired_has_expired_status)
     link.expires_at = "2000-01-01T00:00:00Z";
     h.store.seed(link);
 
-    const CommandResponse response = h.run(
-        user_caller(), request("link.preview", R"({"slug":"prev-exp"})"));
+    const CommandResponse response =
+        h.run(user_caller(), request("link.preview", R"({"slug":"prev-exp"})"));
 
     BOOST_TEST(response.ok);
     BOOST_TEST(response.result_json == preview_json(h.service, "prev-exp"));
@@ -315,8 +317,8 @@ BOOST_AUTO_TEST_CASE(preview_deleted_has_deleted_status)
     link.deleted_at = "2024-01-01T00:00:00Z";
     h.store.seed(link);
 
-    const CommandResponse response = h.run(
-        user_caller(), request("link.preview", R"({"slug":"prev-del"})"));
+    const CommandResponse response =
+        h.run(user_caller(), request("link.preview", R"({"slug":"prev-del"})"));
 
     BOOST_TEST(response.ok);
     BOOST_TEST(response.result_json == preview_json(h.service, "prev-del"));
@@ -325,9 +327,11 @@ BOOST_AUTO_TEST_CASE(preview_deleted_has_deleted_status)
 }
 
 // Type: unit (stats range mode, parity).
-// Scenario: with from/to/bucket all present, link.stats returns the range report
+// Scenario: with from/to/bucket all present, link.stats returns the range
+// report
 //   byte-equal to serializeLinkStatsJson of the reader's view.
-// Boundaries: all three range args present selects GetLinkStats; the body is the
+// Boundaries: all three range args present selects GetLinkStats; the body is
+// the
 //   stats serializer output.
 // On failure first check: did the range detection or link_stats_result change?
 BOOST_AUTO_TEST_CASE(stats_range_mode_matches_stats_serializer)
@@ -343,11 +347,11 @@ BOOST_AUTO_TEST_CASE(stats_range_mode_matches_stats_serializer)
     const std::string expected =
         serializeLinkStatsJson(*h.service.GetLinkStats(expected_query).value);
 
-    const CommandResponse response = h.run(
-        user_caller(),
-        request("link.stats",
-                R"({"slug":"stat-slug","from":"1700000000",)"
-                R"("to":"1700003600","bucket":"hour"})"));
+    const CommandResponse response =
+        h.run(user_caller(),
+              request("link.stats",
+                      R"({"slug":"stat-slug","from":"1700000000",)"
+                      R"("to":"1700003600","bucket":"hour"})"));
 
     BOOST_TEST(response.ok);
     BOOST_TEST(response.result_json == expected);
@@ -356,20 +360,22 @@ BOOST_AUTO_TEST_CASE(stats_range_mode_matches_stats_serializer)
 // Type: unit (stats reader error, invalid_timestamp).
 // Scenario: in range mode a reader invalid_timestamp maps to invalid_field with
 //   the reader's exact "invalid_timestamp" message.
-// Boundaries: timestamp validation lives in the reader; the handler never parses
+// Boundaries: timestamp validation lives in the reader; the handler never
+// parses
 //   from/to; the message is the reader detail verbatim.
 // On failure first check: did the handler start parsing timestamps, or did
 //   to_command_error rewrite the detail?
 BOOST_AUTO_TEST_CASE(stats_reader_invalid_timestamp_is_invalid_field)
 {
     Harness h;
-    h.stats.forceError(AppError {AppErrorCode::invalid_field,
-                                 "invalid_timestamp"});
+    h.stats.forceError(
+        AppError {AppErrorCode::invalid_field, "invalid_timestamp"});
 
     const CommandResponse response = h.run(
         user_caller(),
-        request("link.stats",
-                R"({"slug":"s","from":"bad","to":"1700003600","bucket":"hour"})"));
+        request(
+            "link.stats",
+            R"({"slug":"s","from":"bad","to":"1700003600","bucket":"hour"})"));
 
     BOOST_TEST(!response.ok);
     BOOST_TEST((response.error.code == CommandErrorCode::invalid_field));
@@ -380,20 +386,22 @@ BOOST_AUTO_TEST_CASE(stats_reader_invalid_timestamp_is_invalid_field)
 // Scenario: a bucket outside hour|day|week reaches the reader (not an enum
 //   ArgSpec) and returns invalid_field with the reader's "invalid_bucket"
 //   message, never the registry's "bucket: not_in_enum".
-// Boundaries: bucket is a free string so the reader stays the sole validator and
+// Boundaries: bucket is a free string so the reader stays the sole validator
+// and
 //   the legacy invalid_bucket code is preserved.
 // On failure first check: did bucket become an enumeration ArgSpec (pre-empting
 //   the reader), or did the message change?
 BOOST_AUTO_TEST_CASE(stats_invalid_bucket_comes_from_reader)
 {
     Harness h;
-    h.stats.forceError(AppError {AppErrorCode::invalid_field, "invalid_bucket"});
+    h.stats.forceError(
+        AppError {AppErrorCode::invalid_field, "invalid_bucket"});
 
-    const CommandResponse response = h.run(
-        user_caller(),
-        request("link.stats",
-                R"({"slug":"s","from":"1700000000","to":"1700003600",)"
-                R"("bucket":"fortnight"})"));
+    const CommandResponse response =
+        h.run(user_caller(),
+              request("link.stats",
+                      R"({"slug":"s","from":"1700000000","to":"1700003600",)"
+                      R"("bucket":"fortnight"})"));
 
     BOOST_TEST(!response.ok);
     BOOST_TEST((response.error.code == CommandErrorCode::invalid_field));
@@ -404,8 +412,9 @@ BOOST_AUTO_TEST_CASE(stats_invalid_bucket_comes_from_reader)
 // Type: unit (stats lifetime mode, zero range args).
 // Scenario: with only slug, link.stats returns the six-key lifetime body
 //   byte-equal to serializeLinkLifetimeStatsJson of the stored link.
-// Boundaries: no range args selects the GetLink/lifetime path, never the reader.
-// On failure first check: did the range detection misfire, or the lifetime body
+// Boundaries: no range args selects the GetLink/lifetime path, never the
+// reader. On failure first check: did the range detection misfire, or the
+// lifetime body
 //   diverge from the shared serializer?
 BOOST_AUTO_TEST_CASE(stats_lifetime_no_range_args)
 {
@@ -414,8 +423,8 @@ BOOST_AUTO_TEST_CASE(stats_lifetime_no_range_args)
     const std::string expected = serializeLinkLifetimeStatsJson(
         *h.service.GetLink({GetLinkBy::slug, "life-slug"}).value);
 
-    const CommandResponse response = h.run(
-        user_caller(), request("link.stats", R"({"slug":"life-slug"})"));
+    const CommandResponse response =
+        h.run(user_caller(), request("link.stats", R"({"slug":"life-slug"})"));
 
     BOOST_TEST(response.ok);
     BOOST_TEST(response.result_json == expected);
@@ -455,23 +464,25 @@ BOOST_AUTO_TEST_CASE(stats_lifetime_two_range_args_ignored)
 
     const CommandResponse response = h.run(
         user_caller(),
-        request("link.stats",
-                R"({"slug":"life-slug","from":"1700000000","to":"1700003600"})"));
+        request(
+            "link.stats",
+            R"({"slug":"life-slug","from":"1700000000","to":"1700003600"})"));
 
     BOOST_TEST(response.ok);
     BOOST_TEST(response.result_json == expected);
 }
 
 // Type: unit (stats lifetime mode, unknown slug).
-// Scenario: lifetime mode for an unseeded slug maps the GetLink not_found to the
+// Scenario: lifetime mode for an unseeded slug maps the GetLink not_found to
+// the
 //   command not_found code.
 // Boundaries: the lifetime path reports not_found, never an empty body.
 // On failure first check: did lifetime_stats_result mishandle the error result?
 BOOST_AUTO_TEST_CASE(stats_lifetime_unknown_slug_is_not_found)
 {
     Harness h;
-    const CommandResponse response = h.run(
-        user_caller(), request("link.stats", R"({"slug":"missing"})"));
+    const CommandResponse response =
+        h.run(user_caller(), request("link.stats", R"({"slug":"missing"})"));
 
     BOOST_TEST(!response.ok);
     BOOST_TEST((response.error.code == CommandErrorCode::not_found));
@@ -489,9 +500,10 @@ BOOST_AUTO_TEST_CASE(user_role_allowed_for_all_three)
 
     BOOST_TEST(
         h.run(user_caller(), request("link.get", R"({"slug":"ro-slug"})")).ok);
-    BOOST_TEST(h.run(user_caller(),
-                     request("link.preview", R"({"slug":"ro-slug"})"))
-                   .ok);
     BOOST_TEST(
-        h.run(user_caller(), request("link.stats", R"({"slug":"ro-slug"})")).ok);
+        h.run(user_caller(), request("link.preview", R"({"slug":"ro-slug"})"))
+            .ok);
+    BOOST_TEST(
+        h.run(user_caller(), request("link.stats", R"({"slug":"ro-slug"})"))
+            .ok);
 }

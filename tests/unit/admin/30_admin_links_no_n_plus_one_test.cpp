@@ -1,10 +1,10 @@
 #define BOOST_TEST_MODULE admin_links_no_n_plus_one_test
-#include <boost/test/unit_test.hpp>
-
 #include <cstdint>
 #include <map>
 #include <string>
 #include <vector>
+
+#include <boost/test/unit_test.hpp>
 
 #include "url_shortener/admin/service/admin_analytics_service.hpp"
 #include "url_shortener/app/link_lister.hpp"
@@ -17,8 +17,8 @@
 // Scenario: linksList enriches a whole page of rows with per-slug identity
 // counts through EXACTLY ONE perSlugCounts call, regardless of page size — the
 // single-batch property that keeps the list route off an N+1 path. A counting
-// spy wrapping the in-memory adapter records the call count, which stays 1 for a
-// 2-row and a 10-row page, and the per-slug read is passed every slug on the
+// spy wrapping the in-memory adapter records the call count, which stays 1 for
+// a 2-row and a 10-row page, and the per-slug read is passed every slug on the
 // page in that single call.
 // Boundaries: page size 2 vs 10; the batch always sees every slug once.
 // On failure first check: AdminAnalyticsService::linksList in
@@ -72,7 +72,8 @@ public:
     {
         return inner_.distinctIdentityCounts(r, o, e);
     }
-    bool riskCounts(const storage::AnalyticsRange& r, storage::RiskCounts* o,
+    bool riskCounts(const storage::AnalyticsRange& r,
+                    storage::RiskCounts* o,
                     std::string* e) override
     {
         return inner_.riskCounts(r, o, e);
@@ -97,8 +98,10 @@ public:
         last_slugs = slugs;
         return inner_.perSlugCounts(r, slugs, o, e);
     }
-    bool linkVisitors(const storage::AnalyticsRange& r, std::size_t off,
-                      std::size_t lim, storage::VisitorPage* o,
+    bool linkVisitors(const storage::AnalyticsRange& r,
+                      std::size_t off,
+                      std::size_t lim,
+                      storage::VisitorPage* o,
                       std::string* e) override
     {
         return inner_.linkVisitors(r, off, lim, o, e);
@@ -108,7 +111,8 @@ private:
     storage::InMemoryAdminAnalyticsRepository inner_;
 };
 
-std::string runWithPage(std::size_t rows, int* calls,
+std::string runWithPage(std::size_t rows,
+                        int* calls,
                         std::vector<std::string>* slugs)
 {
     storage::memory::InMemoryClickEventRepository clicks;

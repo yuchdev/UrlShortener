@@ -1,9 +1,9 @@
-#include "url_shortener/fingerprint/fingerprint_normalizer.hpp"
-
 #include <cstdio>
 #include <cstdlib>
 #include <string>
 #include <string_view>
+
+#include "url_shortener/fingerprint/fingerprint_normalizer.hpp"
 
 #include "url_shortener/analytics/click_event_sanitizer.hpp"
 #include "url_shortener/commands/json_scan.hpp"
@@ -172,8 +172,8 @@ void append_signal(std::vector<NormalizedSignal>& rows,
     }
     NormalizedSignal row;
     row.name = name;
-    row.value = strip_and_cap(
-        value, FingerprintNormalizer::k_max_signal_value_bytes);
+    row.value =
+        strip_and_cap(value, FingerprintNormalizer::k_max_signal_value_bytes);
     rows.push_back(std::move(row));
 }
 
@@ -196,9 +196,10 @@ bool FingerprintNormalizer::normalize(const ProviderOutcome& outcome,
     // (close-review H2 / D1 / T-204). False this milestone (no outbound HTTP).
     out->pro_verified = outcome.pro_verified;
 
-    // The noop provider (or any empty payload) yields a minimal, zero-confidence
-    // envelope without parsing (requirement 4). A verified Pro outcome with an
-    // empty payload still carries its authoritative identity below.
+    // The noop provider (or any empty payload) yields a minimal,
+    // zero-confidence envelope without parsing (requirement 4). A verified Pro
+    // outcome with an empty payload still carries its authoritative identity
+    // below.
     const bool has_payload = !outcome.raw_payload.empty();
 
     std::vector<commands::json_member> members;
@@ -211,9 +212,10 @@ bool FingerprintNormalizer::normalize(const ProviderOutcome& outcome,
         commands::scan_result scan =
             commands::scan_object(outcome.raw_payload, limits);
         if (!scan.ok) {
-            // A malformed payload or a bound violation (too_deep/too_many_members
-            // /too_large) drops the event; the error is values-free (a scan code)
-            // and never echoes any part of the payload.
+            // A malformed payload or a bound violation
+            // (too_deep/too_many_members /too_large) drops the event; the error
+            // is values-free (a scan code) and never echoes any part of the
+            // payload.
             if (error != nullptr) {
                 *error = scan.error;
             }
@@ -232,8 +234,8 @@ bool FingerprintNormalizer::normalize(const ProviderOutcome& outcome,
         visitor_id = outcome.verified_visitor_id;
     }
     out->visitor_id_value = strip_and_cap(visitor_id, k_max_identifier_bytes);
-    out->fingerprint_value =
-        strip_and_cap(read_string(members, "fingerprint"), k_max_identifier_bytes);
+    out->fingerprint_value = strip_and_cap(read_string(members, "fingerprint"),
+                                           k_max_identifier_bytes);
 
     std::string request_id = read_string(members, "request_id");
     if (outcome.pro_verified && !outcome.verified_request_id.empty()) {
@@ -245,14 +247,15 @@ bool FingerprintNormalizer::normalize(const ProviderOutcome& outcome,
     // Effective confidence: a verified Pro result is authoritative; otherwise
     // the parsed confidence is capped by the provider's trust ceiling so an
     // unverified provider can never match a verified one (D1 / T-204).
-    const double parsed_confidence = clamp01(read_double(members, "confidence"));
+    const double parsed_confidence =
+        clamp01(read_double(members, "confidence"));
     if (outcome.pro_verified) {
         out->confidence = clamp01(outcome.verified_confidence);
     }
     else {
         out->confidence = parsed_confidence < outcome.confidence_ceiling
-                              ? parsed_confidence
-                              : outcome.confidence_ceiling;
+            ? parsed_confidence
+            : outcome.confidence_ceiling;
     }
 
     out->collected_at = read_ll(members, "collected_at");
@@ -261,17 +264,17 @@ bool FingerprintNormalizer::normalize(const ProviderOutcome& outcome,
     // Typed signal carrier (clamped). Booleans strictly true/false; the three
     // scored ratios clamped to [0,1].
     FingerprintSignals& s = out->signals;
-    s.browser_family =
-        strip_and_cap(read_string(members, "browser_family"), k_max_signal_value_bytes);
+    s.browser_family = strip_and_cap(read_string(members, "browser_family"),
+                                     k_max_signal_value_bytes);
     // Accepts a JSON number (the canonical wire form in the fixtures) or a
     // short digit-only string; stored as canonical decimal text (Defect C).
-    s.browser_major_version = strip_and_cap(
-        read_integer_text(members, "browser_major_version"),
-        k_max_signal_value_bytes);
-    s.os_family =
-        strip_and_cap(read_string(members, "os_family"), k_max_signal_value_bytes);
-    s.device_class =
-        strip_and_cap(read_string(members, "device_class"), k_max_signal_value_bytes);
+    s.browser_major_version =
+        strip_and_cap(read_integer_text(members, "browser_major_version"),
+                      k_max_signal_value_bytes);
+    s.os_family = strip_and_cap(read_string(members, "os_family"),
+                                k_max_signal_value_bytes);
+    s.device_class = strip_and_cap(read_string(members, "device_class"),
+                                   k_max_signal_value_bytes);
     s.bot = read_bool(members, "bot");
     s.incognito = read_bool(members, "incognito");
     s.vpn = read_bool(members, "vpn");
@@ -280,7 +283,8 @@ bool FingerprintNormalizer::normalize(const ProviderOutcome& outcome,
     s.relay = read_bool(members, "relay");
     s.datacenter = read_bool(members, "datacenter");
     s.tampering = read_bool(members, "tampering");
-    s.tampering_confidence = clamp01(read_double(members, "tampering_confidence"));
+    s.tampering_confidence =
+        clamp01(read_double(members, "tampering_confidence"));
     s.anomaly_score = clamp01(read_double(members, "anomaly_score"));
     s.anti_detect_browser = read_bool(members, "anti_detect_browser");
     s.virtual_machine = read_bool(members, "virtual_machine");
@@ -290,7 +294,8 @@ bool FingerprintNormalizer::normalize(const ProviderOutcome& outcome,
     // each value StripControl-ed and length-capped, at most k_max_signals rows.
     // Off-allowlist names were never read and so are never persisted.
     std::vector<NormalizedSignal>& rows = out->persisted_signals;
-    const auto boolean_text = [](bool v) -> std::string { return v ? "1" : "0"; };
+    const auto boolean_text = [](bool v) -> std::string
+    { return v ? "1" : "0"; };
     if (!s.browser_family.empty()) {
         append_signal(rows, "browser_family", s.browser_family);
     }
@@ -312,9 +317,11 @@ bool FingerprintNormalizer::normalize(const ProviderOutcome& outcome,
     append_signal(rows, "relay", boolean_text(s.relay));
     append_signal(rows, "datacenter", boolean_text(s.datacenter));
     append_signal(rows, "tampering", boolean_text(s.tampering));
-    append_signal(rows, "tampering_confidence", format_unit(s.tampering_confidence));
+    append_signal(
+        rows, "tampering_confidence", format_unit(s.tampering_confidence));
     append_signal(rows, "anomaly_score", format_unit(s.anomaly_score));
-    append_signal(rows, "anti_detect_browser", boolean_text(s.anti_detect_browser));
+    append_signal(
+        rows, "anti_detect_browser", boolean_text(s.anti_detect_browser));
     append_signal(rows, "virtual_machine", boolean_text(s.virtual_machine));
     append_signal(rows, "developer_tools", boolean_text(s.developer_tools));
 

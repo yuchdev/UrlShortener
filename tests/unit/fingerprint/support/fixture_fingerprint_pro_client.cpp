@@ -1,9 +1,9 @@
-#include "fixture_fingerprint_pro_client.hpp"
-
 #include <cstdlib>
 #include <fstream>
 #include <sstream>
 #include <utility>
+
+#include "fixture_fingerprint_pro_client.hpp"
 
 #include "url_shortener/commands/json_scan.hpp"
 
@@ -55,9 +55,7 @@ bool FixtureFingerprintProClient::verify(const std::string& request_id,
 
     const commands::json_member* verified =
         commands::find_member(scan.members, "verified");
-    if (verified != nullptr
-        && verified->kind == commands::json_kind::boolean)
-    {
+    if (verified != nullptr && verified->kind == commands::json_kind::boolean) {
         out->verified = verified->raw == "true";
     }
     const commands::json_member* visitor =

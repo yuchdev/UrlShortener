@@ -1,9 +1,9 @@
 #define BOOST_TEST_MODULE admin_analytics_service_test
-#include <boost/test/unit_test.hpp>
-
 #include <chrono>
 #include <cstdint>
 #include <string>
+
+#include <boost/test/unit_test.hpp>
 
 #include "url_shortener/admin/service/admin_analytics_service.hpp"
 #include "url_shortener/analytics/aggregate_query.hpp"
@@ -17,11 +17,10 @@
 // Scenario: totals come from GetAggregateStats (real redirects) + the active
 // link count; the identity/risk totals + suspicious series come from the
 // (fixture) IAdminAnalyticsRepository; the redirect series is zero-filled per
-// bucket; an empty DB yields a correct zero-state; the default range is the last
-// 24h via the injected clock; the finest-bucket worst case (hour over 366 days)
-// is capped at k_max_series_points.
-// Boundaries: both/neither from-to; from>to; 367-day span; zero-fill of empty
-// buckets; worst-case series length.
+// bucket; an empty DB yields a correct zero-state; the default range is the
+// last 24h via the injected clock; the finest-bucket worst case (hour over 366
+// days) is capped at k_max_series_points. Boundaries: both/neither from-to;
+// from>to; 367-day span; zero-fill of empty buckets; worst-case series length.
 // On failure first check: AdminAnalyticsService::overview in
 // admin_analytics_service.cpp.
 
@@ -51,7 +50,8 @@ struct FakeLinkLister final : public app::ILinkLister
     }
 };
 
-analytics::ClickEvent event(long long at, const std::string& slug,
+analytics::ClickEvent event(long long at,
+                            const std::string& slug,
                             std::uint16_t status)
 {
     analytics::ClickEvent e;
@@ -69,8 +69,8 @@ analytics::ClickEvent event(long long at, const std::string& slug,
 BOOST_AUTO_TEST_CASE(real_totals_and_overlaid_identity_counts)
 {
     storage::memory::InMemoryClickEventRepository clicks;
-    clicks.InsertBatch({event(100, "a", 301), event(200, "a", 302),
-                        event(300, "a", 404)});
+    clicks.InsertBatch(
+        {event(100, "a", 301), event(200, "a", 302), event(300, "a", 404)});
     FakeLinkLister links;
     links.total = 7;
     storage::InMemoryAdminAnalyticsRepository identity;

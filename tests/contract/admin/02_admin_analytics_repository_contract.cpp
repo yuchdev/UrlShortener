@@ -1,6 +1,4 @@
 #define BOOST_TEST_MODULE admin_analytics_repository_contract
-#include <boost/test/unit_test.hpp>
-
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
@@ -9,6 +7,8 @@
 #include <random>
 #include <string>
 #include <vector>
+
+#include <boost/test/unit_test.hpp>
 
 #include "url_shortener/storage/i_admin_analytics_repository.hpp"
 #include "url_shortener/storage/inmemory/inmemory_admin_analytics_repository.hpp"
@@ -24,7 +24,8 @@
 //   05.0/06.0 extend this suite with populated-data cases.
 // Boundaries: null out-params; a fresh adapter; both SQL dialects.
 // On failure first check: the zero-state bodies in
-//   sql_admin_analytics_repository.cpp / inmemory_admin_analytics_repository.cpp.
+//   sql_admin_analytics_repository.cpp /
+//   inmemory_admin_analytics_repository.cpp.
 
 #include <map>
 
@@ -56,8 +57,10 @@ const std::string& sqlite_path()
         const auto draw = (static_cast<unsigned long long>(device()) << 32U)
             ^ static_cast<unsigned long long>(device());
         char buffer[64];
-        std::snprintf(buffer, sizeof(buffer),
-                      "url_shortener_admin_analytics_%llx.sqlite3", draw);
+        std::snprintf(buffer,
+                      sizeof(buffer),
+                      "url_shortener_admin_analytics_%llx.sqlite3",
+                      draw);
         return (std::filesystem::temp_directory_path() / buffer).string();
     }();
     return path;
@@ -66,20 +69,21 @@ const std::string& sqlite_path()
 std::vector<Harness> harnesses()
 {
     std::vector<Harness> out;
-    out.push_back({"inmemory", []
-                   { return std::make_shared<InMemoryAdminAnalyticsRepository>(); }});
-    out.push_back({"sqlite", []
+    out.push_back(
+        {"inmemory",
+         [] { return std::make_shared<InMemoryAdminAnalyticsRepository>(); }});
+    out.push_back({"sqlite",
+                   []
                    {
                        return std::make_shared<SqlAdminAnalyticsRepository>(
                            sqlite_path());
                    }});
     if (const char* dsn = std::getenv("URL_SHORTENER_TEST_POSTGRES_DSN")) {
         const std::string value(dsn);
-        out.push_back({"postgres", [value]
-                       {
-                           return std::make_shared<SqlAdminAnalyticsRepository>(
-                               value);
-                       }});
+        out.push_back(
+            {"postgres",
+             [value]
+             { return std::make_shared<SqlAdminAnalyticsRepository>(value); }});
     }
     return out;
 }
@@ -101,8 +105,8 @@ BOOST_AUTO_TEST_CASE(zero_state_identity_counts)
         auto repo = h.make();
         IdentityCounts counts;
         std::string error;
-        BOOST_REQUIRE(repo->distinctIdentityCounts(sampleRange(), &counts,
-                                                    &error));
+        BOOST_REQUIRE(
+            repo->distinctIdentityCounts(sampleRange(), &counts, &error));
         BOOST_TEST(counts.unique_visitor_profiles == 0u);
         BOOST_TEST(counts.unique_fingerprints == 0u);
         BOOST_TEST(counts.unique_ips == 0u);
@@ -131,8 +135,8 @@ BOOST_AUTO_TEST_CASE(zero_state_suspicious_series_is_empty)
         auto repo = h.make();
         std::vector<AnalyticsSeriesPoint> series;
         std::string error;
-        BOOST_REQUIRE(repo->suspiciousSeries(sampleRange(), AnalyticsBucket::day,
-                                             &series, &error));
+        BOOST_REQUIRE(repo->suspiciousSeries(
+            sampleRange(), AnalyticsBucket::day, &series, &error));
         BOOST_TEST(series.empty());
     }
 }
@@ -140,9 +144,10 @@ BOOST_AUTO_TEST_CASE(zero_state_suspicious_series_is_empty)
 BOOST_AUTO_TEST_CASE(zero_state_tracking_unavailable)
 {
     // Both adapters report tracking as unavailable before the identity/tracking
-    // tables exist: the in-memory adapter defaults to false (settable in tests),
-    // the SQL adapter is hard-false until migration 007_admin_identity. The read
-    // succeeds (true) with the flag out-param set to false (not an error).
+    // tables exist: the in-memory adapter defaults to false (settable in
+    // tests), the SQL adapter is hard-false until migration 007_admin_identity.
+    // The read succeeds (true) with the flag out-param set to false (not an
+    // error).
     for (const Harness& h : harnesses()) {
         BOOST_TEST_INFO("adapter=" << h.name);
         auto repo = h.make();
@@ -190,8 +195,8 @@ BOOST_AUTO_TEST_CASE(zero_state_per_slug_counts_empty_slugs)
 
 BOOST_AUTO_TEST_CASE(zero_state_visitors_are_empty)
 {
-    // The per-link referrer breakdown is served from click_events by the service
-    // (not this port), so only the visitor read has a zero-state here.
+    // The per-link referrer breakdown is served from click_events by the
+    // service (not this port), so only the visitor read has a zero-state here.
     for (const Harness& h : harnesses()) {
         BOOST_TEST_INFO("adapter=" << h.name);
         auto repo = h.make();
@@ -211,14 +216,16 @@ BOOST_AUTO_TEST_CASE(null_out_param_returns_false)
         BOOST_TEST_INFO("adapter=" << h.name);
         auto repo = h.make();
         std::string error;
-        BOOST_TEST(!repo->distinctIdentityCounts(sampleRange(), nullptr, &error));
+        BOOST_TEST(
+            !repo->distinctIdentityCounts(sampleRange(), nullptr, &error));
         BOOST_TEST(!repo->riskCounts(sampleRange(), nullptr, &error));
-        BOOST_TEST(!repo->suspiciousSeries(sampleRange(), AnalyticsBucket::day,
-                                           nullptr, &error));
+        BOOST_TEST(!repo->suspiciousSeries(
+            sampleRange(), AnalyticsBucket::day, nullptr, &error));
         bool available = false;
         BOOST_TEST(!repo->isTrackingAvailable(nullptr, &error));
         (void)available;
-        BOOST_TEST(!repo->perSlugCounts(sampleRange(), {"abc"}, nullptr, &error));
+        BOOST_TEST(
+            !repo->perSlugCounts(sampleRange(), {"abc"}, nullptr, &error));
         BOOST_TEST(!repo->linkVisitors(sampleRange(), 0, 10, nullptr, &error));
     }
 }
@@ -233,8 +240,8 @@ BOOST_AUTO_TEST_CASE(in_memory_fixture_per_slug_counts_and_paging)
     repo.setSlugCounts(seed);
     std::map<std::string, SlugIdentityCounts> out;
     std::string error;
-    BOOST_REQUIRE(repo.perSlugCounts(sampleRange(), {"ab", "missing"}, &out,
-                                     &error));
+    BOOST_REQUIRE(
+        repo.perSlugCounts(sampleRange(), {"ab", "missing"}, &out, &error));
     BOOST_TEST(out["ab"].unique_visitors == 5u);
     BOOST_TEST(out["ab"].suspicious_events == 2u);
     BOOST_TEST(out["missing"].unique_visitors == 0u);
@@ -242,11 +249,12 @@ BOOST_AUTO_TEST_CASE(in_memory_fixture_per_slug_counts_and_paging)
 
 BOOST_AUTO_TEST_CASE(injection_shaped_slug_still_returns_clean_zero_state)
 {
-    // An injection-shaped `slug`/`link_id` must be carried as a bound parameter,
-    // never concatenated into SQL: the SQLite adapter must return the same clean
-    // zero-state (no thrown error, no corrupted result) as a benign filter. This
-    // is the behavioural proxy for "the SQL analytics adapter issues no
-    // string-built SQL" (ADR 0004 §12 / Task 03.0 security requirement).
+    // An injection-shaped `slug`/`link_id` must be carried as a bound
+    // parameter, never concatenated into SQL: the SQLite adapter must return
+    // the same clean zero-state (no thrown error, no corrupted result) as a
+    // benign filter. This is the behavioural proxy for "the SQL analytics
+    // adapter issues no string-built SQL" (ADR 0004 §12 / Task 03.0 security
+    // requirement).
     AnalyticsRange hostile;
     hostile.from_epoch_seconds = 0;
     hostile.to_epoch_seconds = 86400;
@@ -266,8 +274,8 @@ BOOST_AUTO_TEST_CASE(injection_shaped_slug_still_returns_clean_zero_state)
         BOOST_TEST(counts.unique_ips == 0u);
         BOOST_REQUIRE(repo->riskCounts(hostile, &risk, &error));
         BOOST_TEST(risk.suspicious_events == 0u);
-        BOOST_REQUIRE(repo->suspiciousSeries(hostile, AnalyticsBucket::day,
-                                             &series, &error));
+        BOOST_REQUIRE(repo->suspiciousSeries(
+            hostile, AnalyticsBucket::day, &series, &error));
         BOOST_TEST(series.empty());
     }
 }

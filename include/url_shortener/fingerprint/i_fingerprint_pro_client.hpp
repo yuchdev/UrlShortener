@@ -41,10 +41,10 @@ struct FingerprintProVerification
  *
  * **No outbound HTTP client is constructed in this milestone (T-216 / standing
  * requirement 15).** The only shipped implementation is the test-only,
- * fixture-backed `FixtureFingerprintProClient`; a real `HttpFingerprintProClient`
- * is a future seam, off by default. The Fingerprint Pro API key is a secret: an
- * implementation must never log it, place it in `system.info`, or reflect it in
- * an error.
+ * fixture-backed `FixtureFingerprintProClient`; a real
+ * `HttpFingerprintProClient` is a future seam, off by default. The Fingerprint
+ * Pro API key is a secret: an implementation must never log it, place it in
+ * `system.info`, or reflect it in an error.
  *
  * Expected failures use the `bool` + `*error` convention and never throw.
  */
@@ -52,8 +52,8 @@ class IFingerprintProClient
 {
 public:
     /**
-     * @brief Virtual destructor; implementations may be destroyed through a base
-     * pointer.
+     * @brief Virtual destructor; implementations may be destroyed through a
+     * base pointer.
      */
     virtual ~IFingerprintProClient() = default;
 

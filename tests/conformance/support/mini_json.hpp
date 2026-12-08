@@ -10,8 +10,8 @@
  * product has exactly one JSON tokenizer (`commands::scan_object`,
  * `include/url_shortener/commands/json_scan.hpp`). Keeping the conformance DOM
  * separate means a scanner bug cannot hide itself inside the conformance
- * verdict. 07.0/21's structural test forbids `src/` or `include/` from including
- * this header.
+ * verdict. 07.0/21's structural test forbids `src/` or `include/` from
+ * including this header.
  *
  * The parser is depth-bounded (default 64) and never throws or crashes on
  * malformed or hostile input: it reports a reason through an out-parameter and
@@ -44,13 +44,13 @@ public:
     /// The JSON value kinds this DOM distinguishes.
     enum class Kind
     {
-        Null,    ///< The JSON `null` literal.
-        Bool,    ///< `true` or `false`.
-        Int,     ///< An integral JSON number (no `.`/`e`/`E` in the literal).
+        Null,  ///< The JSON `null` literal.
+        Bool,  ///< `true` or `false`.
+        Int,  ///< An integral JSON number (no `.`/`e`/`E` in the literal).
         Double,  ///< A fractional or exponential JSON number.
         String,  ///< A JSON string (decoded to UTF-8).
-        Array,   ///< A JSON array.
-        Object   ///< A JSON object (members kept in insertion order).
+        Array,  ///< A JSON array.
+        Object  ///< A JSON object (members kept in insertion order).
     };
 
     /// One object member: a decoded key and its value, in insertion order.
@@ -80,7 +80,8 @@ public:
      * Leading/trailing JSON whitespace is allowed; any non-whitespace after the
      * top-level value is `trailing_data`. Never throws.
      *
-     * @param text Candidate JSON (UTF-8); treated as untrusted and never logged.
+     * @param text Candidate JSON (UTF-8); treated as untrusted and never
+     * logged.
      * @param error Optional out-parameter; when parsing fails it receives a
      * short reason (e.g. `"malformed number"`, `"duplicate key"`,
      * `"max depth exceeded"`, `"trailing data"`). Untouched on success.
@@ -98,8 +99,8 @@ public:
      *
      * Object keys are emitted in insertion order (stable). A `Double` that has
      * no fractional component is emitted with a trailing `.0` so it round-trips
-     * back to `Kind::Double`. Strings are escaped minimally; non-ASCII bytes are
-     * passed through as UTF-8.
+     * back to `Kind::Double`. Strings are escaped minimally; non-ASCII bytes
+     * are passed through as UTF-8.
      *
      * @return The compact JSON text.
      */
@@ -143,9 +144,9 @@ public:
     /**
      * @brief Resolves a restricted JSONPath of the form `$.a.b[0].c`.
      *
-     * Only dotted object keys and `[index]` subscripts are supported; wildcards,
-     * recursive descent (`..`) and filters are rejected (return `nullptr`),
-     * matching the Python `jsonpath_get` accessor used by `save`.
+     * Only dotted object keys and `[index]` subscripts are supported;
+     * wildcards, recursive descent (`..`) and filters are rejected (return
+     * `nullptr`), matching the Python `jsonpath_get` accessor used by `save`.
      *
      * @param jsonpath The path expression; must begin with `$`.
      * @return A pointer to the located value, or `nullptr` if the path is
@@ -157,7 +158,8 @@ public:
     const std::string& as_string() const;
     /// @return The integral payload. Programmer error (asserts) unless `Int`.
     long long as_int() const;
-    /// @return The floating payload. Programmer error (asserts) unless `Double`.
+    /// @return The floating payload. Programmer error (asserts) unless
+    /// `Double`.
     double as_double() const;
     /// @return The boolean payload. Programmer error (asserts) unless `Bool`.
     bool as_bool() const;
@@ -182,13 +184,13 @@ public:
     void set(std::string key, Json value);
 
 private:
-    Kind m_kind = Kind::Null;        ///< Active value kind.
-    bool m_bool = false;             ///< Payload when `m_kind == Bool`.
-    long long m_int = 0;             ///< Payload when `m_kind == Int`.
-    double m_double = 0.0;           ///< Payload when `m_kind == Double`.
-    std::string m_string;            ///< Payload when `m_kind == String`.
-    std::vector<Json> m_array;       ///< Payload when `m_kind == Array`.
-    std::vector<Member> m_object;    ///< Payload when `m_kind == Object`.
+    Kind m_kind = Kind::Null;  ///< Active value kind.
+    bool m_bool = false;  ///< Payload when `m_kind == Bool`.
+    long long m_int = 0;  ///< Payload when `m_kind == Int`.
+    double m_double = 0.0;  ///< Payload when `m_kind == Double`.
+    std::string m_string;  ///< Payload when `m_kind == String`.
+    std::vector<Json> m_array;  ///< Payload when `m_kind == Array`.
+    std::vector<Member> m_object;  ///< Payload when `m_kind == Object`.
 };
 
 }  // namespace conformance

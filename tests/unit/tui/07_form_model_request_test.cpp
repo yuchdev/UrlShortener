@@ -8,7 +8,6 @@
 #include <vector>
 
 #include <boost/test/unit_test.hpp>
-
 #include <url_shortener/commands/envelope.hpp>
 #include <url_shortener/tui/command_client.hpp>
 #include <url_shortener/tui/form_model.hpp>
@@ -23,10 +22,10 @@
  * Type: unit (model library, links url_shortener_tui_model).
  * Scenario: forms built from `link.create`, `link.update`, `link.list` and
  *           `link.import` descriptors produce `args` bytes that match committed
- *           goldens; a cleared nullable field emits explicit `null`; the dry-run
- *           toggle reaches `options.dry_run` only for commands that support it;
- *           special characters in a slug/URL are JSON-escaped; and a conformance
- *           check fails if the catalog's argument names drift from these
+ *           goldens; a cleared nullable field emits explicit `null`; the
+ * dry-run toggle reaches `options.dry_run` only for commands that support it;
+ *           special characters in a slug/URL are JSON-escaped; and a
+ * conformance check fails if the catalog's argument names drift from these
  *           fixtures.
  * Boundaries: PATCH clear (`"expires_at":null`); dry-run honoured vs ignored;
  *           escaping of `"`, `\\`, newline and non-ASCII.
@@ -60,7 +59,8 @@ ArgInfo arg(const std::string& name,
     return info;
 }
 
-// --- Hand-copied catalog descriptors (docs/commands/README.md section 3). -----
+// --- Hand-copied catalog descriptors (docs/commands/README.md section 3).
+// -----
 
 CommandInfo link_create_info()
 {
@@ -194,7 +194,8 @@ BOOST_AUTO_TEST_CASE(link_list_request_matches_golden)
     FormModel model(link_list_info());
     model.set_choice(index_of(model, "status"), 0);  // all
 
-    assert_matches_golden(model.to_args_json(), "07_request_link_list_all.json");
+    assert_matches_golden(model.to_args_json(),
+                          "07_request_link_list_all.json");
 }
 
 // ---------------------------------------------------------------------------
@@ -227,10 +228,9 @@ BOOST_AUTO_TEST_CASE(special_characters_escaped)
     model.set_text(index_of(model, "slug"),
                    std::string("sl\xc3\xa9ug"));  // non-ASCII (é)
     const std::string args = model.to_args_json();
-    BOOST_CHECK_EQUAL(
-        args,
-        "{\"target_url\":\"https://x/\\\"a\\\\b\\nc\",\"slug\":"
-        "\"sl\xc3\xa9ug\"}");
+    BOOST_CHECK_EQUAL(args,
+                      "{\"target_url\":\"https://x/\\\"a\\\\b\\nc\",\"slug\":"
+                      "\"sl\xc3\xa9ug\"}");
 }
 
 // ---------------------------------------------------------------------------
@@ -242,7 +242,8 @@ namespace
 
 std::string read_catalog()
 {
-    const std::string path = golden_dir() + "/../../../../docs/commands/README.md";
+    const std::string path =
+        golden_dir() + "/../../../../docs/commands/README.md";
     std::ifstream in(path, std::ios::binary);
     BOOST_REQUIRE_MESSAGE(in.is_open(), "cannot open catalog: " << path);
     std::ostringstream buffer;

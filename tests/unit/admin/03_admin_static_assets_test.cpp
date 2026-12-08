@@ -1,9 +1,9 @@
 #define BOOST_TEST_MODULE admin_static_assets_test
-#include <boost/test/unit_test.hpp>
-
 #include <filesystem>
 #include <fstream>
 #include <string>
+
+#include <boost/test/unit_test.hpp>
 
 #if defined(__unix__) || defined(__APPLE__)
 #    include <unistd.h>
@@ -17,9 +17,9 @@
 // Test type: unit (static-asset handler + filesystem).
 // Scenario: SPA serving + path-traversal hardening + security/cache headers
 // (R10, R11).
-// Boundaries: `..`, encoded `..`, dotfile, symlink escape, SPA fallback, method.
-// On failure first check: AdminStaticAssetsHandler::serve percent-decode and
-// post-canonicalisation root re-confinement.
+// Boundaries: `..`, encoded `..`, dotfile, symlink escape, SPA fallback,
+// method. On failure first check: AdminStaticAssetsHandler::serve
+// percent-decode and post-canonicalisation root re-confinement.
 
 namespace bhttp = boost::beast::http;
 namespace fs = std::filesystem;
@@ -52,8 +52,8 @@ struct AssetTree
         write(outside / "passwd", "root:x:0:0");
         // Symlink inside the root pointing outside it.
         std::error_code ec;
-        fs::create_symlink(outside / "passwd", root / "assets" / "escape.js",
-                           ec);
+        fs::create_symlink(
+            outside / "passwd", root / "assets" / "escape.js", ec);
         symlink_ok = !ec;
     }
 
@@ -125,8 +125,8 @@ BOOST_AUTO_TEST_CASE(rejects_dotdot_traversal)
     AssetTree tree;
     AdminStaticAssetsHandler h(tree.root.string());
     ServerConfig config;
-    const auto res = h.serve(get("/admin/assets/../../secret_outside/passwd"),
-                             config, false);
+    const auto res = h.serve(
+        get("/admin/assets/../../secret_outside/passwd"), config, false);
     BOOST_TEST(res.result_int() == 404);
 }
 
@@ -139,7 +139,8 @@ BOOST_AUTO_TEST_CASE(rejects_encoded_traversal)
     // traversal segment (and any surviving % would also be rejected).
     const auto res =
         h.serve(get("/admin/assets/%2e%2e%2f%2e%2e%2fsecret_outside%2fpasswd"),
-                config, false);
+                config,
+                false);
     BOOST_TEST(res.result_int() == 404);
 }
 
@@ -189,8 +190,8 @@ BOOST_AUTO_TEST_CASE(head_returns_headers_with_empty_body)
     AssetTree tree;
     AdminStaticAssetsHandler h(tree.root.string());
     ServerConfig config;
-    bhttp::request<bhttp::string_body> req {bhttp::verb::head,
-                                            "/admin/assets/app.js", 11};
+    bhttp::request<bhttp::string_body> req {
+        bhttp::verb::head, "/admin/assets/app.js", 11};
     req.set(bhttp::field::host, "127.0.0.1:9000");
     const auto res = h.serve(req, config, false);
     BOOST_TEST(res.result_int() == 200);

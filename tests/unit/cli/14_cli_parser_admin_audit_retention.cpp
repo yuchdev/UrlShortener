@@ -39,7 +39,7 @@ private:
 ServerConfig parseConfig(std::vector<std::string> args)
 {
     ArgvBuilder argv(std::move(args));
-    return CliParser{}.parse(argv.argc(), argv.argv()).config;
+    return CliParser {}.parse(argv.argc(), argv.argv()).config;
 }
 }  // namespace
 
@@ -53,14 +53,14 @@ BOOST_AUTO_TEST_CASE(defaults_to_365_days)
 // The floor value (30) and a larger value are accepted.
 BOOST_AUTO_TEST_CASE(accepts_floor_and_above)
 {
-    BOOST_TEST(parseConfig({"url_shortener", "--admin-audit-retention-days",
-                            "30"})
-                   .admin.admin_audit_retention_days
-               == 30);
-    BOOST_TEST(parseConfig({"url_shortener", "--admin-audit-retention-days",
-                            "400"})
-                   .admin.admin_audit_retention_days
-               == 400);
+    BOOST_TEST(
+        parseConfig({"url_shortener", "--admin-audit-retention-days", "30"})
+            .admin.admin_audit_retention_days
+        == 30);
+    BOOST_TEST(
+        parseConfig({"url_shortener", "--admin-audit-retention-days", "400"})
+            .admin.admin_audit_retention_days
+        == 400);
 }
 
 // Below the floor, zero, and negative are all refused at startup (fail fast).

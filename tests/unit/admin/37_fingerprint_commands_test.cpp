@@ -1,8 +1,8 @@
 #define BOOST_TEST_MODULE admin_fingerprint_commands
-#include <boost/test/unit_test.hpp>
-
 #include <regex>
 #include <string>
+
+#include <boost/test/unit_test.hpp>
 
 #include "url_shortener/admin/commands/admin_command_registration.hpp"
 #include "url_shortener/commands/command_registry.hpp"
@@ -77,11 +77,13 @@ struct Registry
     InMemoryFingerprintRepository& repo;
     CommandRegistry registry;
 
-    explicit Registry(InMemoryFingerprintRepository& r) : repo(r)
+    explicit Registry(InMemoryFingerprintRepository& r)
+        : repo(r)
     {
         url_shortener::admin::AdminRuntimeServices services;
         services.fingerprints = &repo;
-        url_shortener::admin::registerAdminCommands(registry, services, nullptr);
+        url_shortener::admin::registerAdminCommands(
+            registry, services, nullptr);
     }
 };
 
@@ -105,7 +107,8 @@ FingerprintRecord sample(const std::string& id,
     return f;
 }
 
-// No console response ever carries a `*_hash` key or a bare 64-hex value (T-168).
+// No console response ever carries a `*_hash` key or a bare 64-hex value
+// (T-168).
 void assertNoHash(const std::string& body)
 {
     BOOST_TEST(body.find("_hash") == std::string::npos);
@@ -140,7 +143,8 @@ BOOST_AUTO_TEST_CASE(list_provider_filter)
         {sample(k_id_a, 2000, "thumbmark"), sample(k_id_b, 3000, "noop")});
     Registry reg(repo);
 
-    const CommandResponse res = run(reg.registry, admin_caller(),
+    const CommandResponse res = run(reg.registry,
+                                    admin_caller(),
                                     "fingerprint.list",
                                     "{\"provider\":\"noop\"}");
     BOOST_REQUIRE(res.ok);
@@ -164,19 +168,22 @@ BOOST_AUTO_TEST_CASE(get_with_signals_and_risk_reasons)
 {
     InMemoryFingerprintRepository repo;
     repo.setFingerprints({sample(k_id_a, 2000, "thumbmark")});
-    repo.setSignals(k_id_a, {FingerprintSignal {"browser_family", "chrome"},
-                             FingerprintSignal {"bot", "false"}});
+    repo.setSignals(k_id_a,
+                    {FingerprintSignal {"browser_family", "chrome"},
+                     FingerprintSignal {"bot", "false"}});
     Registry reg(repo);
 
-    const CommandResponse res =
-        run(reg.registry, admin_caller(), "fingerprint.get",
-            std::string("{\"id\":\"") + k_id_a + "\"}");
+    const CommandResponse res = run(reg.registry,
+                                    admin_caller(),
+                                    "fingerprint.get",
+                                    std::string("{\"id\":\"") + k_id_a + "\"}");
     BOOST_REQUIRE(res.ok);
     BOOST_TEST(res.result_json.find("\"id\":\"" + k_id_a + "\"")
                != std::string::npos);
     BOOST_TEST(res.result_json.find("\"signals\":[") != std::string::npos);
     BOOST_TEST(res.result_json.find("browser_family") != std::string::npos);
-    BOOST_TEST(res.result_json.find("\"risk_reasons\":[]") != std::string::npos);
+    BOOST_TEST(res.result_json.find("\"risk_reasons\":[]")
+               != std::string::npos);
     assertNoHash(res.result_json);
 }
 
@@ -186,22 +193,26 @@ BOOST_AUTO_TEST_CASE(get_without_signals_omits_signals_key)
     repo.setFingerprints({sample(k_id_a, 2000, "thumbmark")});
     Registry reg(repo);
 
-    const CommandResponse res =
-        run(reg.registry, admin_caller(), "fingerprint.get",
-            std::string("{\"id\":\"") + k_id_a + "\"}");
+    const CommandResponse res = run(reg.registry,
+                                    admin_caller(),
+                                    "fingerprint.get",
+                                    std::string("{\"id\":\"") + k_id_a + "\"}");
     BOOST_REQUIRE(res.ok);
-    // signals ABSENT when none recorded (never null, T-185); risk_reasons still [].
+    // signals ABSENT when none recorded (never null, T-185); risk_reasons still
+    // [].
     BOOST_TEST(res.result_json.find("\"signals\"") == std::string::npos);
-    BOOST_TEST(res.result_json.find("\"risk_reasons\":[]") != std::string::npos);
+    BOOST_TEST(res.result_json.find("\"risk_reasons\":[]")
+               != std::string::npos);
 }
 
 BOOST_AUTO_TEST_CASE(get_unknown_id_is_not_found)
 {
     InMemoryFingerprintRepository repo;
     Registry reg(repo);
-    const CommandResponse res =
-        run(reg.registry, admin_caller(), "fingerprint.get",
-            std::string("{\"id\":\"") + k_id_a + "\"}");
+    const CommandResponse res = run(reg.registry,
+                                    admin_caller(),
+                                    "fingerprint.get",
+                                    std::string("{\"id\":\"") + k_id_a + "\"}");
     BOOST_TEST(!res.ok);
     BOOST_TEST((res.error.code == CommandErrorCode::not_found));
 }
@@ -223,21 +234,28 @@ BOOST_AUTO_TEST_CASE(related_ips_and_regenerations_and_events)
     Registry reg(repo);
 
     const CommandResponse ips =
-        run(reg.registry, admin_caller(), "fingerprint.related",
+        run(reg.registry,
+            admin_caller(),
+            "fingerprint.related",
             std::string("{\"id\":\"") + k_id_a + "\",\"relation\":\"ips\"}");
     BOOST_REQUIRE(ips.ok);
     BOOST_TEST(ips.result_json.find("203.0.113.0/24") != std::string::npos);
     assertNoHash(ips.result_json);
 
-    const CommandResponse regens = run(
-        reg.registry, admin_caller(), "fingerprint.related",
-        std::string("{\"id\":\"") + k_id_a + "\",\"relation\":\"regenerations\"}");
+    const CommandResponse regens =
+        run(reg.registry,
+            admin_caller(),
+            "fingerprint.related",
+            std::string("{\"id\":\"") + k_id_a
+                + "\",\"relation\":\"regenerations\"}");
     BOOST_REQUIRE(regens.ok);
     BOOST_TEST(regens.result_json.find("\"occurred_at\":1600")
                != std::string::npos);
 
     const CommandResponse events =
-        run(reg.registry, admin_caller(), "fingerprint.related",
+        run(reg.registry,
+            admin_caller(),
+            "fingerprint.related",
             std::string("{\"id\":\"") + k_id_a + "\",\"relation\":\"events\"}");
     BOOST_REQUIRE(events.ok);
     // Referrer reduced to origin only (V-8).

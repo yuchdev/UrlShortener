@@ -1,9 +1,8 @@
 #define BOOST_TEST_MODULE admin_list_route_generic_test
-#include <boost/test/unit_test.hpp>
-
 #include <string>
 
 #include <boost/beast/http.hpp>
+#include <boost/test/unit_test.hpp>
 
 #include "url_shortener/admin/http/admin_list_route.hpp"
 #include "url_shortener/admin/http/admin_query_translator.hpp"
@@ -23,8 +22,8 @@
 // Boundaries: a second, non-url-pairs route whose filter set and arg mapping
 // differ from the built-in url-pairs route; time range enabled with custom arg
 // names; an undeclared filter present on the struct; a fold conflict.
-// On failure first check: AdminQueryTranslator::toListArgs and AdminListRoute in
-// admin_query_translator.cpp / admin_list_route.hpp.
+// On failure first check: AdminQueryTranslator::toListArgs and AdminListRoute
+// in admin_query_translator.cpp / admin_list_route.hpp.
 
 namespace bhttp = boost::beast::http;
 using url_shortener::admin::AdminFilter;
@@ -39,15 +38,15 @@ namespace
 
 bhttp::request<bhttp::string_body> makeReq()
 {
-    bhttp::request<bhttp::string_body> r {bhttp::verb::get,
-                                          "/admin/api/v1/analytics", 11};
+    bhttp::request<bhttp::string_body> r {
+        bhttp::verb::get, "/admin/api/v1/analytics", 11};
     r.set(bhttp::field::host, "127.0.0.1:9000");
     return r;
 }
 
-// A hypothetical analytics-style list route distinct from url-pairs: a different
-// filter set, custom arg-name mappings, a fold group, and an enabled time range
-// with custom arg names.
+// A hypothetical analytics-style list route distinct from url-pairs: a
+// different filter set, custom arg-name mappings, a fold group, and an enabled
+// time range with custom arg names.
 AdminListRoute analyticsRoute()
 {
     AdminListRoute route;
@@ -87,8 +86,8 @@ Translated translate(const AdminListRoute& route,
     AdminQueryTranslator t;
     args_builder out;
     Translated result;
-    result.ok = t.toListArgs(route, page, filter, range, req, config, false,
-                             &out, &result.error);
+    result.ok = t.toListArgs(
+        route, page, filter, range, req, config, false, &out, &result.error);
     result.args = out.str();
     return result;
 }
@@ -101,8 +100,8 @@ BOOST_AUTO_TEST_CASE(declared_filters_forwarded_under_mapped_arg_names)
     AdminFilter filter;
     filter.visitor_profile_id = "vp-1";
     filter.referrer_domain = "ref.example";
-    const auto r = translate(analyticsRoute(), PageRequest {}, filter,
-                             TimeRange {});
+    const auto r =
+        translate(analyticsRoute(), PageRequest {}, filter, TimeRange {});
     BOOST_REQUIRE(r.ok);
     BOOST_TEST(r.args.find("\"visitor\":\"vp-1\"") != std::string::npos);
     BOOST_TEST(r.args.find("\"ref\":\"ref.example\"") != std::string::npos);
@@ -115,10 +114,10 @@ BOOST_AUTO_TEST_CASE(declared_filters_forwarded_under_mapped_arg_names)
 BOOST_AUTO_TEST_CASE(undeclared_filter_not_forwarded)
 {
     AdminFilter filter;
-    filter.status = "all";   // not declared on the analytics route
+    filter.status = "all";  // not declared on the analytics route
     filter.campaign = "spring";
-    const auto r = translate(analyticsRoute(), PageRequest {}, filter,
-                             TimeRange {});
+    const auto r =
+        translate(analyticsRoute(), PageRequest {}, filter, TimeRange {});
     BOOST_REQUIRE(r.ok);
     BOOST_TEST(r.args.find("status") == std::string::npos);
     BOOST_TEST(r.args.find("campaign") == std::string::npos);
@@ -130,16 +129,16 @@ BOOST_AUTO_TEST_CASE(fold_group_is_route_configuration)
 {
     AdminFilter one;
     one.q = "needle";
-    const auto r1 = translate(analyticsRoute(), PageRequest {}, one,
-                              TimeRange {});
+    const auto r1 =
+        translate(analyticsRoute(), PageRequest {}, one, TimeRange {});
     BOOST_REQUIRE(r1.ok);
     BOOST_TEST(r1.args.find("\"subject\":\"needle\"") != std::string::npos);
 
     AdminFilter both;
     both.q = "a";
     both.short_code = "b";
-    const auto r2 = translate(analyticsRoute(), PageRequest {}, both,
-                              TimeRange {});
+    const auto r2 =
+        translate(analyticsRoute(), PageRequest {}, both, TimeRange {});
     BOOST_TEST(!r2.ok);
     BOOST_TEST(r2.error.result_int() == 400);
 }
@@ -154,8 +153,8 @@ BOOST_AUTO_TEST_CASE(time_range_forwarded_under_mapped_arg_names)
     range.to = 2000;
     range.bucket = "day";
     range.timezone = "UTC";
-    const auto r = translate(analyticsRoute(), PageRequest {}, AdminFilter {},
-                             range);
+    const auto r =
+        translate(analyticsRoute(), PageRequest {}, AdminFilter {}, range);
     BOOST_REQUIRE(r.ok);
     BOOST_TEST(r.args.find("\"start\":1000") != std::string::npos);
     BOOST_TEST(r.args.find("\"end\":2000") != std::string::npos);

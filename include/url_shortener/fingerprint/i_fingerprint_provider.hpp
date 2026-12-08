@@ -104,8 +104,8 @@ class IFingerprintProvider
 {
 public:
     /**
-     * @brief Virtual destructor; implementations may be destroyed through a base
-     * pointer.
+     * @brief Virtual destructor; implementations may be destroyed through a
+     * base pointer.
      */
     virtual ~IFingerprintProvider() = default;
 

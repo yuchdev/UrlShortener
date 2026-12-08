@@ -6,14 +6,14 @@
 // Scenario: (1) the redirect fast-path sources (redirect_handlers.cpp/.hpp)
 // include no tracking/fingerprint/admin header and name no tracking/fingerprint
 // symbol; (2) the public tracking handler sources
-// (tracking_handlers.cpp/.hpp) include no command-layer/composition/admin header
-// and name no command-registry symbol; (3) a redirect request produces a
-// byte-identical response whether the application router was built with tracking
-// enabled (a live ingest service) or disabled (null service) - tracking wiring
-// never perturbs the redirect fast path. On failure first check: a new #include
-// in redirect_handlers.cpp reaching into tracking/, or a tracking handler
-// reaching into commands/, or the redirect handler branching on the tracking
-// service.
+// (tracking_handlers.cpp/.hpp) include no command-layer/composition/admin
+// header and name no command-registry symbol; (3) a redirect request produces a
+// byte-identical response whether the application router was built with
+// tracking enabled (a live ingest service) or disabled (null service) -
+// tracking wiring never perturbs the redirect fast path. On failure first
+// check: a new #include in redirect_handlers.cpp reaching into tracking/, or a
+// tracking handler reaching into commands/, or the redirect handler branching
+// on the tracking service.
 
 #define BOOST_TEST_MODULE redirect_tracking_isolation
 #include <algorithm>
@@ -28,7 +28,6 @@
 
 #include <boost/beast/http.hpp>
 #include <boost/test/unit_test.hpp>
-
 #include <url_shortener/core/config.hpp>
 #include <url_shortener/http/router.hpp>
 #include <url_shortener/http/router_builder.hpp>
@@ -176,9 +175,8 @@ void assert_isolated(const std::vector<fs::path>& files,
             for (const std::string_view bad : forbidden_dirs) {
                 BOOST_TEST(target.find(bad) == std::string::npos,
                            "forbidden include '"
-                               << target << "' in "
-                               << file.filename().string() << " (coupling to "
-                               << bad << ")");
+                               << target << "' in " << file.filename().string()
+                               << " (coupling to " << bad << ")");
             }
         }
         const std::string code = strip_comments(read_file(file));
@@ -230,18 +228,24 @@ BOOST_AUTO_TEST_CASE(redirect_sources_carry_no_tracking_coupling)
         root / "include" / "url_shortener" / "http" / "handlers"
             / "redirect_handlers.hpp"};
 
-    assert_isolated(
-        redirect_sources,
-        {"url_shortener/tracking/", "url_shortener/fingerprint/",
-         "url_shortener/admin/"},
-        {"TrackingIngestService", "TrackingIngestItem", "BoundedTrackingQueue",
-         "FingerprintNormalizer", "SuspicionAnalyzer", "apply_tracking_throttle",
-         "make_fingerprint_handler", "make_beacon_handler"});
+    assert_isolated(redirect_sources,
+                    {"url_shortener/tracking/",
+                     "url_shortener/fingerprint/",
+                     "url_shortener/admin/"},
+                    {"TrackingIngestService",
+                     "TrackingIngestItem",
+                     "BoundedTrackingQueue",
+                     "FingerprintNormalizer",
+                     "SuspicionAnalyzer",
+                     "apply_tracking_throttle",
+                     "make_fingerprint_handler",
+                     "make_beacon_handler"});
 }
 
 // The public tracking handler sources must not reach into the command model,
 // composition root, TUI, transports, job runtime, or admin tree, nor name any
-// command-registry symbol (subtask 03: handlers include no command-layer header).
+// command-registry symbol (subtask 03: handlers include no command-layer
+// header).
 BOOST_AUTO_TEST_CASE(tracking_handler_sources_carry_no_command_coupling)
 {
     const fs::path root = source_root();
@@ -255,13 +259,19 @@ BOOST_AUTO_TEST_CASE(tracking_handler_sources_carry_no_command_coupling)
         root / "include" / "url_shortener" / "tracking"
             / "tracking_handlers.hpp"};
 
-    assert_isolated(
-        tracking_sources,
-        {"url_shortener/commands/", "url_shortener/composition/",
-         "url_shortener/tui/", "url_shortener/transport/", "url_shortener/jobs",
-         "url_shortener/admin/"},
-        {"CommandRegistry", "CommandRequest", "ICommandClient", "ArgSpec",
-         "JobRunner", "execute("});
+    assert_isolated(tracking_sources,
+                    {"url_shortener/commands/",
+                     "url_shortener/composition/",
+                     "url_shortener/tui/",
+                     "url_shortener/transport/",
+                     "url_shortener/jobs",
+                     "url_shortener/admin/"},
+                    {"CommandRegistry",
+                     "CommandRequest",
+                     "ICommandClient",
+                     "ArgSpec",
+                     "JobRunner",
+                     "execute("});
 }
 
 // The redirect response is byte-identical whether the application router was

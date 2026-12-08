@@ -1,7 +1,7 @@
 #define BOOST_TEST_MODULE admin_export_job_registry
-#include <boost/test/unit_test.hpp>
-
 #include <string>
+
+#include <boost/test/unit_test.hpp>
 
 #include "url_shortener/admin/http/export_job_registry.hpp"
 #include "url_shortener/commands/command_descriptor.hpp"
@@ -19,14 +19,14 @@ using url_shortener::admin::TerminalAuditGuard;
 //   (so the route answers one uniform 404, no existence oracle); the table
 //   evicts oldest-first at k_max_entries (T-219/T-230); and the three-state
 //   terminal-audit latch writes the completion/failure row exactly once per job
-//   and only AFTER a successful append — a failed append leaves it un-claimed so
-//   the next read retries (D4, close-review L1).
+//   and only AFTER a successful append — a failed append leaves it un-claimed
+//   so the next read retries (D4, close-review L1).
 // Boundaries: empty id ignored, read vs write required permission, Admin vs
 //   User role, owner vs foreign principal, eviction over the retention cap,
 //   claim vs concurrent-writing vs already-written latch states, failed-append
 //   retry, stray/double settle, and the RAII TerminalAuditGuard settling the
-//   latch (revert on an unmarked/false destruction, `written` on marked-true) so
-//   a throw between claim and append never pins the latch (close-review N2).
+//   latch (revert on an unmarked/false destruction, `written` on marked-true)
+//   so a throw between claim and append never pins the latch (close-review N2).
 // On failure first check: export_job_registry.cpp (authorize principal/role
 //   logic, record eviction order, beginTerminalAudit/settleTerminalAudit latch,
 //   TerminalAuditGuard destructor in export_job_registry.hpp).
@@ -129,7 +129,8 @@ BOOST_AUTO_TEST_CASE(terminal_audit_latch_fires_once_after_success)
     BOOST_TEST((registry.beginTerminalAudit("j-aud", &again)
                 == TerminalAuditClaim::writing));
     BOOST_TEST(again == "unchanged");
-    // Settle on a successful append: the row is now durable, later polls skip it.
+    // Settle on a successful append: the row is now durable, later polls skip
+    // it.
     registry.settleTerminalAudit("j-aud", true);
     BOOST_TEST((registry.beginTerminalAudit("j-aud", &again)
                 == TerminalAuditClaim::already_written));
@@ -191,7 +192,8 @@ BOOST_AUTO_TEST_CASE(guard_settles_written_when_marked_appended)
     // On the normal path the guard carries the append's success to the latch:
     // markAppended(true) advances `writing -> written`, so later polls skip it.
     ExportJobRegistry registry;
-    registry.record("j-guard-ok", "export.analytics", Permission::read, "alice");
+    registry.record(
+        "j-guard-ok", "export.analytics", Permission::read, "alice");
     std::string command;
     BOOST_TEST((registry.beginTerminalAudit("j-guard-ok", &command)
                 == TerminalAuditClaim::claimed));
@@ -206,8 +208,8 @@ BOOST_AUTO_TEST_CASE(guard_settles_written_when_marked_appended)
 
 BOOST_AUTO_TEST_CASE(guard_marked_false_reverts_for_retry)
 {
-    // A reported append failure (markAppended(false)) reverts the latch, matching
-    // the explicit settleTerminalAudit(false) L1 behaviour.
+    // A reported append failure (markAppended(false)) reverts the latch,
+    // matching the explicit settleTerminalAudit(false) L1 behaviour.
     ExportJobRegistry registry;
     registry.record("j-guard-f", "export.events", Permission::write, "alice");
     std::string command;
@@ -232,7 +234,7 @@ BOOST_AUTO_TEST_CASE(settle_is_noop_unless_mid_write)
     registry.settleTerminalAudit("j-s", true);
     BOOST_TEST((registry.beginTerminalAudit("j-s", &command)
                 == TerminalAuditClaim::claimed));
-    registry.settleTerminalAudit("j-s", true);   // -> written
+    registry.settleTerminalAudit("j-s", true);  // -> written
     // A second settle after `written` cannot revert it.
     registry.settleTerminalAudit("j-s", false);
     BOOST_TEST((registry.beginTerminalAudit("j-s", &command)
@@ -247,8 +249,10 @@ BOOST_AUTO_TEST_CASE(table_evicts_oldest_first_at_capacity)
     ExportJobRegistry registry;
     const std::size_t cap = ExportJobRegistry::k_max_entries;
     for (std::size_t i = 0; i < cap + 10; ++i) {
-        registry.record("j-" + std::to_string(i), "export.analytics",
-                        Permission::read, "alice");
+        registry.record("j-" + std::to_string(i),
+                        "export.analytics",
+                        Permission::read,
+                        "alice");
     }
     BOOST_TEST(registry.size() == cap);
     // The 10 oldest ids were evicted -> denied.
@@ -257,7 +261,7 @@ BOOST_AUTO_TEST_CASE(table_evicts_oldest_first_at_capacity)
     BOOST_TEST((registry.authorize("j-9", ControlSet::Admin, "alice")
                 == ExportResultAccess::denied));
     // A recent id is still present.
-    BOOST_TEST((registry.authorize("j-" + std::to_string(cap + 9),
-                                   ControlSet::Admin, "alice")
+    BOOST_TEST((registry.authorize(
+                    "j-" + std::to_string(cap + 9), ControlSet::Admin, "alice")
                 == ExportResultAccess::allowed));
 }

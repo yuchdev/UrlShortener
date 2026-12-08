@@ -1,10 +1,10 @@
 #define BOOST_TEST_MODULE admin_db_lock_contained_test
-#include <boost/test/unit_test.hpp>
-
 #include <chrono>
 #include <filesystem>
 #include <optional>
 #include <string>
+
+#include <boost/test/unit_test.hpp>
 
 #if defined(__unix__) || defined(__APPLE__)
 #    include <unistd.h>
@@ -40,9 +40,10 @@
 // request dispatch boundary, never abort the process. With a second connection
 // holding a RESERVED write lock, the admin store's writes time out and SOCI
 // throws; the boundary must turn that into a fixed, value-free `503` that leaks
-// no DB path / exception text, the admin thread must survive, session validation
-// must FAIL CLOSED (not authenticated / 503, never authenticated), and once the
-// lock is released the very next login must succeed on the same live server.
+// no DB path / exception text, the admin thread must survive, session
+// validation must FAIL CLOSED (not authenticated / 503, never authenticated),
+// and once the lock is released the very next login must succeed on the same
+// live server.
 //
 // Boundaries: unlocked (200) vs. locked (503); login (write) vs. session
 // validation (write); lock held vs. released. On failure first check the
@@ -65,19 +66,21 @@ namespace
 // `acc` (and its io_context) go out of scope at return; the caller rebinds that
 // same port on the AdminHttpServer moments later.
 //
-// Port-reuse race (earlier review item): there IS a window between this acceptor
-// closing and the server rebinding the number in which another process could
-// grab the freed port (and, on the same host, a lingering TIME_WAIT socket could
-// make the rebind fail without SO_REUSEADDR). This is accepted ONLY because the
-// test binds loopback on a developer/CI host moments later; it must not be
-// copied into production port selection, where a kernel-assigned port (bind to
-// 0) held open for the socket's whole lifetime is the correct pattern. Using a
-// concrete known port here is a deliberate trade so the Host allowlist
+// Port-reuse race (earlier review item): there IS a window between this
+// acceptor closing and the server rebinding the number in which another process
+// could grab the freed port (and, on the same host, a lingering TIME_WAIT
+// socket could make the rebind fail without SO_REUSEADDR). This is accepted
+// ONLY because the test binds loopback on a developer/CI host moments later; it
+// must not be copied into production port selection, where a kernel-assigned
+// port (bind to 0) held open for the socket's whole lifetime is the correct
+// pattern. Using a concrete known port here is a deliberate trade so the Host
+// allowlist
 // (`127.0.0.1:<port>`) and the bound socket agree.
 std::uint16_t free_loopback_port()
 {
     net::io_context ioc;
-    tcp::acceptor acc(ioc, tcp::endpoint(net::ip::make_address("127.0.0.1"), 0));
+    tcp::acceptor acc(ioc,
+                      tcp::endpoint(net::ip::make_address("127.0.0.1"), 0));
     return acc.local_endpoint().port();
 }
 
@@ -127,15 +130,15 @@ struct Stack
         // (SOCI throws) instead of waiting the production 5s.
         db << "PRAGMA busy_timeout = 300";
         createSchema(db);
-        users.createUser("admin", hasher.hashPassword("secret"),
-                         ControlSet::Admin);
+        users.createUser(
+            "admin", hasher.hashPassword("secret"), ControlSet::Admin);
         config.admin.csrf_key =
             "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
         config.admin.bind_address = "127.0.0.1";
         // A concrete loopback port (not 0) so the Host allowlist
-        // (`127.0.0.1:<port>`), the request Host header, and the bound socket all
-        // agree — a successful authenticated round-trip over the real listener
-        // needs the Host to be admitted (DNS-rebinding gate, R3).
+        // (`127.0.0.1:<port>`), the request Host header, and the bound socket
+        // all agree — a successful authenticated round-trip over the real
+        // listener needs the Host to be admitted (DNS-rebinding gate, R3).
         config.admin.port = free_loopback_port();
         composition::CommandRuntimeOptions opts;
         opts.admin = admin::AdminRuntimeServices {&broker};
@@ -223,7 +226,7 @@ BOOST_AUTO_TEST_CASE(admin_db_lock_is_contained_as_503_and_server_survives)
 #if defined(__unix__) || defined(__APPLE__)
                    + std::to_string(::getpid())
 #endif
-          );
+        );
     fs::remove_all(dir);
     fs::create_directories(dir);
     const std::string db_file = (dir / "admin_auth.db").string();
@@ -234,7 +237,8 @@ BOOST_AUTO_TEST_CASE(admin_db_lock_is_contained_as_503_and_server_survives)
     const std::uint16_t port = server.boundPort();
     BOOST_REQUIRE(port != 0);
 
-    // 1. Baseline: with no lock held, a login succeeds (200) and yields a token.
+    // 1. Baseline: with no lock held, a login succeeds (200) and yields a
+    // token.
     const std::string ok_raw = http_roundtrip(port, login_request(port));
     BOOST_TEST(status_of(ok_raw) == 200);
     const std::string token = cookie_token(ok_raw);
@@ -268,8 +272,9 @@ BOOST_AUTO_TEST_CASE(admin_db_lock_is_contained_as_503_and_server_survives)
     // 4. Session validation under the lock FAILS CLOSED: an authenticated /me
     //    (the validation path does a write) is contained as 503 — never a
     //    200/authenticated response.
-    const std::string me = "GET /admin/api/v1/auth/me HTTP/1.1\r\nHost: "
-                           "127.0.0.1:"
+    const std::string me =
+        "GET /admin/api/v1/auth/me HTTP/1.1\r\nHost: "
+        "127.0.0.1:"
         + std::to_string(port) + "\r\nCookie: admin_session=" + token
         + "\r\nConnection: close\r\n\r\n";
     const std::string locked_me = http_roundtrip(port, me);
@@ -277,7 +282,8 @@ BOOST_AUTO_TEST_CASE(admin_db_lock_is_contained_as_503_and_server_survives)
     BOOST_TEST(locked_me.find("\"username\"") == std::string::npos);
 
     // 5. Release the lock; the SAME live server must now serve the next login
-    //    successfully — proving the admin thread survived every contained throw.
+    //    successfully — proving the admin thread survived every contained
+    //    throw.
     lock_conn << "ROLLBACK";
     const std::string recovered = http_roundtrip(port, login_request(port));
     BOOST_TEST(status_of(recovered) == 200);
@@ -299,7 +305,7 @@ BOOST_AUTO_TEST_CASE(oversized_login_body_is_refused_while_reading)
 #if defined(__unix__) || defined(__APPLE__)
                    + std::to_string(::getpid())
 #endif
-          );
+        );
     fs::remove_all(dir);
     fs::create_directories(dir);
     const std::string db_file = (dir / "admin_auth.db").string();

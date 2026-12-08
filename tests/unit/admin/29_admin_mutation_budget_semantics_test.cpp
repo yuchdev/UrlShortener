@@ -1,11 +1,10 @@
 #define BOOST_TEST_MODULE admin_mutation_budget_semantics_test
-#include <boost/test/unit_test.hpp>
-
 #include <chrono>
 #include <optional>
 #include <string>
 
 #include <boost/beast/http.hpp>
+#include <boost/test/unit_test.hpp>
 
 #include "url_shortener/admin/http/admin_command_endpoints.hpp"
 #include "url_shortener/admin/http/admin_list_route.hpp"
@@ -55,10 +54,12 @@ commands::CommandDescriptor updateCmd()
     enabled.name = "enabled";
     enabled.type = ArgType::boolean;
     d.args = {slug, enabled};
-    d.handler = [](commands::CommandContext&, const commands::ArgsView& a) {
+    d.handler = [](commands::CommandContext&, const commands::ArgsView& a)
+    {
         commands::CommandResult r;
         r.audit_target = a.get_string("slug").value_or("");
-        r.result_json = "{\"slug\":\"" + a.get_string("slug").value_or("") + "\"}";
+        r.result_json =
+            "{\"slug\":\"" + a.get_string("slug").value_or("") + "\"}";
         return r;
     };
     return d;
@@ -76,7 +77,8 @@ commands::CommandDescriptor readCmd()
     slug.type = ArgType::string;
     slug.required = true;
     d.args = {slug};
-    d.handler = [](commands::CommandContext&, const commands::ArgsView&) {
+    d.handler = [](commands::CommandContext&, const commands::ArgsView&)
+    {
         commands::CommandResult r;
         r.result_json = "{\"ok\":true}";
         return r;
@@ -152,8 +154,8 @@ BOOST_AUTO_TEST_CASE(zero_budget_disables_the_throttle)
     auto ep = f.build();
     for (int i = 0; i < 100; ++i) {
         auto r = f.patch("abc");
-        const auto res = ep.dispatch(r, f.config, false, f.caller(ControlSet::Admin),
-                                     "s1");
+        const auto res =
+            ep.dispatch(r, f.config, false, f.caller(ControlSet::Admin), "s1");
         BOOST_REQUIRE(res.has_value());
         BOOST_REQUIRE_EQUAL(res->result_int(), 200);
     }
@@ -171,11 +173,12 @@ BOOST_AUTO_TEST_CASE(denied_attempts_consume_the_mutation_budget)
     const auto ro = f.caller(ControlSet::User);
 
     auto r1 = f.patch("abc");
-    BOOST_REQUIRE_EQUAL(ep.dispatch(r1, f.config, false, ro, "s1")->result_int(),
-                        403);  // not_authorized
+    BOOST_REQUIRE_EQUAL(
+        ep.dispatch(r1, f.config, false, ro, "s1")->result_int(),
+        403);  // not_authorized
     auto r2 = f.patch("abc");
-    BOOST_REQUIRE_EQUAL(ep.dispatch(r2, f.config, false, ro, "s1")->result_int(),
-                        403);
+    BOOST_REQUIRE_EQUAL(
+        ep.dispatch(r2, f.config, false, ro, "s1")->result_int(), 403);
     // Third attempt is throttled, not dispatched (so no third audit row).
     auto r3 = f.patch("abc");
     const auto third = ep.dispatch(r3, f.config, false, ro, "s1");
@@ -199,16 +202,16 @@ BOOST_AUTO_TEST_CASE(window_resets_after_elapsing)
     const auto admin = f.caller(ControlSet::Admin);
 
     auto r1 = f.patch("abc");
-    BOOST_REQUIRE_EQUAL(ep.dispatch(r1, f.config, false, admin, "s1")->result_int(),
-                        200);
+    BOOST_REQUIRE_EQUAL(
+        ep.dispatch(r1, f.config, false, admin, "s1")->result_int(), 200);
     auto r2 = f.patch("abc");
-    BOOST_REQUIRE_EQUAL(ep.dispatch(r2, f.config, false, admin, "s1")->result_int(),
-                        429);
+    BOOST_REQUIRE_EQUAL(
+        ep.dispatch(r2, f.config, false, admin, "s1")->result_int(), 429);
     // Advance past the window; the budget refills.
     f.clock.advance(std::chrono::seconds(61));
     auto r3 = f.patch("abc");
-    BOOST_REQUIRE_EQUAL(ep.dispatch(r3, f.config, false, admin, "s1")->result_int(),
-                        200);
+    BOOST_REQUIRE_EQUAL(
+        ep.dispatch(r3, f.config, false, admin, "s1")->result_int(), 200);
 }
 
 // The read and mutation budgets are independent: exhausting the read budget
@@ -226,18 +229,18 @@ BOOST_AUTO_TEST_CASE(read_and_mutation_budgets_are_independent)
 
     // Exhaust the read budget.
     auto g1 = f.get("abc");
-    BOOST_REQUIRE_EQUAL(ep.dispatch(g1, f.config, false, admin, "s1")->result_int(),
-                        200);
+    BOOST_REQUIRE_EQUAL(
+        ep.dispatch(g1, f.config, false, admin, "s1")->result_int(), 200);
     auto g2 = f.get("abc");
-    BOOST_REQUIRE_EQUAL(ep.dispatch(g2, f.config, false, admin, "s1")->result_int(),
-                        429);
+    BOOST_REQUIRE_EQUAL(
+        ep.dispatch(g2, f.config, false, admin, "s1")->result_int(), 429);
     // A mutation still succeeds despite the read budget being spent.
     auto p1 = f.patch("abc");
-    BOOST_REQUIRE_EQUAL(ep.dispatch(p1, f.config, false, admin, "s1")->result_int(),
-                        200);
+    BOOST_REQUIRE_EQUAL(
+        ep.dispatch(p1, f.config, false, admin, "s1")->result_int(), 200);
     // Now the mutation budget is spent too; a read is still throttled on its
     // own (already-exhausted) budget, confirming the two are separate counters.
     auto p2 = f.patch("abc");
-    BOOST_REQUIRE_EQUAL(ep.dispatch(p2, f.config, false, admin, "s1")->result_int(),
-                        429);
+    BOOST_REQUIRE_EQUAL(
+        ep.dispatch(p2, f.config, false, admin, "s1")->result_int(), 429);
 }

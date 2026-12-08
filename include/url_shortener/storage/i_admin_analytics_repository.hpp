@@ -102,12 +102,12 @@ struct RiskCounts
  * @brief Per-slug identity and risk counts for one admin-analytics list page
  * (ADR 0004 §7, Task 04.0/02 requirement 2).
  *
- * Returned, keyed by slug, from @ref IAdminAnalyticsRepository::perSlugCounts so
- * the `analytics.links` enriched list computes every row's distinct-visitor /
- * risk figures in **one** batched call rather than N per-row reads (threat model
- * T-154). Every field reads `0` until the public tracking endpoint (Tasks
- * 05.0/06.0) populates `tracking_event`/identity tables; the SQL adapter returns
- * the zero-state until migration `007_admin_identity` lands.
+ * Returned, keyed by slug, from @ref IAdminAnalyticsRepository::perSlugCounts
+ * so the `analytics.links` enriched list computes every row's distinct-visitor
+ * / risk figures in **one** batched call rather than N per-row reads (threat
+ * model T-154). Every field reads `0` until the public tracking endpoint (Tasks
+ * 05.0/06.0) populates `tracking_event`/identity tables; the SQL adapter
+ * returns the zero-state until migration `007_admin_identity` lands.
  */
 struct SlugIdentityCounts
 {
@@ -130,14 +130,15 @@ struct SlugIdentityCounts
 };
 
 /**
- * @brief One masked associated-visitor summary for a link (ADR 0004 §11, amended
- * Task 05.0).
+ * @brief One masked associated-visitor summary for a link (ADR 0004 §11,
+ * amended Task 05.0).
  *
  * Carries **only** the opaque per-visitor **surrogate id** and coarse fields —
  * never a hash (`visitor_id_hash` is a server-side join key, T-168) and never a
  * raw client id or IP. The shape is fixed so the frontend (subtask 03) can bind
- * against it; it stays an empty page until Tasks 05.0/06.0 populate the identity
- * tables. `analytics.link_visitors` is **Admin-only** (a visitor traversal).
+ * against it; it stays an empty page until Tasks 05.0/06.0 populate the
+ * identity tables. `analytics.link_visitors` is **Admin-only** (a visitor
+ * traversal).
  */
 struct VisitorSummary
 {
@@ -267,11 +268,11 @@ public:
      * 05.0/06.0 wire the real check.
      *
      * The out-param/return split deliberately distinguishes a genuine
-     * `available == false` (return `true`, @p out set to `false`) from a backend
-     * failure (return `false`), so the service can report `available:false`
-     * without conflating the two. A backend failure on this read must not fail
-     * the whole overview: the service treats `false` here as "unavailable" and
-     * logs once (ADR 0004 §12 / Task 03.0 review item 1).
+     * `available == false` (return `true`, @p out set to `false`) from a
+     * backend failure (return `false`), so the service can report
+     * `available:false` without conflating the two. A backend failure on this
+     * read must not fail the whole overview: the service treats `false` here as
+     * "unavailable" and logs once (ADR 0004 §12 / Task 03.0 review item 1).
      *
      * @param[out] out Receives the availability flag on success; must be
      * non-null. Left unmodified on failure.
@@ -288,14 +289,15 @@ public:
      *
      * Backs the `analytics.links` enriched list: it is called once per request
      * with the page's slugs, so a row's `unique_visitors`/`unique_ips`/
-     * `unique_fingerprints`/`suspicious_pct` figures cost no per-row query and no
-     * second whole-store scan. The real join over
-     * `tracking_event`/`visitor_profile`/`fingerprint`/`ip_address` restricted to
+     * `unique_fingerprints`/`suspicious_pct` figures cost no per-row query and
+     * no second whole-store scan. The real join over
+     * `tracking_event`/`visitor_profile`/`fingerprint`/`ip_address` restricted
+     * to
      * @p slugs (a bound-parameter `IN`/`GROUP BY`) is filled in by Tasks
      * 05.0/06.0; until then every slug reads the **zero-state**.
      *
-     * @param range The window/scope to count over (its `slug`/`link_id` scope is
-     * ignored here — the per-slug grouping is keyed by @p slugs).
+     * @param range The window/scope to count over (its `slug`/`link_id` scope
+     * is ignored here — the per-slug grouping is keyed by @p slugs).
      * @param slugs The page's slugs to count for; may be empty (then @p out is
      * cleared and the call succeeds).
      * @param[out] out Receives one @ref SlugIdentityCounts per requested slug
@@ -321,11 +323,12 @@ public:
      * carries the top-level `tracking.available` flag so a console can tell the
      * empty page apart from "no visitors".
      *
-     * @param range The window/scope; @ref AnalyticsRange::slug is the exact slug.
+     * @param range The window/scope; @ref AnalyticsRange::slug is the exact
+     * slug.
      * @param offset Number of leading visitor rows to skip.
      * @param limit Maximum visitor rows to return (the caller clamps it).
-     * @param[out] out Receives the page on success; cleared then filled. Must be
-     * non-null. Left unmodified on failure.
+     * @param[out] out Receives the page on success; cleared then filled. Must
+     * be non-null. Left unmodified on failure.
      * @param[out] error If non-null and the call fails, receives the reason.
      * @return `true` on success (including the empty zero-state); `false` on a
      * backend failure or when @p out is null.

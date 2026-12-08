@@ -1,7 +1,7 @@
-#include "url_shortener/storage/inmemory/in_memory_visitor_profile_repository.hpp"
-
 #include <algorithm>
 #include <utility>
+
+#include "url_shortener/storage/inmemory/in_memory_visitor_profile_repository.hpp"
 
 namespace url_shortener
 {
@@ -78,29 +78,33 @@ bool InMemoryVisitorProfileRepository::List(const VisitorListQuery& query,
     std::vector<VisitorProfileRecord> matched;
     matched.reserve(m_profiles_.size());
     for (const VisitorProfileRecord& row : m_profiles_) {
-        if (!query.risk_level.empty() && row.current_risk_level != query.risk_level) {
+        if (!query.risk_level.empty()
+            && row.current_risk_level != query.risk_level)
+        {
             continue;
         }
         matched.push_back(row);
     }
 
-    std::stable_sort(matched.begin(), matched.end(),
-                     [&](const VisitorProfileRecord& a,
-                         const VisitorProfileRecord& b)
-                     {
-                         const bool less = lessBy(a, b, query.sort_by);
-                         const bool greater = lessBy(b, a, query.sort_by);
-                         if (less == greater) {
-                             // Equal on the sort key: stable tie-break by id.
-                             return a.id < b.id;
-                         }
-                         return query.descending ? greater : less;
-                     });
+    std::stable_sort(
+        matched.begin(),
+        matched.end(),
+        [&](const VisitorProfileRecord& a, const VisitorProfileRecord& b)
+        {
+            const bool less = lessBy(a, b, query.sort_by);
+            const bool greater = lessBy(b, a, query.sort_by);
+            if (less == greater) {
+                // Equal on the sort key: stable tie-break by id.
+                return a.id < b.id;
+            }
+            return query.descending ? greater : less;
+        });
 
     out->items.clear();
     out->total = static_cast<std::uint64_t>(matched.size());
     for (std::size_t i = query.offset;
-         i < matched.size() && out->items.size() < query.limit; ++i)
+         i < matched.size() && out->items.size() < query.limit;
+         ++i)
     {
         out->items.push_back(matched[i]);
     }
@@ -151,7 +155,8 @@ bool InMemoryVisitorProfileRepository::ListRelated(const std::string& id,
             }
             out->total = static_cast<std::uint64_t>(it->second.size());
             for (std::size_t i = offset;
-                 i < it->second.size() && out->fingerprints.size() < limit; ++i)
+                 i < it->second.size() && out->fingerprints.size() < limit;
+                 ++i)
             {
                 out->fingerprints.push_back(it->second[i]);
             }
@@ -164,7 +169,8 @@ bool InMemoryVisitorProfileRepository::ListRelated(const std::string& id,
             }
             out->total = static_cast<std::uint64_t>(it->second.size());
             for (std::size_t i = offset;
-                 i < it->second.size() && out->ips.size() < limit; ++i)
+                 i < it->second.size() && out->ips.size() < limit;
+                 ++i)
             {
                 out->ips.push_back(it->second[i]);
             }
@@ -177,7 +183,8 @@ bool InMemoryVisitorProfileRepository::ListRelated(const std::string& id,
             }
             out->total = static_cast<std::uint64_t>(it->second.size());
             for (std::size_t i = offset;
-                 i < it->second.size() && out->events.size() < limit; ++i)
+                 i < it->second.size() && out->events.size() < limit;
+                 ++i)
             {
                 out->events.push_back(it->second[i]);
             }

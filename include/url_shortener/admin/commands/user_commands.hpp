@@ -17,8 +17,8 @@ namespace admin
  * args the admin list adapter emits from the wire `page`/`page_size`/`sort_by`/
  * `sort_direction`. Result `{items:[user-summary],offset,limit,total}` where a
  * user-summary is `{username,role,status,created_at,last_login_at?}` and never
- * carries a password hash, the opaque id, or any credential. Registered **only**
- * into the admin runtime, so it never appears in the public catalog or
+ * carries a password hash, the opaque id, or any credential. Registered
+ * **only** into the admin runtime, so it never appears in the public catalog or
  * `command.list` of any other transport.
  * @param service The user-management service the handler delegates to; borrowed
  * by reference and must outlive the registry the descriptor is added to.
@@ -87,7 +87,8 @@ commands::CommandDescriptor makeUserResetPasswordDescriptor(
     UserManagementService& service);
 
 /**
- * @brief Builds the `user.set_role` command descriptor (Task 07.0, T-186/T-196).
+ * @brief Builds the `user.set_role` command descriptor (Task 07.0,
+ * T-186/T-196).
  *
  * `manage_users`, `sync`, mutating. Args (closed set): `username`, `role`
  * (strict enum `admin`\|`read-only`). Refuses demoting the last active Admin

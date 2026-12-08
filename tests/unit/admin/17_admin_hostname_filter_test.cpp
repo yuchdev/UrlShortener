@@ -1,10 +1,9 @@
 #define BOOST_TEST_MODULE admin_hostname_filter_test
-#include <boost/test/unit_test.hpp>
-
 #include <string>
 #include <vector>
 
 #include <boost/beast/http.hpp>
+#include <boost/test/unit_test.hpp>
 
 #include "url_shortener/admin/query/admin_filter_parser.hpp"
 #include "url_shortener/core/config.hpp"
@@ -13,14 +12,15 @@
 // Test type: unit (hostname-token validation for the domain filters).
 // Scenario: target_domain and referrer_domain are validated as DNS hostnames,
 // not arbitrary free text (review follow-up item 2): case-insensitive
-// [A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?, no consecutive dots, each label
+// [A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?, no consecutive dots, each
+// label
 // <= 63, no leading/trailing hyphen per label; a valid value is normalised to
 // lower case before forwarding.
 // Boundaries: at/just-beyond each rule - empty, leading/trailing dot, `..`,
 // leading/trailing hyphen label, 63- vs 64-char label, total 253 vs 254 bytes,
 // underscore/space/control bytes; and the lowercasing of a mixed-case host.
-// On failure first check: isHostnameValue and AdminFilter::parse (host_fields) in
-// admin_filter_parser.cpp.
+// On failure first check: isHostnameValue and AdminFilter::parse (host_fields)
+// in admin_filter_parser.cpp.
 
 namespace bhttp = boost::beast::http;
 using url_shortener::admin::AdminFilter;
@@ -32,8 +32,8 @@ namespace
 
 bhttp::request<bhttp::string_body> makeReq()
 {
-    bhttp::request<bhttp::string_body> r {bhttp::verb::get,
-                                          "/admin/api/v1/url-pairs", 11};
+    bhttp::request<bhttp::string_body> r {
+        bhttp::verb::get, "/admin/api/v1/url-pairs", 11};
     r.set(bhttp::field::host, "127.0.0.1:9000");
     return r;
 }
@@ -50,8 +50,8 @@ Parsed run(const std::vector<query_param>& params)
     ::ServerConfig config;
     const auto req = makeReq();
     Parsed out;
-    out.ok = AdminFilter::parse(params, req, config, false, &out.filter,
-                                &out.error);
+    out.ok =
+        AdminFilter::parse(params, req, config, false, &out.filter, &out.error);
     return out;
 }
 
@@ -74,14 +74,14 @@ BOOST_AUTO_TEST_CASE(accepts_valid_hostnames)
 
 BOOST_AUTO_TEST_CASE(rejects_malformed_hostnames)
 {
-    BOOST_TEST(!isHostnameValue(""));             // empty
-    BOOST_TEST(!isHostnameValue(".example.com")); // leading dot
-    BOOST_TEST(!isHostnameValue("example.com.")); // trailing dot
-    BOOST_TEST(!isHostnameValue("a..b"));         // consecutive dots
-    BOOST_TEST(!isHostnameValue("-example.com")); // leading hyphen label
-    BOOST_TEST(!isHostnameValue("example-.com")); // trailing hyphen label
-    BOOST_TEST(!isHostnameValue("exa_mple.com")); // underscore
-    BOOST_TEST(!isHostnameValue("exa mple.com")); // space
+    BOOST_TEST(!isHostnameValue(""));  // empty
+    BOOST_TEST(!isHostnameValue(".example.com"));  // leading dot
+    BOOST_TEST(!isHostnameValue("example.com."));  // trailing dot
+    BOOST_TEST(!isHostnameValue("a..b"));  // consecutive dots
+    BOOST_TEST(!isHostnameValue("-example.com"));  // leading hyphen label
+    BOOST_TEST(!isHostnameValue("example-.com"));  // trailing hyphen label
+    BOOST_TEST(!isHostnameValue("exa_mple.com"));  // underscore
+    BOOST_TEST(!isHostnameValue("exa mple.com"));  // space
     BOOST_TEST(!isHostnameValue("exam%70le.com"));  // percent
     BOOST_TEST(!isHostnameValue(label(64) + ".com"));  // 64-char label
     std::string ctrl = "a";

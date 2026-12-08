@@ -7,18 +7,17 @@
  * `sanitize_for_terminal` before width fitting (threat model T-110); the screen
  * renders only the deserialized struct and issues no other command (T-126).
  */
-#include "url_shortener/tui/screens/settings_screen.hpp"
-
 #include <cstdint>
 #include <memory>
 #include <string>
 #include <utility>
 #include <vector>
 
+#include "url_shortener/tui/screens/settings_screen.hpp"
+
 #include <ftxui/component/component.hpp>
 #include <ftxui/component/event.hpp>
 #include <ftxui/dom/elements.hpp>
-
 #include <url_shortener/commands/envelope.hpp>
 #include <url_shortener/tui/async_caller.hpp>
 #include <url_shortener/tui/keymap.hpp>
@@ -78,7 +77,8 @@ std::string field_cell(const std::string& label,
 }
 
 /// The header row: `Version <v>` on the left and `Read-only session <yes|no>`
-/// on the right. The version is server data (sanitized); the rest is fixed text.
+/// on the right. The version is server data (sanitized); the rest is fixed
+/// text.
 ftxui::Element header_row(const SettingsModel& model, const Theme& theme)
 {
     using namespace ftxui;
@@ -104,15 +104,13 @@ ftxui::Element columns_row(const SettingsModel& model, const Theme& theme)
     const ShortenerConfig& cfg = info.shortener;
 
     std::string metadata = info.metadata;
-    if (info.persistent)
-    {
+    if (info.persistent) {
         metadata += "  (persistent)";
     }
 
-    const std::string expiry =
-        cfg.default_expiry_seconds
-            ? std::to_string(*cfg.default_expiry_seconds) + " s"
-            : std::string("never");
+    const std::string expiry = cfg.default_expiry_seconds
+        ? std::to_string(*cfg.default_expiry_seconds) + " s"
+        : std::string("never");
 
     Element left = vbox({
         text(pad_to_width("Backend", k_left_col))
@@ -128,16 +126,26 @@ ftxui::Element columns_row(const SettingsModel& model, const Theme& theme)
             | to_decorator(theme.header_row),
         text(field_cell("base domain", cfg.base_domain, 22, 21, k_right_col)),
         text(field_cell("generated slug length",
-                        std::to_string(cfg.generated_slug_length), 22, 21,
+                        std::to_string(cfg.generated_slug_length),
+                        22,
+                        21,
                         k_right_col)),
-        text(field_cell("default redirect type", cfg.default_redirect_type, 22,
-                        21, k_right_col)),
+        text(field_cell("default redirect type",
+                        cfg.default_redirect_type,
+                        22,
+                        21,
+                        k_right_col)),
         text(field_cell("default expiry", expiry, 22, 21, k_right_col)),
         text(field_cell("allow private targets",
-                        bool_word(cfg.allow_private_targets), 22, 21,
+                        bool_word(cfg.allow_private_targets),
+                        22,
+                        21,
                         k_right_col)),
-        text(field_cell("analytics enabled", bool_word(cfg.analytics_enabled),
-                        22, 21, k_right_col)),
+        text(field_cell("analytics enabled",
+                        bool_word(cfg.analytics_enabled),
+                        22,
+                        21,
+                        k_right_col)),
     });
 
     return hbox({std::move(left), std::move(right)});
@@ -149,20 +157,20 @@ ftxui::Element hardening_rows(const SettingsModel& model, const Theme& theme)
 {
     using namespace ftxui;
     const ShortenerConfig& cfg = model.info().shortener;
-    const std::string body = std::to_string(cfg.max_request_body_bytes)
-        + " bytes";
-    const std::string target = std::to_string(cfg.max_request_target_length)
-        + " chars";
-    const std::string id_len = std::to_string(cfg.request_id_max_length)
-        + " chars";
+    const std::string body =
+        std::to_string(cfg.max_request_body_bytes) + " bytes";
+    const std::string target =
+        std::to_string(cfg.max_request_target_length) + " chars";
+    const std::string id_len =
+        std::to_string(cfg.request_id_max_length) + " chars";
 
     return vbox({
         text(pad_to_width("Request hardening", k_inner_width))
             | to_decorator(theme.header_row),
         text(field_cell("max request body", body, 22, 14, 40)
              + field_cell("max request target", target, 20, 14, 38)),
-        text(field_cell("max request id length", id_len, 24, 20,
-                        k_inner_width)),
+        text(
+            field_cell("max request id length", id_len, 24, 20, k_inner_width)),
     });
 }
 
@@ -196,14 +204,15 @@ ftxui::Element unavailable_body(const SettingsModel& model, const Theme& theme)
         sanitize_for_terminal(model.error_request_id()), k_inner_width - 14);
     return vbox({
         filler(),
-        hbox({filler(), text("Settings unavailable")
-                            | to_decorator(theme.error),
+        hbox({filler(),
+              text("Settings unavailable") | to_decorator(theme.error),
               filler()}),
         text(""),
         hbox({filler(), text(message), filler()}),
         hbox({filler(), text("request id: " + request_id), filler()}),
         text(""),
-        hbox({filler(), text("Press r to retry.") | to_decorator(theme.hint),
+        hbox({filler(),
+              text("Press r to retry.") | to_decorator(theme.hint),
               filler()}),
         filler(),
     });
@@ -237,18 +246,19 @@ public:
      * @param context The screen context; its `caller` and router are references
      * owned by @ref App that must outlive this screen (captured by reference).
      */
-    explicit SettingsScreen(ScreenContext& context) : m_context_(context)
+    explicit SettingsScreen(ScreenContext& context)
+        : m_context_(context)
     {
-        m_component_ = ftxui::CatchEvent(
-            ftxui::Renderer([this] { return render(); }),
-            [this](const ftxui::Event& event) {
-                if (event == ftxui::Event::Character("r"))
-                {
-                    refresh();
-                    return true;
-                }
-                return false;
-            });
+        m_component_ =
+            ftxui::CatchEvent(ftxui::Renderer([this] { return render(); }),
+                              [this](const ftxui::Event& event)
+                              {
+                                  if (event == ftxui::Event::Character("r")) {
+                                      refresh();
+                                      return true;
+                                  }
+                                  return false;
+                              });
     }
 
     ScreenId id() const override { return ScreenId::settings; }
@@ -267,8 +277,7 @@ private:
     /// stale response can never overwrite a newer one.
     void refresh()
     {
-        if (m_token_ != 0)
-        {
+        if (m_token_ != 0) {
             m_context_.caller.cancel(m_token_);
         }
         // The handler captures `this`: the screen outlives the AsyncCaller
@@ -277,7 +286,8 @@ private:
         // (T-120), so the raw capture cannot run against a dead screen.
         m_token_ = m_context_.caller.submit(
             m_model_.refresh_request([this] { return m_ids_.next(); }),
-            [this](const commands::CommandResponse& response) {
+            [this](const commands::CommandResponse& response)
+            {
                 m_model_.apply(response);
                 m_token_ = 0;
             });
@@ -291,23 +301,21 @@ private:
         const Theme& theme = theme_for(m_context_.options.theme);
 
         Element body;
-        switch (m_model_.state())
-        {
-        case PanelState::ready:
-            body = ready_body(m_model_, theme);
-            break;
-        case PanelState::unavailable:
-            body = unavailable_body(m_model_, theme);
-            break;
-        case PanelState::loading:
-        default:
-            body = loading_body(theme);
-            break;
+        switch (m_model_.state()) {
+            case PanelState::ready:
+                body = ready_body(m_model_, theme);
+                break;
+            case PanelState::unavailable:
+                body = unavailable_body(m_model_, theme);
+                break;
+            case PanelState::loading:
+            default:
+                body = loading_body(theme);
+                break;
         }
 
         Element win = window(text(" Settings "), std::move(body));
-        if (theme.ascii_only)
-        {
+        if (theme.ascii_only) {
             win = ascii_filter(std::move(win));
         }
         return win;
@@ -320,7 +328,8 @@ private:
     ///< thread.
     SettingsModel m_model_;
 
-    ///< Source of correlation ids for the `system.info` calls this screen makes.
+    ///< Source of correlation ids for the `system.info` calls this screen
+    ///< makes.
     RequestIdGenerator m_ids_;
 
     ///< Token of the in-flight `system.info` call; `0` when none is pending.

@@ -1,10 +1,10 @@
 #define BOOST_TEST_MODULE admin_analytics_service_guards_test
-#include <boost/test/unit_test.hpp>
-
 #include <chrono>
 #include <cstdint>
 #include <string>
 #include <vector>
+
+#include <boost/test/unit_test.hpp>
 
 #include "url_shortener/admin/service/admin_analytics_service.hpp"
 #include "url_shortener/analytics/aggregate_query.hpp"
@@ -49,9 +49,10 @@ struct FakeClickRepo final : public analytics::IClickEventRepository
         return true;
     }
 
-    bool GetAggregateStats(const analytics::AggregateQuery& /*query*/,
-                           analytics::AggregateStats* out,
-                           analytics::AnalyticsError* /*error*/ = nullptr) override
+    bool GetAggregateStats(
+        const analytics::AggregateQuery& /*query*/,
+        analytics::AggregateStats* out,
+        analytics::AnalyticsError* /*error*/ = nullptr) override
     {
         if (out == nullptr) {
             return false;
@@ -60,8 +61,9 @@ struct FakeClickRepo final : public analytics::IClickEventRepository
         return true;
     }
 
-    bool DeleteOlderThan(analytics::Timestamp /*cutoff*/,
-                         analytics::AnalyticsError* /*error*/ = nullptr) override
+    bool DeleteOlderThan(
+        analytics::Timestamp /*cutoff*/,
+        analytics::AnalyticsError* /*error*/ = nullptr) override
     {
         return true;
     }

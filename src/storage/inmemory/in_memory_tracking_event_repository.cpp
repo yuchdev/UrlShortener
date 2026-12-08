@@ -1,6 +1,6 @@
-#include "url_shortener/storage/inmemory/in_memory_tracking_event_repository.hpp"
-
 #include <set>
+
+#include "url_shortener/storage/inmemory/in_memory_tracking_event_repository.hpp"
 
 #include "url_shortener/storage/identity_id.hpp"
 
@@ -49,8 +49,8 @@ bool InMemoryTrackingEventRepository::PerSlugCounts(
     }
 
     // Per-slug distinct sets + totals, scoped to the half-open range (Task 06.0
-    // defect 6: the figures must follow the requested window). `to <= 0` means an
-    // unbounded upper edge. Exact counts (no suppression).
+    // defect 6: the figures must follow the requested window). `to <= 0` means
+    // an unbounded upper edge. Exact counts (no suppression).
     struct Accum
     {
         std::set<std::string> visitors;
@@ -91,7 +91,8 @@ bool InMemoryTrackingEventRepository::PerSlugCounts(
         SlugIdentityCounts c;
         const auto it = accum.find(slug);
         if (it != accum.end()) {
-            c.unique_visitors = static_cast<std::uint64_t>(it->second.visitors.size());
+            c.unique_visitors =
+                static_cast<std::uint64_t>(it->second.visitors.size());
             c.unique_ips = static_cast<std::uint64_t>(it->second.ips.size());
             c.unique_fingerprints =
                 static_cast<std::uint64_t>(it->second.fingerprints.size());

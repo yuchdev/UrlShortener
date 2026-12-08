@@ -1,9 +1,9 @@
-#include "url_shortener/admin/service/admin_audit_retention_job.hpp"
-
 #include <chrono>
 #include <string>
 #include <utility>
 #include <vector>
+
+#include "url_shortener/admin/service/admin_audit_retention_job.hpp"
 
 #include "url_shortener/admin/service/persistent_audit_sink.hpp"
 #include "url_shortener/security/auth_audit_log_repository.hpp"
@@ -55,8 +55,8 @@ AdminAuditRetentionJob::~AdminAuditRetentionJob()
 }
 
 bool AdminAuditRetentionJob::drainTrail(
-    const std::function<bool(std::int64_t, std::size_t, std::size_t*,
-                             std::string*)>& deleter,
+    const std::function<
+        bool(std::int64_t, std::size_t, std::size_t*, std::string*)>& deleter,
     std::int64_t cutoff,
     std::size_t* total) noexcept
 {
@@ -119,18 +119,20 @@ AdminAuditRetentionResult AdminAuditRetentionJob::Run() noexcept
     // serialized with appends).
     storage::IAdminAuditRepository* admin_trail = &admin_trail_;
     result.admin_error = !drainTrail(
-        [admin_trail](std::int64_t c, std::size_t n, std::size_t* d,
-                      std::string* e)
+        [admin_trail](
+            std::int64_t c, std::size_t n, std::size_t* d, std::string* e)
         { return admin_trail->deleteOlderThan(c, n, d, e); },
-        cutoff, &result.admin_deleted);
+        cutoff,
+        &result.admin_deleted);
 
     // auth_audit_log trail (retention-dedicated session).
     AuthAuditLogRepository* auth_trail = &auth_trail_;
     result.auth_error = !drainTrail(
-        [auth_trail](std::int64_t c, std::size_t n, std::size_t* d,
-                     std::string* e)
+        [auth_trail](
+            std::int64_t c, std::size_t n, std::size_t* d, std::string* e)
         { return auth_trail->deleteOlderThan(c, n, d, e); },
-        cutoff, &result.auth_deleted);
+        cutoff,
+        &result.auth_deleted);
 
     // One summary row per trail, ONLY when that trail actually deleted rows, so
     // an idle system never grows the trail.

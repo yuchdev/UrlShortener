@@ -1,7 +1,7 @@
 #define BOOST_TEST_MODULE admin_fingerprint_risk_reasons
-#include <boost/test/unit_test.hpp>
-
 #include <string>
+
+#include <boost/test/unit_test.hpp>
 
 #include "url_shortener/admin/commands/admin_command_registration.hpp"
 #include "url_shortener/commands/command_registry.hpp"
@@ -9,12 +9,14 @@
 #include "url_shortener/security/control_set.hpp"
 #include "url_shortener/storage/inmemory/in_memory_fingerprint_repository.hpp"
 
-// Test type: unit (the `fingerprint.get` reason projection — Task 06.0 defect 1).
-// Scenario: a fingerprint stored with risk-reason codes returns them verbatim in
+// Test type: unit (the `fingerprint.get` reason projection — Task 06.0 defect
+// 1). Scenario: a fingerprint stored with risk-reason codes returns them
+// verbatim in
 //   `risk_reasons[]` (the handler previously wrote a literal empty array); a
-//   fingerprint with no reasons still returns the key as an empty array (T-185);
-//   the codes ride the record from the repository, never a hash.
-// Boundaries: a scored fingerprint (non-empty reasons), an unscored one (empty),
+//   fingerprint with no reasons still returns the key as an empty array
+//   (T-185); the codes ride the record from the repository, never a hash.
+// Boundaries: a scored fingerprint (non-empty reasons), an unscored one
+// (empty),
 //   reason order preserved as stored.
 // On failure first check: handle_fp_get in identity_commands.cpp and the
 //   current_risk_reasons read in the fingerprint repositories.
@@ -67,7 +69,8 @@ FingerprintRecord scored(std::vector<std::string> reasons)
     return f;
 }
 
-// CommandRegistry is non-copyable/non-movable, so it is built in place and held.
+// CommandRegistry is non-copyable/non-movable, so it is built in place and
+// held.
 struct Registry
 {
     CommandRegistry registry;
@@ -76,7 +79,8 @@ struct Registry
     {
         url_shortener::admin::AdminRuntimeServices services;
         services.fingerprints = &repo;
-        url_shortener::admin::registerAdminCommands(registry, services, nullptr);
+        url_shortener::admin::registerAdminCommands(
+            registry, services, nullptr);
     }
 };
 
@@ -87,16 +91,15 @@ BOOST_AUTO_TEST_CASE(scored_fingerprint_returns_its_reasons)
 {
     InMemoryFingerprintRepository repo;
     repo.setFingerprints({scored({"bad_bot_detected",
-                                   "many_fingerprints_from_same_ip",
-                                   "fingerprint_regeneration_burst"})});
+                                  "many_fingerprints_from_same_ip",
+                                  "fingerprint_regeneration_burst"})});
     Registry reg(repo);
 
     const CommandResponse res = get(reg.registry, k_id);
     BOOST_REQUIRE(res.ok);
-    BOOST_TEST(res.result_json.find(
-                   "\"risk_reasons\":[\"bad_bot_detected\","
-                   "\"many_fingerprints_from_same_ip\","
-                   "\"fingerprint_regeneration_burst\"]")
+    BOOST_TEST(res.result_json.find("\"risk_reasons\":[\"bad_bot_detected\","
+                                    "\"many_fingerprints_from_same_ip\","
+                                    "\"fingerprint_regeneration_burst\"]")
                != std::string::npos);
     // The reasons ride the record; no hash column ever surfaces.
     BOOST_TEST(res.result_json.find("_hash") == std::string::npos);
@@ -111,5 +114,6 @@ BOOST_AUTO_TEST_CASE(unscored_fingerprint_returns_empty_array)
 
     const CommandResponse res = get(reg.registry, k_id);
     BOOST_REQUIRE(res.ok);
-    BOOST_TEST(res.result_json.find("\"risk_reasons\":[]") != std::string::npos);
+    BOOST_TEST(res.result_json.find("\"risk_reasons\":[]")
+               != std::string::npos);
 }

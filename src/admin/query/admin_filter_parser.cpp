@@ -1,8 +1,8 @@
-#include "url_shortener/admin/query/admin_filter_parser.hpp"
-
 #include <cctype>
 #include <optional>
 #include <string>
+
+#include "url_shortener/admin/query/admin_filter_parser.hpp"
 
 #include "admin_query_internal.hpp"
 
@@ -132,10 +132,19 @@ bool isHostnameValue(const std::string& value)
 
 const std::vector<std::string>& adminFilterNames()
 {
-    static const std::vector<std::string> k_names = {
-        "short_code", "target_domain", "status", "tag", "campaign", "q",
-        "visitor_profile_id", "fingerprint_id", "ip_id", "referrer_domain",
-        "risk_level", "status_code", "provider"};
+    static const std::vector<std::string> k_names = {"short_code",
+                                                     "target_domain",
+                                                     "status",
+                                                     "tag",
+                                                     "campaign",
+                                                     "q",
+                                                     "visitor_profile_id",
+                                                     "fingerprint_id",
+                                                     "ip_id",
+                                                     "referrer_domain",
+                                                     "risk_level",
+                                                     "status_code",
+                                                     "provider"};
     return k_names;
 }
 
@@ -219,7 +228,7 @@ bool AdminFilter::parse(const std::vector<http::query_param>& params,
     struct IdField
     {
         const char* name;
-        std::optional<std::string> AdminFilter::*member;
+        std::optional<std::string> AdminFilter::* member;
     };
     const IdField id_fields[] = {
         {"short_code", &AdminFilter::short_code},
@@ -228,10 +237,13 @@ bool AdminFilter::parse(const std::vector<http::query_param>& params,
         {"ip_id", &AdminFilter::ip_id},
     };
     for (const IdField& field : id_fields) {
-        if (const std::optional<std::string> raw = find_param(params, field.name))
+        if (const std::optional<std::string> raw =
+                find_param(params, field.name))
         {
             if (!isIdValue(*raw)) {
-                *error = invalid(req, config, is_tls,
+                *error = invalid(req,
+                                 config,
+                                 is_tls,
                                  std::string(field.name) + " is malformed");
                 return false;
             }
@@ -244,17 +256,20 @@ bool AdminFilter::parse(const std::vector<http::query_param>& params,
     struct HostField
     {
         const char* name;
-        std::optional<std::string> AdminFilter::*member;
+        std::optional<std::string> AdminFilter::* member;
     };
     const HostField host_fields[] = {
         {"target_domain", &AdminFilter::target_domain},
         {"referrer_domain", &AdminFilter::referrer_domain},
     };
     for (const HostField& field : host_fields) {
-        if (const std::optional<std::string> raw = find_param(params, field.name))
+        if (const std::optional<std::string> raw =
+                find_param(params, field.name))
         {
             if (!isHostnameValue(*raw)) {
-                *error = invalid(req, config, is_tls,
+                *error = invalid(req,
+                                 config,
+                                 is_tls,
                                  std::string(field.name) + " is malformed");
                 return false;
             }
@@ -266,7 +281,7 @@ bool AdminFilter::parse(const std::vector<http::query_param>& params,
     struct TextField
     {
         const char* name;
-        std::optional<std::string> AdminFilter::*member;
+        std::optional<std::string> AdminFilter::* member;
     };
     const TextField text_fields[] = {
         {"status", &AdminFilter::status},
@@ -276,10 +291,13 @@ bool AdminFilter::parse(const std::vector<http::query_param>& params,
         {"risk_level", &AdminFilter::risk_level},
     };
     for (const TextField& field : text_fields) {
-        if (const std::optional<std::string> raw = find_param(params, field.name))
+        if (const std::optional<std::string> raw =
+                find_param(params, field.name))
         {
             if (!isFreeTextValue(*raw)) {
-                *error = invalid(req, config, is_tls,
+                *error = invalid(req,
+                                 config,
+                                 is_tls,
                                  std::string(field.name) + " is malformed");
                 return false;
             }
@@ -288,7 +306,8 @@ bool AdminFilter::parse(const std::vector<http::query_param>& params,
     }
 
     // status_code: 1..3 ASCII digits (the command enforces 100..599).
-    if (const std::optional<std::string> raw = find_param(params, "status_code"))
+    if (const std::optional<std::string> raw =
+            find_param(params, "status_code"))
     {
         if (!is_status_code_value(*raw)) {
             *error = invalid(req, config, is_tls, "status_code is malformed");

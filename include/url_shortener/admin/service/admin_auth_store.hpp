@@ -44,13 +44,14 @@ public:
  *  - restricts a **newly created** DB file (and its `-wal`/`-shm`/`-journal`
  *    siblings) to `0600`, never widening an operator's pre-existing file.
  *
- * The `admin_audit_log` table is created by `SqlAdminAuditRepository` (opened on
- * the same path), following the self-bootstrapping repository convention.
+ * The `admin_audit_log` table is created by `SqlAdminAuditRepository` (opened
+ * on the same path), following the self-bootstrapping repository convention.
  *
- * The first-admin CLI and the server both construct an `AdminAuthStore` from the
- * same `AdminConfig::data_dir`, so they resolve the identical store.
+ * The first-admin CLI and the server both construct an `AdminAuthStore` from
+ * the same `AdminConfig::data_dir`, so they resolve the identical store.
  *
- * Lifetime: owns the SOCI session; the `security/` repositories constructed over
+ * Lifetime: owns the SOCI session; the `security/` repositories constructed
+ * over
  * @ref session must not outlive this object.
  */
 class AdminAuthStore

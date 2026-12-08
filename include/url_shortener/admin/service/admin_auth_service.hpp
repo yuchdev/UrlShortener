@@ -69,8 +69,8 @@ struct LoginOutcome
     ///< (a non-`none`, non-over-limit `RateLimitError`), so the attempt is
     ///< refused fail-closed BEFORE any credential check (close-review R2-L3).
     ///< @ref ok is then `false` and no session is issued; the transport renders
-    ///< a fixed `503 busy` identical whether or not the password was correct, so
-    ///< lock/backend contention can never make brute force cheaper (no free,
+    ///< a fixed `503 busy` identical whether or not the password was correct,
+    ///< so lock/backend contention can never make brute force cheaper (no free,
     ///< uncounted guess and no credential-validity oracle).
     bool busy = false;
 
@@ -93,7 +93,8 @@ struct LoginOutcome
  * @brief Pre-bump view of a validated admin session for the middleware.
  *
  * Carries the identity plus the *pre-bump* `last_used_at` the middleware needs
- * to enforce idle timeout (threat model T-130). Populated only when @ref active.
+ * to enforce idle timeout (threat model T-130). Populated only when @ref
+ * active.
  */
 struct SessionView
 {
@@ -176,9 +177,9 @@ public:
      * fail-closed with @ref LoginOutcome::busy, again before any credential
      * check, so lock/backend contention can never make brute force cheaper
      * (close-review R2-L3). On a verified login returns @ref LoginOutcome::ok
-     * with a freshly minted raw token (the server never reads an incoming cookie
-     * on this path, T-134/R6). On a failed login returns an indistinguishable
-     * non-ok outcome. Never logs the password or raw token.
+     * with a freshly minted raw token (the server never reads an incoming
+     * cookie on this path, T-134/R6). On a failed login returns an
+     * indistinguishable non-ok outcome. Never logs the password or raw token.
      * @param peer Opaque peer label (e.g. a hashed/coarse address) used only as
      * a throttle-key dimension; never an authorization input.
      * @param username The submitted username.

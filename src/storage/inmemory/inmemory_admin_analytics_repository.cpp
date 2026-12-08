@@ -1,8 +1,8 @@
-#include "url_shortener/storage/inmemory/inmemory_admin_analytics_repository.hpp"
-
 #include <algorithm>
 #include <mutex>
 #include <utility>
+
+#include "url_shortener/storage/inmemory/inmemory_admin_analytics_repository.hpp"
 
 namespace url_shortener
 {
@@ -75,8 +75,8 @@ bool InMemoryAdminAnalyticsRepository::suspiciousSeries(
     return true;
 }
 
-bool InMemoryAdminAnalyticsRepository::isTrackingAvailable(bool* out,
-                                                           std::string* /*error*/)
+bool InMemoryAdminAnalyticsRepository::isTrackingAvailable(
+    bool* out, std::string* /*error*/)
 {
     if (out == nullptr) {
         return false;
@@ -136,15 +136,14 @@ bool InMemoryAdminAnalyticsRepository::linkVisitors(const AnalyticsRange& range,
     // registry's ArgSpec gate, mirroring the SQL adapter's clamp.
     constexpr std::size_t k_max_link_visitors_limit = 500;
     // 0 keeps the page default of 50, exactly as the SQL adapter does.
-    const std::size_t effective_limit =
-        (limit == 0)
-            ? std::size_t {50}
-            : std::min<std::size_t>(limit, k_max_link_visitors_limit);
+    const std::size_t effective_limit = (limit == 0)
+        ? std::size_t {50}
+        : std::min<std::size_t>(limit, k_max_link_visitors_limit);
     std::scoped_lock lock(m_mutex_);
     out->items.clear();
     out->total = static_cast<std::uint64_t>(m_visitors_.size());
-    for (std::size_t i = offset; i < m_visitors_.size()
-                                 && out->items.size() < effective_limit;
+    for (std::size_t i = offset;
+         i < m_visitors_.size() && out->items.size() < effective_limit;
          ++i)
     {
         out->items.push_back(m_visitors_[i]);

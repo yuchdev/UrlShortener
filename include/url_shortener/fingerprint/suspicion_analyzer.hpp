@@ -16,12 +16,12 @@ namespace fingerprint
  * @brief The explicit, caller-assembled input the suspicion analyzer scores
  * (subtask 02).
  *
- * The analyzer performs **no** repository or clock access of its own — the write
- * pipeline (subtask 06) reads the stores once and fills every field, so the
- * analyzer stays deterministic and unit-testable with no backend. All stored
- * counters are the values **before** this event. No raw IP is ever present
- * (only the coarse network string); the user-agent is transient (used only for
- * the client-hint rule, never stored).
+ * The analyzer performs **no** repository or clock access of its own — the
+ * write pipeline (subtask 06) reads the stores once and fills every field, so
+ * the analyzer stays deterministic and unit-testable with no backend. All
+ * stored counters are the values **before** this event. No raw IP is ever
+ * present (only the coarse network string); the user-agent is transient (used
+ * only for the client-hint rule, never stored).
  */
 struct SuspicionContext
 {
@@ -104,21 +104,22 @@ struct SuspicionResult
  * no randomness, no wall-clock dependence — identical inputs always produce
  * identical output. It runs for **every** fingerprint regardless of provider
  * (including `noop`/`thumbmark`, which carry fewer signals and lower
- * confidence). Rule evaluation (which reasons apply) lives here; point summation
- * and the level mapping live in @ref RiskScore (each independently testable).
+ * confidence). Rule evaluation (which reasons apply) lives here; point
+ * summation and the level mapping live in @ref RiskScore (each independently
+ * testable).
  *
- * **Unverified-identity cap (D1 / T-204, binding; close-review H2).** The cap is
- * keyed on VERIFICATION, never the provider label. Any identity that was not
+ * **Unverified-identity cap (D1 / T-204, binding; close-review H2).** The cap
+ * is keyed on VERIFICATION, never the provider label. Any identity that was not
  * genuinely server-verified — `noop`, `thumbmark`, AND a client-asserted
  * `fingerprint_pro` carrying `pro_verified == false` — is unverified: no single
  * client-asserted signal alone may raise the level to `critical`. A `critical`
  * outcome on unverified identity requires at least one server-observed
- * corroborating reason (@ref is_server_observed); with none present the level is
- * clamped to `high`. Only a genuinely verified `fingerprint_pro` result
- * (@ref ClientFingerprintEnvelope::pro_verified `== true`, never this milestone)
- * is exempt. Client-asserted provider-signal rules still contribute points and
- * reasons but cannot by themselves cross the `critical` threshold. The score
- * itself is never clamped; only the level.
+ * corroborating reason (@ref is_server_observed); with none present the level
+ * is clamped to `high`. Only a genuinely verified `fingerprint_pro` result
+ * (@ref ClientFingerprintEnvelope::pro_verified `== true`, never this
+ * milestone) is exempt. Client-asserted provider-signal rules still contribute
+ * points and reasons but cannot by themselves cross the `critical` threshold.
+ * The score itself is never clamped; only the level.
  *
  * Stateless after construction and thread-safe.
  */

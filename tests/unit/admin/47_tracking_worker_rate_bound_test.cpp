@@ -7,15 +7,15 @@
 // cause, without reproducing its timing-sensitive flood:
 //
 //  1. write-rate bound (the actual starvation cause): a full (sustained-load)
-//     batch must yield the single-writer lock for at least k_min_contended_yield
-//     between batches, NO MATTER how small the configured flush_interval is, so
-//     a backlog cannot be drained back-to-back and starve the shared
-//     admin_auth.db (admin login would then wait out its 5s busy_timeout and
-//     throw). This is pinned deterministically as a pure function of the
-//     yield-interval policy (`contended_batch_yields_at_least_the_minimum`); the
-//     earlier wall-clock "saturated queue" case was removed as flaky — it
-//     sampled real time with a tolerance and proved nothing the deterministic
-//     case does not already pin.
+//     batch must yield the single-writer lock for at least
+//     k_min_contended_yield between batches, NO MATTER how small the configured
+//     flush_interval is, so a backlog cannot be drained back-to-back and starve
+//     the shared admin_auth.db (admin login would then wait out its 5s
+//     busy_timeout and throw). This is pinned deterministically as a pure
+//     function of the yield-interval policy
+//     (`contended_batch_yields_at_least_the_minimum`); the earlier wall-clock
+//     "saturated queue" case was removed as flaky — it sampled real time with a
+//     tolerance and proved nothing the deterministic case does not already pin.
 //  2. thread containment (why the thrown error became a crash): an unexpected
 //     exception from a storage write must be contained at the item boundary and
 //     counted as a dropped backend failure - it must never escape the worker
@@ -35,7 +35,6 @@
 #include <vector>
 
 #include <boost/test/unit_test.hpp>
-
 #include <url_shortener/analytics/identity_hasher.hpp>
 #include <url_shortener/core/clock.hpp>
 #include <url_shortener/fingerprint/fingerprint_normalizer.hpp>
@@ -88,15 +87,19 @@ public:
         }
         return true;
     }
-    bool HasVisitorFingerprintEvent(const std::string&, const std::string&,
-                                    bool* out, std::string*) override
+    bool HasVisitorFingerprintEvent(const std::string&,
+                                    const std::string&,
+                                    bool* out,
+                                    std::string*) override
     {
         if (out != nullptr) {
             *out = false;
         }
         return true;
     }
-    bool HasVisitorIpEvent(const std::string&, const std::string&, bool* out,
+    bool HasVisitorIpEvent(const std::string&,
+                           const std::string&,
+                           bool* out,
                            std::string*) override
     {
         if (out != nullptr) {
@@ -128,8 +131,9 @@ BOOST_AUTO_TEST_CASE(contended_batch_yields_at_least_the_minimum)
     using worker_t = tracking::TrackingIngestWorker;
     const long long min_ms = worker_t::k_min_contended_yield.count();
 
-    // Full batch (sustained load) + tiny configured interval -> clamped up to the
-    // minimum, so a 5 ms (or 1 ms) flush interval can never starve admin login.
+    // Full batch (sustained load) + tiny configured interval -> clamped up to
+    // the minimum, so a 5 ms (or 1 ms) flush interval can never starve admin
+    // login.
     BOOST_TEST(worker_t::next_wait_interval(milliseconds(5), true).count()
                == min_ms);
     BOOST_TEST(worker_t::next_wait_interval(milliseconds(1), true).count()
@@ -172,14 +176,23 @@ BOOST_AUTO_TEST_CASE(unexpected_write_exception_is_contained)
     ManualClock clock {std::chrono::system_clock::from_time_t(1700000000)};
     tracking::BoundedTrackingQueue queue {8};
 
-    queue.try_enqueue(makeItem("live", "thumbmark",
+    queue.try_enqueue(makeItem("live",
+                               "thumbmark",
                                makePayload("fp-vis-1", "fp-print-1"),
                                "203.0.113.5"));
 
-    tracking::TrackingIngestWorker worker {
-        queue,  visitors,   fingerprints, ips,   events,
-        hasher, normalizer, analyzer,     links, clock,
-        /*batch_size=*/4, std::chrono::milliseconds(5)};
+    tracking::TrackingIngestWorker worker {queue,
+                                           visitors,
+                                           fingerprints,
+                                           ips,
+                                           events,
+                                           hasher,
+                                           normalizer,
+                                           analyzer,
+                                           links,
+                                           clock,
+                                           /*batch_size=*/4,
+                                           std::chrono::milliseconds(5)};
 
     // flush_once runs on this thread; a throw from Insert must not propagate.
     BOOST_CHECK_NO_THROW(worker.flush_once());

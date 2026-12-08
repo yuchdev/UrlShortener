@@ -1,11 +1,10 @@
 #define BOOST_TEST_MODULE admin_listener_threading_test
-#include <boost/test/unit_test.hpp>
-
 #include <chrono>
 #include <optional>
 #include <string>
 
 #include <boost/asio.hpp>
+#include <boost/test/unit_test.hpp>
 #include <soci/soci.h>
 #include <soci/sqlite3/soci-sqlite3.h>
 
@@ -147,7 +146,8 @@ BOOST_AUTO_TEST_CASE(admin_acceptor_enforces_target_cap)
     const std::uint16_t port = server.boundPort();
     BOOST_REQUIRE(port != 0);
 
-    const std::string long_target = "/admin/api/v1/auth/" + std::string(40, 'a');
+    const std::string long_target =
+        "/admin/api/v1/auth/" + std::string(40, 'a');
     const std::string r414 = http_roundtrip(
         port,
         "GET " + long_target + " HTTP/1.1\r\nHost: 127.0.0.1:"

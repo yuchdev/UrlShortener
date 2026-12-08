@@ -1,7 +1,7 @@
 #define BOOST_TEST_MODULE admin_privacy_policy
-#include <boost/test/unit_test.hpp>
-
 #include <string>
+
+#include <boost/test/unit_test.hpp>
 
 #include "url_shortener/admin/service/privacy_policy.hpp"
 #include "url_shortener/core/config.hpp"

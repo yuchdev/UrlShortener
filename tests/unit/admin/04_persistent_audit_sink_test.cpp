@@ -1,8 +1,8 @@
 #define BOOST_TEST_MODULE admin_persistent_audit_sink_test
-#include <boost/test/unit_test.hpp>
-
 #include <string>
 #include <vector>
+
+#include <boost/test/unit_test.hpp>
 
 #include "url_shortener/admin/service/persistent_audit_sink.hpp"
 #include "url_shortener/commands/audit.hpp"
@@ -60,7 +60,9 @@ public:
         return false;
     }
 
-    bool deleteOlderThan(std::int64_t, std::size_t, std::size_t* deleted,
+    bool deleteOlderThan(std::int64_t,
+                         std::size_t,
+                         std::size_t* deleted,
                          std::string*) override
     {
         if (deleted != nullptr) {
@@ -116,7 +118,8 @@ BOOST_AUTO_TEST_CASE(maps_command_record_exactly_once)
 }
 
 // The supplied argument NAMES (never values) are written to metadata_json as a
-// sorted JSON array, so a disable is distinguishable from a tag edit (ruling a).
+// sorted JSON array, so a disable is distinguishable from a tag edit (ruling
+// a).
 BOOST_AUTO_TEST_CASE(command_record_metadata_carries_field_names)
 {
     FakeAuditRepo repo;
@@ -226,8 +229,8 @@ BOOST_AUTO_TEST_CASE(bounded_event_is_deduped_per_window)
     BOOST_TEST(repo.rows.size() == 3U);
 }
 
-// Review item 11: the dedup map is capped (k_dedup_cap == 4096) and flushed when
-// exceeded, so a flood of many DISTINCT keys cannot grow it unboundedly or
+// Review item 11: the dedup map is capped (k_dedup_cap == 4096) and flushed
+// when exceeded, so a flood of many DISTINCT keys cannot grow it unboundedly or
 // throw. Observable proof of the flush: a key emitted before the cap is reached
 // emits AGAIN in the same window after the clear, which is impossible if its
 // bucket were still remembered.
@@ -255,8 +258,9 @@ BOOST_AUTO_TEST_CASE(bounded_event_dedup_map_is_capped_and_flushes)
     });
     BOOST_TEST(repo.rows.size() == static_cast<std::size_t>(n));
 
-    // "peer-0" was remembered at i == 0, then dropped by a later flush; it emits
-    // again now in the same window -> proves the map was bounded, not retained.
+    // "peer-0" was remembered at i == 0, then dropped by a later flush; it
+    // emits again now in the same window -> proves the map was bounded, not
+    // retained.
     const std::size_t before = repo.rows.size();
     sink.recordTransportEventBounded(row, "peer-0", 60);
     BOOST_TEST(repo.rows.size() == before + 1);

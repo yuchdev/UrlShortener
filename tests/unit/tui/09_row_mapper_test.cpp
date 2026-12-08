@@ -5,7 +5,6 @@
 #include <vector>
 
 #include <boost/test/unit_test.hpp>
-
 #include <url_shortener/tui/row_mapper.hpp>
 #include <url_shortener/tui/table_model.hpp>
 
@@ -15,8 +14,8 @@ using url_shortener::tui::rows_from_result;
 namespace
 {
 
-const std::vector<std::string> link_columns = {"slug", "target_url",
-                                               "stats.total_redirects"};
+const std::vector<std::string> link_columns = {
+    "slug", "target_url", "stats.total_redirects"};
 
 }  // namespace
 
@@ -47,8 +46,9 @@ BOOST_AUTO_TEST_CASE(maps_link_list_with_nested_and_missing_fields)
     BOOST_TEST(page->rows[2][2] == "-");  // no stats object at all
 
     BOOST_REQUIRE(page->raw_rows.size() == 3u);
-    BOOST_TEST(page->raw_rows[2] ==
-               R"({"slug":"promo","target_url":"https://shop.example.com/promo"})");
+    BOOST_TEST(
+        page->raw_rows[2]
+        == R"({"slug":"promo","target_url":"https://shop.example.com/promo"})");
 }
 
 // ---------------------------------------------------------------------------
@@ -115,8 +115,8 @@ BOOST_AUTO_TEST_CASE(total_defaults_to_element_count)
 // ---------------------------------------------------------------------------
 BOOST_AUTO_TEST_CASE(malformed_json_returns_nullopt)
 {
-    BOOST_TEST(!rows_from_result(R"({"items":[)", link_columns, "items")
-                    .has_value());
+    BOOST_TEST(
+        !rows_from_result(R"({"items":[)", link_columns, "items").has_value());
     BOOST_TEST(!rows_from_result("not json at all", link_columns, "items")
                     .has_value());
     BOOST_TEST(

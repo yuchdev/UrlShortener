@@ -112,9 +112,9 @@ BOOST_AUTO_TEST_CASE(rejects_hostnames_and_garbage)
         parseConfig({"url_shortener", "--http-bind-address", "not-an-ip"}),
         std::invalid_argument);
     BOOST_CHECK_THROW(
-        parseConfig({"url_shortener", "--http-bind-address", "999.999.999.999"}),
+        parseConfig(
+            {"url_shortener", "--http-bind-address", "999.999.999.999"}),
         std::invalid_argument);
-    BOOST_CHECK_THROW(
-        parseConfig({"url_shortener", "--http-bind-address", ""}),
-        std::invalid_argument);
+    BOOST_CHECK_THROW(parseConfig({"url_shortener", "--http-bind-address", ""}),
+                      std::invalid_argument);
 }

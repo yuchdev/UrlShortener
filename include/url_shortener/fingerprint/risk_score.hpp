@@ -14,8 +14,9 @@ namespace fingerprint
  * (ADR 0004 §12; subtask 02).
  *
  * Derived from the summed @ref RiskScore total and the configured
- * @ref RiskThresholds; written server-side onto the `current_risk_level` columns
- * and the `tracking_event` row (never settable by any request field, T-180).
+ * @ref RiskThresholds; written server-side onto the `current_risk_level`
+ * columns and the `tracking_event` row (never settable by any request field,
+ * T-180).
  */
 enum class RiskLevel
 {
@@ -81,7 +82,8 @@ enum class RiskReason
     ///< IP for this visitor.
     many_fingerprints_from_same_ip,
 
-    ///< Server-observed: the same fingerprint/visitor seen from many coarse IPs.
+    ///< Server-observed: the same fingerprint/visitor seen from many coarse
+    ///< IPs.
     many_ips_for_same_fingerprint,
 
     ///< Server-observed: a burst of fingerprint-regeneration attempts.

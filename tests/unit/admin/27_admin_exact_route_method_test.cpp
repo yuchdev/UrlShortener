@@ -1,11 +1,10 @@
 #define BOOST_TEST_MODULE admin_exact_route_method_test
-#include <boost/test/unit_test.hpp>
-
 #include <chrono>
 #include <optional>
 #include <string>
 
 #include <boost/beast/http.hpp>
+#include <boost/test/unit_test.hpp>
 
 #include "url_shortener/admin/http/admin_command_endpoints.hpp"
 #include "url_shortener/admin/http/admin_list_route.hpp"
@@ -18,11 +17,10 @@
 // 04.0/02 ruling c).
 // Scenario: a wrong method on a known EXACT admin path answers 405 + Allow (it
 // previously fell through to 404, which only template shapes avoided); a wrong
-// method on a template path also answers 405 + Allow; an unregistered path still
-// yields std::nullopt (the router's 404).
-// Boundaries: POST on a GET-only exact path; DELETE on a GET+PATCH template
-// path; POST on an unregistered path.
-// On failure first check: AdminCommandEndpoints::dispatch in
+// method on a template path also answers 405 + Allow; an unregistered path
+// still yields std::nullopt (the router's 404). Boundaries: POST on a GET-only
+// exact path; DELETE on a GET+PATCH template path; POST on an unregistered
+// path. On failure first check: AdminCommandEndpoints::dispatch in
 // admin_command_endpoints.cpp (the exact-route allowlist collection).
 
 namespace bhttp = boost::beast::http;
@@ -39,7 +37,8 @@ commands::CommandDescriptor readCmd(const char* name)
     d.summary = "read";
     d.permission = commands::Permission::read;
     d.kind = commands::ExecutionKind::sync;
-    d.handler = [](commands::CommandContext&, const commands::ArgsView&) {
+    d.handler = [](commands::CommandContext&, const commands::ArgsView&)
+    {
         commands::CommandResult r;
         r.result_json = "{\"ok\":true}";
         return r;

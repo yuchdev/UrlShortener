@@ -1,8 +1,8 @@
-#include "url_shortener/tui/async_caller.hpp"
-
 #include <exception>
 #include <string>
 #include <utility>
+
+#include "url_shortener/tui/async_caller.hpp"
 
 #include <url_shortener/commands/error_codes.hpp>
 
@@ -18,8 +18,7 @@ AsyncCaller::AsyncCaller(ICommandClient& client,
 {
     const std::size_t count = workers == 0 ? 1 : workers;
     m_threads_.reserve(count);
-    for (std::size_t i = 0; i < count; ++i)
-    {
+    for (std::size_t i = 0; i < count; ++i) {
         m_threads_.emplace_back([this] { worker_loop(); });
     }
 }
@@ -36,10 +35,8 @@ AsyncCaller::~AsyncCaller()
         m_stopping_ = true;
     }
     m_cv_.notify_all();
-    for (std::thread& worker : m_threads_)
-    {
-        if (worker.joinable())
-        {
+    for (std::thread& worker : m_threads_) {
+        if (worker.joinable()) {
             worker.join();
         }
     }
@@ -60,19 +57,16 @@ CallToken AsyncCaller::submit(commands::CommandRequest request,
         // are counted identically and in_flight() still returns to 0.
         m_live_.insert(token);
         m_in_flight_.fetch_add(1, std::memory_order_acq_rel);
-        if (m_stopping_ || m_queue_.size() >= k_queue_capacity)
-        {
+        if (m_stopping_ || m_queue_.size() >= k_queue_capacity) {
             overflow = true;
         }
-        else
-        {
+        else {
             m_queue_.push_back(
                 work_item {token, std::move(request), std::move(on_done)});
         }
     }
 
-    if (overflow)
-    {
+    if (overflow) {
         commands::CommandResponse busy = commands::make_failure(
             request.id,
             commands::make_error(commands::CommandErrorCode::busy,
@@ -91,8 +85,7 @@ void AsyncCaller::cancel(CallToken token)
     // Only record a cancellation for a token that is still outstanding;
     // cancelling an unknown or already-delivered token is a true no-op and
     // never leaks an entry into the cancel set (T-121).
-    if (m_live_.count(token) > 0)
-    {
+    if (m_live_.count(token) > 0) {
         m_cancelled_.insert(token);
     }
 }
@@ -110,8 +103,7 @@ std::size_t AsyncCaller::tracked_cancellations() const
 
 void AsyncCaller::worker_loop()
 {
-    for (;;)
-    {
+    for (;;) {
         work_item item;
         {
             std::unique_lock<std::mutex> lock(m_mutex_);
@@ -119,8 +111,7 @@ void AsyncCaller::worker_loop()
                        [this] { return m_stopping_ || !m_queue_.empty(); });
             // On stop, drop any still-queued requests and exit promptly; their
             // handlers never run (teardown contract).
-            if (m_stopping_)
-            {
+            if (m_stopping_) {
                 return;
             }
             item = std::move(m_queue_.front());
@@ -128,12 +119,9 @@ void AsyncCaller::worker_loop()
         }
 
         commands::CommandResponse response;
-        try
-        {
+        try {
             response = m_client_.call(item.request);
-        }
-        catch (...)
-        {
+        } catch (...) {
             // A throwing client becomes a well-formed internal error so the
             // handler always sees a valid envelope (implementation step 2).
             response = commands::make_failure(
@@ -153,13 +141,15 @@ void AsyncCaller::post_completion(CallToken token,
 {
     std::shared_ptr<std::atomic<bool>> alive = m_alive_;
     m_poster_.post(
-        [this, alive, token, resp = std::move(resp),
+        [this,
+         alive,
+         token,
+         resp = std::move(resp),
          on_done = std::move(on_done)]() mutable
         {
             // Guard first: if the caller was destroyed before this task was
             // drained, touching any member would be a use-after-free (T-120).
-            if (!alive->load())
-            {
+            if (!alive->load()) {
                 return;
             }
             deliver(token, resp, on_done);
@@ -177,8 +167,7 @@ void AsyncCaller::deliver(CallToken token,
         // from both sets so neither can leak (T-121).
         m_live_.erase(token);
         auto it = m_cancelled_.find(token);
-        if (it != m_cancelled_.end())
-        {
+        if (it != m_cancelled_.end()) {
             m_cancelled_.erase(it);
             cancelled = true;
         }
@@ -186,8 +175,7 @@ void AsyncCaller::deliver(CallToken token,
 
     m_in_flight_.fetch_sub(1, std::memory_order_acq_rel);
 
-    if (!cancelled && on_done)
-    {
+    if (!cancelled && on_done) {
         on_done(resp);
     }
 }

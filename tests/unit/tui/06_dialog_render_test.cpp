@@ -5,11 +5,9 @@
 #include <vector>
 
 #include <boost/test/unit_test.hpp>
-
 #include <ftxui/component/component_base.hpp>
 #include <ftxui/component/event.hpp>
 #include <ftxui/dom/elements.hpp>
-
 #include <url_shortener/commands/envelope.hpp>
 #include <url_shortener/commands/error_codes.hpp>
 #include <url_shortener/core/clock.hpp>
@@ -31,17 +29,17 @@
  * Scenario: the confirm delete box (Delete disabled) and a yes_no box match
  *           their goldens; an error toast and its [d]etails view match theirs;
  *           the dialog component ignores Enter until the typed slug matches,
- *           submits once it does, and cancels on Esc; and a hostile raw envelope
- *           never reaches the toast grid (T-110).
- * Boundaries: Delete disabled vs enabled; Enter before vs after a token match.
- * On failure first check: whether a render sink stopped calling
- *           `sanitize_for_terminal`, or the submit guard in `confirm_dialog`.
+ *           submits once it does, and cancels on Esc; and a hostile raw
+ * envelope never reaches the toast grid (T-110). Boundaries: Delete disabled vs
+ * enabled; Enter before vs after a token match. On failure first check: whether
+ * a render sink stopped calling `sanitize_for_terminal`, or the submit guard in
+ * `confirm_dialog`.
  */
 
+using url_shortener::tui::confirm_dialog;
 using url_shortener::tui::ConfirmKind;
 using url_shortener::tui::ConfirmModel;
 using url_shortener::tui::ConfirmRequest;
-using url_shortener::tui::confirm_dialog;
 using url_shortener::tui::render_confirm;
 using url_shortener::tui::render_toasts;
 using url_shortener::tui::theme_for;
@@ -82,9 +80,10 @@ ConfirmRequest yes_no_request()
 
 Toast error_toast()
 {
-    const cmd::CommandResponse r = cmd::make_failure(
-        "c-42", cmd::make_error(cmd::CommandErrorCode::slug_conflict,
-                                "slug \"docs\" already exists."));
+    const cmd::CommandResponse r =
+        cmd::make_failure("c-42",
+                          cmd::make_error(cmd::CommandErrorCode::slug_conflict,
+                                          "slug \"docs\" already exists."));
     return toast_from_response("link.create", "c-42", r);
 }
 
@@ -92,15 +91,12 @@ std::vector<std::string> split(const std::string& text)
 {
     std::vector<std::string> lines;
     std::string line;
-    for (char c : text)
-    {
-        if (c == '\n')
-        {
+    for (char c : text) {
+        if (c == '\n') {
             lines.push_back(line);
             line.clear();
         }
-        else
-        {
+        else {
             line += c;
         }
     }
@@ -116,9 +112,8 @@ std::vector<std::string> split(const std::string& text)
 BOOST_AUTO_TEST_CASE(confirm_delete_matches_golden)
 {
     ConfirmModel model(delete_request());
-    const std::string actual =
-        render_to_text(render_confirm(model, theme_for(ThemeName::dark)), 80,
-                       24);
+    const std::string actual = render_to_text(
+        render_confirm(model, theme_for(ThemeName::dark)), 80, 24);
     assert_matches_golden(actual, "d10_confirm_delete_80x24.txt");
 }
 
@@ -128,9 +123,8 @@ BOOST_AUTO_TEST_CASE(confirm_delete_matches_golden)
 BOOST_AUTO_TEST_CASE(confirm_yes_no_matches_golden)
 {
     ConfirmModel model(yes_no_request());
-    const std::string actual =
-        render_to_text(render_confirm(model, theme_for(ThemeName::dark)), 80,
-                       24);
+    const std::string actual = render_to_text(
+        render_confirm(model, theme_for(ThemeName::dark)), 80, 24);
     assert_matches_golden(actual, "d10_confirm_yesno_80x24.txt");
 }
 
@@ -178,11 +172,12 @@ BOOST_AUTO_TEST_CASE(dialog_enter_ignored_until_match_then_submits)
     BOOST_TEST(!model.result().has_value());
 
     // Type the slug; the guard then accepts a submit.
-    send_events(dialog, {ftxui::Event::Character("p"),
-                         ftxui::Event::Character("r"),
-                         ftxui::Event::Character("o"),
-                         ftxui::Event::Character("m"),
-                         ftxui::Event::Character("o")});
+    send_events(dialog,
+                {ftxui::Event::Character("p"),
+                 ftxui::Event::Character("r"),
+                 ftxui::Event::Character("o"),
+                 ftxui::Event::Character("m"),
+                 ftxui::Event::Character("o")});
     BOOST_TEST(model.can_submit());
 
     send_events(dialog, {ftxui::Event::Return});
@@ -211,14 +206,16 @@ BOOST_AUTO_TEST_CASE(dialog_backspace_deletes_codepoint)
     ConfirmModel model(delete_request());
     ftxui::Component dialog = confirm_dialog(model, theme_for(ThemeName::dark));
 
-    send_events(dialog, {ftxui::Event::Character("p"),
-                         ftxui::Event::Character("r"),
-                         ftxui::Event::Character("x")});
+    send_events(dialog,
+                {ftxui::Event::Character("p"),
+                 ftxui::Event::Character("r"),
+                 ftxui::Event::Character("x")});
     BOOST_TEST(!model.can_submit());
-    send_events(dialog, {ftxui::Event::Backspace,
-                         ftxui::Event::Character("o"),
-                         ftxui::Event::Character("m"),
-                         ftxui::Event::Character("o")});
+    send_events(dialog,
+                {ftxui::Event::Backspace,
+                 ftxui::Event::Character("o"),
+                 ftxui::Event::Character("m"),
+                 ftxui::Event::Character("o")});
     BOOST_TEST(model.input() == "promo");
     BOOST_TEST(model.can_submit());
 }
@@ -230,16 +227,15 @@ BOOST_AUTO_TEST_CASE(dialog_backspace_deletes_codepoint)
 // ---------------------------------------------------------------------------
 BOOST_AUTO_TEST_CASE(hostile_details_never_reaches_grid)
 {
-    for (const auto& sample : hostile_samples())
-    {
+    for (const auto& sample : hostile_samples()) {
         Toast t;
         t.kind = ToastKind::error;
         t.title = "! " + sample.raw;
         t.body = sample.raw;
         t.source_command = "link.create";
         t.request_id = "c-1";
-        t.raw_envelope =
-            "{\n  \"error\": {\n    \"message\": \"" + sample.raw + "\"\n  }\n}";
+        t.raw_envelope = "{\n  \"error\": {\n    \"message\": \"" + sample.raw
+            + "\"\n  }\n}";
 
         ManualClock clock(std::chrono::system_clock::time_point {});
         ToastQueue queue(clock);
@@ -250,11 +246,10 @@ BOOST_AUTO_TEST_CASE(hostile_details_never_reaches_grid)
 
         BOOST_TEST(grid.find('\x1b') == std::string::npos,
                    "ESC reached the toast grid for sample: " << sample.name);
-        for (const std::string& line : split(grid))
-        {
-            BOOST_TEST(!has_display_hazard(line),
-                       "display hazard in a toast cell for sample: "
-                           << sample.name);
+        for (const std::string& line : split(grid)) {
+            BOOST_TEST(
+                !has_display_hazard(line),
+                "display hazard in a toast cell for sample: " << sample.name);
         }
     }
 }

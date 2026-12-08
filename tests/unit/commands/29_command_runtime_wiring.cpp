@@ -70,10 +70,10 @@ using url_shortener::commands::CommandRequest;
 using url_shortener::commands::CommandResponse;
 using url_shortener::commands::IAuditSink;
 using url_shortener::commands::LoggerAuditSink;
+using url_shortener::commands::make_system_info_descriptor;
 using url_shortener::commands::register_browse_commands;
 using url_shortener::commands::register_builtin_commands;
 using url_shortener::commands::register_documented_commands;
-using url_shortener::commands::make_system_info_descriptor;
 using url_shortener::commands::register_link_commands;
 using url_shortener::commands::render_catalog_markdown;
 using url_shortener::composition::build_command_runtime;
@@ -351,8 +351,8 @@ BOOST_AUTO_TEST_CASE(create_list_get_lifecycle_flow)
 // Boundaries: db.tables counts come from the same ports the browse commands
 //   use; the links count subtracts soft-deleted links.
 // On failure first check: did the links source stop excluding soft-deleted rows
-//   (T-71), did a source's row_count diverge from its rows(), or did the catalog
-//   lose a table?
+//   (T-71), did a source's row_count diverge from its rows(), or did the
+//   catalog lose a table?
 BOOST_AUTO_TEST_CASE(db_tables_counts_match_browse_totals)
 {
     url_shortener::app::LinkBackend::reset();
@@ -400,9 +400,9 @@ BOOST_AUTO_TEST_CASE(db_tables_counts_match_browse_totals)
     const CommandResponse tables =
         registry.execute(caller(ControlSet::User), request("db.tables", "{}"));
     BOOST_REQUIRE(tables.ok);
-    BOOST_TEST(contains(tables.result_json,
-                        R"("name":"links","rows":)"
-                            + std::to_string(link_not_deleted_total)));
+    BOOST_TEST(contains(
+        tables.result_json,
+        R"("name":"links","rows":)" + std::to_string(link_not_deleted_total)));
     BOOST_TEST(contains(
         tables.result_json,
         R"("name":"click_events","rows":)" + std::to_string(click_total())));
@@ -563,7 +563,8 @@ BOOST_AUTO_TEST_CASE(documented_registry_execute_is_inert_and_touches_no_store)
     BOOST_TEST((created.error.code == CommandErrorCode::internal));
     BOOST_TEST(created.error.message == "documentation placeholder");
 
-    // link.get fails closed through the placeholder store's std::nullopt lookup.
+    // link.get fails closed through the placeholder store's std::nullopt
+    // lookup.
     const CommandResponse got = documented.execute(
         caller(ControlSet::Admin),
         request("link.get", R"({"slug":")" + slug + R"("})"));
@@ -638,10 +639,13 @@ BOOST_AUTO_TEST_CASE(sqlite_backed_runtime_persists_to_file)
     std::filesystem::remove(yaml);
 }
 
-// Type: unit (fail-closed duplicate registration on the built runtime registry).
-// Scenario: the runtime registry already holds "system.info"; adding a second
-//   descriptor whose name collides with an existing one throws invalid_argument.
-// Boundaries: CommandRegistry::add rejects a duplicate name rather than silently
+// Type: unit (fail-closed duplicate registration on the built runtime
+// registry). Scenario: the runtime registry already holds "system.info"; adding
+// a second
+//   descriptor whose name collides with an existing one throws
+//   invalid_argument.
+// Boundaries: CommandRegistry::add rejects a duplicate name rather than
+// silently
 //   shadowing a command (C11, one definition per command).
 // On failure first check: did CommandRegistry::add stop enforcing unique names?
 BOOST_AUTO_TEST_CASE(duplicate_command_name_throws)

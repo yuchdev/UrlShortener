@@ -46,8 +46,8 @@ std::optional<std::string> percent_decode(std::string_view in);
 /**
  * @brief Parses a request query string into decoded `name=value` pairs.
  *
- * Splits @p query (which must already have the leading `?` removed) on `&`, then
- * each token on its first `=`, and percent-decodes both sides via
+ * Splits @p query (which must already have the leading `?` removed) on `&`,
+ * then each token on its first `=`, and percent-decodes both sides via
  * @ref percent_decode. Duplicate names are **preserved in order** — detecting
  * them is the caller's decision. The parser is iterative and allocates at most
  * the size of @p query, which the request-target length limit (2048 bytes by

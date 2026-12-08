@@ -34,7 +34,8 @@ namespace detail
  */
 inline long long to_epoch_seconds(analytics::Timestamp tp)
 {
-    return std::chrono::duration_cast<std::chrono::seconds>(tp.time_since_epoch())
+    return std::chrono::duration_cast<std::chrono::seconds>(
+               tp.time_since_epoch())
         .count();
 }
 

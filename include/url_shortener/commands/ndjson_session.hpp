@@ -77,8 +77,9 @@ enum class session_end
  *    model T-104).
  * 5. Any `std::exception` escaping @ref CommandRegistry::execute becomes an
  *    `internal` error response with a fixed message and the loop continues;
- *    `AccessDeniedError` is already mapped to `not_authorized` inside `execute`,
- *    so a `User` caller invoking a write command never throws into the session.
+ *    `AccessDeniedError` is already mapped to `not_authorized` inside
+ * `execute`, so a `User` caller invoking a write command never throws into the
+ * session.
  * 6. A malformed line never ends the session; only EOF or a stream failure
  *    does.
  * 7. Nothing but response envelopes is ever written to the output stream
@@ -115,11 +116,12 @@ public:
      *
      * Each iteration reads one @ref read_result, maps it per the verdict table
      * above, and (for every verdict but `eof`/`io_error`) writes exactly one
-     * response line and flushes before reading again. Returns only on clean EOF,
-     * a hard input error, or an output-stream failure.
+     * response line and flushes before reading again. Returns only on clean
+     * EOF, a hard input error, or an output-stream failure.
      *
      * @param registry The command catalog whose @ref CommandRegistry::execute
-     * is the sole dispatch and authorization entry point; must outlive the call.
+     * is the sole dispatch and authorization entry point; must outlive the
+     * call.
      * @param caller The authenticated caller on whose behalf every request in
      * this session runs. Identity is fixed by composition and never read from
      * the input stream (threat model T-107); must outlive the call.
@@ -150,18 +152,18 @@ private:
      * counter is advanced.
      *
      * @param response The response to serialize and emit.
-     * @return `true` when the line was written and flushed with the stream still
-     * good; `false` when the insertion or flush set a stream failure bit, in
-     * which case the counter is not advanced and @ref serve stops.
+     * @return `true` when the line was written and flushed with the stream
+     * still good; `false` when the insertion or flush set a stream failure bit,
+     * in which case the counter is not advanced and @ref serve stops.
      */
     bool write_response(const CommandResponse& response);
 
     /**
      * @brief Resolves the response id for one content line (point 4).
      *
-     * Recovers a client id from @p line only when the line is a well-formed JSON
-     * object carrying a string `id` of 1..64 bytes with no control characters,
-     * using the sanctioned scanner; otherwise falls back to
+     * Recovers a client id from @p line only when the line is a well-formed
+     * JSON object carrying a string `id` of 1..64 bytes with no control
+     * characters, using the sanctioned scanner; otherwise falls back to
      * @ref next_server_id. Never returns raw, unvalidated client bytes.
      *
      * @param line The content line bytes (terminator already stripped).

@@ -68,7 +68,8 @@ SuspicionResult SuspicionAnalyzer::evaluate(
         if (signals.tampering_confidence > k_tampering_high_confidence) {
             reasons.push_back(RiskReason::browser_tampering_high_confidence);
         }
-        else if (signals.tampering_confidence >= k_tampering_medium_confidence) {
+        else if (signals.tampering_confidence >= k_tampering_medium_confidence)
+        {
             reasons.push_back(RiskReason::browser_tampering_medium_confidence);
         }
     }
@@ -114,12 +115,12 @@ SuspicionResult SuspicionAnalyzer::evaluate(
 
     const std::uint64_t max_redirects =
         context.fingerprint_redirect_count > context.ip_redirect_count
-            ? context.fingerprint_redirect_count
-            : context.ip_redirect_count;
+        ? context.fingerprint_redirect_count
+        : context.ip_redirect_count;
     const std::uint64_t device_activity =
         max_redirects > context.visitor_redirect_count
-            ? max_redirects
-            : context.visitor_redirect_count;
+        ? max_redirects
+        : context.visitor_redirect_count;
     if (device_activity >= k_high_activity) {
         reasons.push_back(RiskReason::high_activity_device);
     }
@@ -131,14 +132,15 @@ SuspicionResult SuspicionAnalyzer::evaluate(
 
     // --- Unverified-identity cap (D1 / T-204; close-review H2) ---
     // The cap is keyed on VERIFICATION, never the provider LABEL: any identity
-    // that was not genuinely server-verified is unverified — `noop`, `thumbmark`,
-    // AND a client-asserted `fingerprint_pro` (which carries
+    // that was not genuinely server-verified is unverified — `noop`,
+    // `thumbmark`, AND a client-asserted `fingerprint_pro` (which carries
     // `pro_verified == false`). On unverified identity a `critical` level
     // requires at least one server-observed corroborating reason; otherwise cap
-    // the LEVEL at high (the score is left unchanged). Only a genuinely verified
-    // `fingerprint_pro` result (`pro_verified == true`, never this milestone) is
-    // exempt — this closes the bypass where a forged `provider:"fingerprint_pro"`
-    // POST reached `critical` from client signals alone.
+    // the LEVEL at high (the score is left unchanged). Only a genuinely
+    // verified `fingerprint_pro` result (`pro_verified == true`, never this
+    // milestone) is exempt — this closes the bypass where a forged
+    // `provider:"fingerprint_pro"` POST reached `critical` from client signals
+    // alone.
     const bool verified =
         context.envelope.provider == FingerprintProvider::fingerprint_pro
         && context.envelope.pro_verified;

@@ -53,11 +53,12 @@ public:
 
     /**
      * @brief Deletes in-memory rows strictly older than @p cutoff_epoch_s, at
-     * most @p max_rows per call (see @ref IAdminAuditRepository::deleteOlderThan).
+     * most @p max_rows per call (see @ref
+     * IAdminAuditRepository::deleteOlderThan).
      *
-     * Removes the oldest matching rows first (so a bounded loop drains a backlog
-     * chronologically). Always succeeds for this backend (no I/O), so @p error is
-     * never written.
+     * Removes the oldest matching rows first (so a bounded loop drains a
+     * backlog chronologically). Always succeeds for this backend (no I/O), so
+     * @p error is never written.
      * @param cutoff_epoch_s Exclusive upper bound on `occurred_at`.
      * @param max_rows Maximum rows to remove this call; `0` removes nothing.
      * @param[out] deleted If non-null, receives the number of rows removed.

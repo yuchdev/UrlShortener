@@ -19,9 +19,10 @@ namespace sql
  * (ADR 0004 §12, Task 05.0 subtask 02).
  *
  * Opens its own SOCI session to the identity store and serializes every
- * operation through an internal mutex, exactly like `SqlVisitorProfileRepository`.
- * It does **not** bootstrap the schema. All predicates are bound; the `ORDER BY`
- * column/direction come from the validated sort enum (T-170). Read queries
+ * operation through an internal mutex, exactly like
+ * `SqlVisitorProfileRepository`. It does **not** bootstrap the schema. All
+ * predicates are bound; the `ORDER BY` column/direction come from the validated
+ * sort enum (T-170). Read queries
  * **never** SELECT the `ip_hash` column, and no query ever stores or returns a
  * full IP — only the coarse `ip_coarse` network and the surrogate id (T-168/
  * T-169). Thread-safety: the owned session is used only under @ref mutex_.

@@ -22,8 +22,8 @@ class SqlTrackingEventRepository;
  * tables (ADR 0004 §12).
  *
  * **Zero-state in this task (03.0).** The identity and `tracking_event` tables
- * are created by migration `007_admin_identity` in Tasks 05.0/06.0, which run in
- * parallel with 03.0. Until they exist this adapter must not query them, so
+ * are created by migration `007_admin_identity` in Tasks 05.0/06.0, which run
+ * in parallel with 03.0. Until they exist this adapter must not query them, so
  * every read returns the documented **zero-state** (all counts `0`, an empty
  * series) and `true` — never an error, exactly as an empty database would. This
  * keeps `analytics.overview` correct (it sums the real `click_events` +
@@ -45,8 +45,8 @@ class SqlAdminAnalyticsRepository final : public IAdminAnalyticsRepository
 {
 public:
     /**
-     * @brief Records the DSN and its dialect for the later (05.0/06.0) real-join
-     * extension; opens no session.
+     * @brief Records the DSN and its dialect for the later (05.0/06.0)
+     * real-join extension; opens no session.
      * @param dsn The storage DSN (SQLite path or PostgreSQL connection string).
      * Retained only to select the dialect and, in a later task, to open a
      * session; its value is never logged.
@@ -101,8 +101,8 @@ public:
      * Returns `false` through @p out (never an error) because migration
      * `007_admin_identity` has not landed in this task; Tasks 05.0/06.0 replace
      * this body with a real check (e.g. the presence of `tracking_event` plus a
-     * populated-rows probe) so the frontend's `tracking.available` flag flips on
-     * only once the pipeline actually writes identity data.
+     * populated-rows probe) so the frontend's `tracking.available` flag flips
+     * on only once the pipeline actually writes identity data.
      * @param[out] out Receives `false`; must be non-null.
      * @param[out] error Unused; never written (the zero-state never fails).
      * @return `true`, or `false` when @p out is null.
@@ -148,8 +148,8 @@ private:
     ///< SQLite. **Reserved for Tasks 05.0/06.0**: it selects which dialect the
     ///< real identity-join read (bound-parameter `SELECT`/`GROUP BY` over
     ///< `tracking_event`/`visitor_profile`/`fingerprint`/`ip_address`) binds
-    ///< against once migration `007_admin_identity` lands; unused by the current
-    ///< zero-state read bodies. Chosen once at construction.
+    ///< against once migration `007_admin_identity` lands; unused by the
+    ///< current zero-state read bodies. Chosen once at construction.
     bool m_is_postgres_ = false;
 
     ///< The storage DSN. Retained for diagnostics and the Task 06.0 identity
@@ -158,11 +158,11 @@ private:
     std::string m_dsn_;
 
     ///< The owned tracking-event repository backing the **real**
-    ///< @ref isTrackingAvailable existence probe and @ref perSlugCounts distinct
-    ///< counts (Task 05.0 ruling: both are real, not placeholders). A backend
-    ///< failure (e.g. the identity schema not yet created in a bare unit test) is
-    ///< degraded to the documented zero-state, so an empty/absent table reads as
-    ///< "not available"/zero rather than an error.
+    ///< @ref isTrackingAvailable existence probe and @ref perSlugCounts
+    ///< distinct counts (Task 05.0 ruling: both are real, not placeholders). A
+    ///< backend failure (e.g. the identity schema not yet created in a bare
+    ///< unit test) is degraded to the documented zero-state, so an empty/absent
+    ///< table reads as "not available"/zero rather than an error.
     std::unique_ptr<SqlTrackingEventRepository> m_tracking_;
 };
 

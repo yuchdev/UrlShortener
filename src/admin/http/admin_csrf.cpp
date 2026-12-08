@@ -1,6 +1,6 @@
-#include "url_shortener/admin/http/admin_csrf.hpp"
-
 #include <cstddef>
+
+#include "url_shortener/admin/http/admin_csrf.hpp"
 
 #include <openssl/crypto.h>
 #include <openssl/evp.h>
@@ -21,7 +21,7 @@ std::string deriveCsrfToken(const std::string& key,
         return {};
     }
 
-    unsigned int  len = 0;
+    unsigned int len = 0;
     unsigned char digest[EVP_MAX_MD_SIZE] = {0};
     HMAC(EVP_sha256(),
          key.data(),

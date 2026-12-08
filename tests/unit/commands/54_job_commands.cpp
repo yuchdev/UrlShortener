@@ -89,12 +89,14 @@ struct Gate
 // Submits a gated body that blocks until `gate` is opened while cooperatively
 // polling cancel; on cancel it returns a partial result, otherwise a success
 // result. Returns the accepted job id.
-std::string submit_gated(JobRunner& runner, Gate gate,
+std::string submit_gated(JobRunner& runner,
+                         Gate gate,
                          std::string command = "link.import")
 {
     const std::shared_future<void> opened = gate.open->get_future().share();
     JobSubmitResult result = runner.submit(
-        std::move(command), "0123456789abcdef",
+        std::move(command),
+        "0123456789abcdef",
         [gate, opened](IJobContext& ctx) -> JobOutcome
         {
             for (;;) {
@@ -233,7 +235,8 @@ BOOST_AUTO_TEST_CASE(serialize_failed_emits_stored_error)
 
     BOOST_TEST(json.find(R"("state":"failed")") != std::string::npos);
     BOOST_TEST(
-        json.find(R"("error":{"code":"invalid_field","message":"row 3 rejected"})")
+        json.find(
+            R"("error":{"code":"invalid_field","message":"row 3 rejected"})")
         != std::string::npos);
     BOOST_TEST(json.find(R"("finished_at":)") != std::string::npos);
     BOOST_TEST(json.find("job_cancelled") == std::string::npos);
@@ -253,9 +256,10 @@ BOOST_AUTO_TEST_CASE(serialize_cancelled_emits_job_cancelled_and_partial)
     const std::string json = serialize_job_json(record);
 
     BOOST_TEST(json.find(R"("state":"cancelled")") != std::string::npos);
-    BOOST_TEST(json.find(
-                   R"("error":{"code":"job_cancelled","message":"job cancelled"})")
-               != std::string::npos);
+    BOOST_TEST(
+        json.find(
+            R"("error":{"code":"job_cancelled","message":"job cancelled"})")
+        != std::string::npos);
     BOOST_TEST(json.find(R"("result":{"partial":2})") != std::string::npos);
     BOOST_TEST(json.find(R"("finished_at":)") != std::string::npos);
 }
@@ -274,8 +278,7 @@ BOOST_AUTO_TEST_CASE(serialize_summary_omits_result_but_full_keeps_it)
     record.finished_at = std::chrono::system_clock::time_point {} + 2s;
     record.result_json = R"({"rows":9})";
 
-    const std::string summary =
-        serialize_job_json(record, JobDetail::summary);
+    const std::string summary = serialize_job_json(record, JobDetail::summary);
     const std::string full = serialize_job_json(record, JobDetail::full);
 
     // Summary: no result, but the rest of the shape is intact.
@@ -297,7 +300,8 @@ BOOST_AUTO_TEST_CASE(serialize_summary_omits_result_but_full_keeps_it)
 //   the legacy summary path cannot diverge.
 // Boundaries: a terminal job carrying failure, started_at and finished_at
 //   exercises every tail branch; the summary structurally has no result_json.
-// On failure first check: did the shared head/tail helpers drift between the two
+// On failure first check: did the shared head/tail helpers drift between the
+// two
 //   serializers (a list item must agree with a job.get on every non-result
 //   field)?
 BOOST_AUTO_TEST_CASE(serialize_summary_overload_equals_record_summary)
@@ -328,8 +332,8 @@ BOOST_AUTO_TEST_CASE(serialize_summary_overload_equals_record_summary)
 // Type: unit (invalid-input: malformed result_json fallback / C9 backstop).
 // Scenario: a record whose result_json is not well-formed JSON is serialized at
 //   full detail; the serializer omits result entirely rather than embed broken
-//   text, while keeping the rest of the object, and a well-formed value is still
-//   embedded.
+//   text, while keeping the rest of the object, and a well-formed value is
+//   still embedded.
 // Boundaries: the C9 trust-invariant backstop degrades to omission on failure.
 // On failure first check: did serialize_job_json stop validating result_json
 //   before embedding it (job_result_json_is_wellformed), letting malformed text
@@ -362,7 +366,8 @@ BOOST_AUTO_TEST_CASE(serialize_full_omits_malformed_result)
 BOOST_AUTO_TEST_CASE(job_get_unknown_id_is_not_found)
 {
     ManualClock clock = make_clock();
-    auto runner = std::make_shared<JobRunner>(clock, JobRunnerOptions {1, 4, 16});
+    auto runner =
+        std::make_shared<JobRunner>(clock, JobRunnerOptions {1, 4, 16});
     CommandRegistry registry;
     register_job_commands(registry, *runner);
 
@@ -386,7 +391,8 @@ BOOST_AUTO_TEST_CASE(job_get_unknown_id_is_not_found)
 BOOST_AUTO_TEST_CASE(job_get_running_job_returns_serialized_record)
 {
     ManualClock clock = make_clock();
-    auto runner = std::make_shared<JobRunner>(clock, JobRunnerOptions {1, 4, 16});
+    auto runner =
+        std::make_shared<JobRunner>(clock, JobRunnerOptions {1, 4, 16});
     CommandRegistry registry;
     register_job_commands(registry, *runner);
 
@@ -394,9 +400,9 @@ BOOST_AUTO_TEST_CASE(job_get_running_job_returns_serialized_record)
     const std::string id = submit_gated(*runner, gate);
     BOOST_REQUIRE(wait_running(*runner, id));
 
-    const CommandResponse resp = registry.execute(
-        caller_with(ControlSet::User),
-        request_for("job.get", R"({"id":")" + id + R"("})"));
+    const CommandResponse resp =
+        registry.execute(caller_with(ControlSet::User),
+                         request_for("job.get", R"({"id":")" + id + R"("})"));
 
     BOOST_TEST(resp.ok == true);
     BOOST_TEST(resp.result_json.find(R"("id":")" + id + R"(")")
@@ -418,7 +424,8 @@ BOOST_AUTO_TEST_CASE(job_get_running_job_returns_serialized_record)
 BOOST_AUTO_TEST_CASE(job_list_default_filter_and_offset_beyond_total)
 {
     ManualClock clock = make_clock();
-    auto runner = std::make_shared<JobRunner>(clock, JobRunnerOptions {1, 8, 16});
+    auto runner =
+        std::make_shared<JobRunner>(clock, JobRunnerOptions {1, 8, 16});
     CommandRegistry registry;
     register_job_commands(registry, *runner);
 
@@ -435,7 +442,8 @@ BOOST_AUTO_TEST_CASE(job_list_default_filter_and_offset_beyond_total)
     const CallerContext caller = caller_with(ControlSet::User);
 
     // Default page: all three, total 3.
-    const CommandResponse all = registry.execute(caller, request_for("job.list"));
+    const CommandResponse all =
+        registry.execute(caller, request_for("job.list"));
     BOOST_TEST(all.ok == true);
     BOOST_TEST(all.result_json.find(R"("total":3)") != std::string::npos);
 
@@ -448,8 +456,8 @@ BOOST_AUTO_TEST_CASE(job_list_default_filter_and_offset_beyond_total)
                != std::string::npos);
 
     // Offset beyond total: empty items, total preserved.
-    const CommandResponse beyond = registry.execute(
-        caller, request_for("job.list", R"({"offset":100})"));
+    const CommandResponse beyond =
+        registry.execute(caller, request_for("job.list", R"({"offset":100})"));
     BOOST_TEST(beyond.ok == true);
     BOOST_TEST(beyond.result_json.find(R"("items":[])") != std::string::npos);
     BOOST_TEST(beyond.result_json.find(R"("total":3)") != std::string::npos);
@@ -467,12 +475,14 @@ BOOST_AUTO_TEST_CASE(job_list_default_filter_and_offset_beyond_total)
 //   page carries no result key for its item while job.get returns the full
 //   result body; both agree on id and state.
 // Boundaries: list items are result-free summaries; single fetch is full.
-// On failure first check: did handle_job_list stop requesting JobDetail::summary
+// On failure first check: did handle_job_list stop requesting
+// JobDetail::summary
 //   (so a retained-job page could amplify ~1 MiB results per row, T-109)?
 BOOST_AUTO_TEST_CASE(job_list_omits_result_that_job_get_returns)
 {
     ManualClock clock = make_clock();
-    auto runner = std::make_shared<JobRunner>(clock, JobRunnerOptions {1, 4, 16});
+    auto runner =
+        std::make_shared<JobRunner>(clock, JobRunnerOptions {1, 4, 16});
     CommandRegistry registry;
     register_job_commands(registry, *runner);
     const CallerContext caller = caller_with(ControlSet::User);
@@ -493,8 +503,7 @@ BOOST_AUTO_TEST_CASE(job_list_omits_result_that_job_get_returns)
                != std::string::npos);
     BOOST_TEST(list_resp.result_json.find(R"("state":"succeeded")")
                != std::string::npos);
-    BOOST_TEST(list_resp.result_json.find(R"("result":)")
-               == std::string::npos);
+    BOOST_TEST(list_resp.result_json.find(R"("result":)") == std::string::npos);
 
     // job.get of the same id returns the full result body.
     const CommandResponse get_resp = registry.execute(
@@ -513,13 +522,15 @@ BOOST_AUTO_TEST_CASE(job_list_omits_result_that_job_get_returns)
 BOOST_AUTO_TEST_CASE(job_list_bad_bounds_and_state_are_invalid_field)
 {
     ManualClock clock = make_clock();
-    auto runner = std::make_shared<JobRunner>(clock, JobRunnerOptions {1, 4, 16});
+    auto runner =
+        std::make_shared<JobRunner>(clock, JobRunnerOptions {1, 4, 16});
     CommandRegistry registry;
     register_job_commands(registry, *runner);
     const CallerContext caller = caller_with(ControlSet::User);
 
-    for (const char* args : {R"({"limit":501})", R"({"limit":0})",
-                             R"({"state":"bogus"})"}) {
+    for (const char* args :
+         {R"({"limit":501})", R"({"limit":0})", R"({"state":"bogus"})"})
+    {
         const CommandResponse resp =
             registry.execute(caller, request_for("job.list", args));
         BOOST_TEST(resp.ok == false);
@@ -536,7 +547,8 @@ BOOST_AUTO_TEST_CASE(job_list_bad_bounds_and_state_are_invalid_field)
 BOOST_AUTO_TEST_CASE(job_cancel_queued_job_ends_cancelled)
 {
     ManualClock clock = make_clock();
-    auto runner = std::make_shared<JobRunner>(clock, JobRunnerOptions {1, 4, 16});
+    auto runner =
+        std::make_shared<JobRunner>(clock, JobRunnerOptions {1, 4, 16});
     CommandRegistry registry;
     register_job_commands(registry, *runner);
 
@@ -569,7 +581,8 @@ BOOST_AUTO_TEST_CASE(job_cancel_queued_job_ends_cancelled)
 BOOST_AUTO_TEST_CASE(job_cancel_running_job_returns_running_then_cancels)
 {
     ManualClock clock = make_clock();
-    auto runner = std::make_shared<JobRunner>(clock, JobRunnerOptions {1, 4, 16});
+    auto runner =
+        std::make_shared<JobRunner>(clock, JobRunnerOptions {1, 4, 16});
     CommandRegistry registry;
     register_job_commands(registry, *runner);
 
@@ -584,7 +597,8 @@ BOOST_AUTO_TEST_CASE(job_cancel_running_job_returns_running_then_cancels)
     BOOST_TEST(resp.result_json.find(R"("state":"running")")
                != std::string::npos);
 
-    const std::optional<JobRecord> final_record = runner->wait_for_terminal(id, 10s);
+    const std::optional<JobRecord> final_record =
+        runner->wait_for_terminal(id, 10s);
     BOOST_REQUIRE(final_record.has_value());
     BOOST_TEST((final_record->state == JobState::cancelled));
     BOOST_TEST(gate.saw_cancel->load() == true);
@@ -598,7 +612,8 @@ BOOST_AUTO_TEST_CASE(job_cancel_running_job_returns_running_then_cancels)
 BOOST_AUTO_TEST_CASE(job_cancel_finished_job_is_noop)
 {
     ManualClock clock = make_clock();
-    auto runner = std::make_shared<JobRunner>(clock, JobRunnerOptions {1, 4, 16});
+    auto runner =
+        std::make_shared<JobRunner>(clock, JobRunnerOptions {1, 4, 16});
     CommandRegistry registry;
     register_job_commands(registry, *runner);
 
@@ -625,13 +640,14 @@ BOOST_AUTO_TEST_CASE(job_cancel_finished_job_is_noop)
 BOOST_AUTO_TEST_CASE(job_cancel_unknown_id_is_not_found)
 {
     ManualClock clock = make_clock();
-    auto runner = std::make_shared<JobRunner>(clock, JobRunnerOptions {1, 4, 16});
+    auto runner =
+        std::make_shared<JobRunner>(clock, JobRunnerOptions {1, 4, 16});
     CommandRegistry registry;
     register_job_commands(registry, *runner);
 
-    const CommandResponse resp = registry.execute(
-        caller_with(ControlSet::Admin),
-        request_for("job.cancel", R"({"id":"j-nope"})"));
+    const CommandResponse resp =
+        registry.execute(caller_with(ControlSet::Admin),
+                         request_for("job.cancel", R"({"id":"j-nope"})"));
     BOOST_TEST(resp.ok == false);
     BOOST_TEST((resp.error.code == CommandErrorCode::not_found));
 }
@@ -645,7 +661,8 @@ BOOST_AUTO_TEST_CASE(job_cancel_unknown_id_is_not_found)
 BOOST_AUTO_TEST_CASE(user_may_read_but_not_cancel)
 {
     ManualClock clock = make_clock();
-    auto runner = std::make_shared<JobRunner>(clock, JobRunnerOptions {1, 4, 16});
+    auto runner =
+        std::make_shared<JobRunner>(clock, JobRunnerOptions {1, 4, 16});
     CommandRegistry registry;
     register_job_commands(registry, *runner);
     const CallerContext user = caller_with(ControlSet::User);
@@ -654,13 +671,13 @@ BOOST_AUTO_TEST_CASE(user_may_read_but_not_cancel)
         registry.execute(user, request_for("job.list"));
     BOOST_TEST(list_resp.ok == true);
 
-    const CommandResponse get_resp = registry.execute(
-        user, request_for("job.get", R"({"id":"j-1"})"));
+    const CommandResponse get_resp =
+        registry.execute(user, request_for("job.get", R"({"id":"j-1"})"));
     // A read is authorized; the id simply does not exist yet.
     BOOST_TEST((get_resp.error.code == CommandErrorCode::not_found));
 
-    const CommandResponse cancel_resp = registry.execute(
-        user, request_for("job.cancel", R"({"id":"j-1"})"));
+    const CommandResponse cancel_resp =
+        registry.execute(user, request_for("job.cancel", R"({"id":"j-1"})"));
     BOOST_TEST(cancel_resp.ok == false);
     BOOST_TEST((cancel_resp.error.code == CommandErrorCode::not_authorized));
 }
@@ -674,7 +691,8 @@ BOOST_AUTO_TEST_CASE(user_may_read_but_not_cancel)
 BOOST_AUTO_TEST_CASE(job_commands_register_with_catalog_permissions)
 {
     ManualClock clock = make_clock();
-    auto runner = std::make_shared<JobRunner>(clock, JobRunnerOptions {1, 4, 16});
+    auto runner =
+        std::make_shared<JobRunner>(clock, JobRunnerOptions {1, 4, 16});
     CommandRegistry registry;
     register_builtin_commands(registry);
     register_job_commands(registry, *runner);
@@ -690,9 +708,8 @@ BOOST_AUTO_TEST_CASE(job_commands_register_with_catalog_permissions)
     BOOST_TEST((cancel->permission == Permission::write));
     BOOST_TEST(cancel->mutating == true);
 
-    const CommandResponse resp =
-        registry.execute(caller_with(ControlSet::User),
-                         request_for("command.list"));
+    const CommandResponse resp = registry.execute(caller_with(ControlSet::User),
+                                                  request_for("command.list"));
     BOOST_TEST(resp.ok == true);
     BOOST_TEST(resp.result_json.find(R"("name":"job.get")")
                != std::string::npos);

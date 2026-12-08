@@ -52,11 +52,11 @@ struct AnalyticsExportRow
  *
  * On top of the shipped `format_csv_row` quoting rule (double-quote the field
  * when it contains a comma, double quote, CR or LF, doubling every embedded
- * `"`), this **prepends a single leading apostrophe** `'` when the field's first
- * character is `=`, `+`, `-`, `@`, TAB (0x09) or CR (0x0D), so a crafted
+ * `"`), this **prepends a single leading apostrophe** `'` when the field's
+ * first character is `=`, `+`, `-`, `@`, TAB (0x09) or CR (0x0D), so a crafted
  * referrer/user-agent/tag cannot execute as a formula when the operator opens
- * the export in a spreadsheet. The neutralisation runs **before** quoting, so the
- * apostrophe is inside any quotes. Safe for arbitrary bytes.
+ * the export in a spreadsheet. The neutralisation runs **before** quoting, so
+ * the apostrophe is inside any quotes. Safe for arbitrary bytes.
  * @param value The raw (already masked/sanitised) field value.
  * @return The serialized, neutralised, RFC-4180-quoted CSV field (no trailing
  * comma or newline).
@@ -65,7 +65,8 @@ std::string exportCsvField(const std::string& value);
 
 /**
  * @brief The fixed `export.analytics` CSV header line (terminated by `\n`).
- * @return `"bucket_start,redirects,successful_redirects,failed_redirects,suspicious\n"`.
+ * @return
+ * `"bucket_start,redirects,successful_redirects,failed_redirects,suspicious\n"`.
  */
 std::string analyticsCsvHeader();
 

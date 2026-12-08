@@ -1,12 +1,11 @@
 #define BOOST_TEST_MODULE admin_analytics_overview_api_test
-#include <boost/test/unit_test.hpp>
-
 #include <chrono>
 #include <cstdint>
 #include <optional>
 #include <string>
 
 #include <boost/beast/http.hpp>
+#include <boost/test/unit_test.hpp>
 #include <soci/soci.h>
 #include <soci/sqlite3/soci-sqlite3.h>
 
@@ -42,8 +41,8 @@
 namespace bhttp = boost::beast::http;
 using namespace url_shortener;
 
-// The process-global in-memory click repository the redirect path writes and the
-// admin analytics service reads (defined in request_handlers.cpp, namespace
+// The process-global in-memory click repository the redirect path writes and
+// the admin analytics service reads (defined in request_handlers.cpp, namespace
 // url_shortener).
 namespace url_shortener
 {
@@ -78,12 +77,13 @@ void createSchema(soci::session& db)
           "reason TEXT NULL, created_at INTEGER NOT NULL)";
 }
 
-analytics::ClickEvent clickAt(long long epoch, const std::string& slug,
+analytics::ClickEvent clickAt(long long epoch,
+                              const std::string& slug,
                               std::uint16_t status)
 {
     analytics::ClickEvent e;
-    e.event_id = slug + "-" + std::to_string(epoch) + "-"
-        + std::to_string(status);
+    e.event_id =
+        slug + "-" + std::to_string(epoch) + "-" + std::to_string(status);
     e.occurred_at =
         std::chrono::system_clock::time_point {std::chrono::seconds(epoch)};
     e.slug = slug;
@@ -114,8 +114,8 @@ struct Harness
     Harness()
     {
         createSchema(db);
-        users.createUser("admin", hasher.hashPassword("secret"),
-                         ControlSet::Admin);
+        users.createUser(
+            "admin", hasher.hashPassword("secret"), ControlSet::Admin);
         config.admin.csrf_key = k_key;
         config.admin.port = 9000;
         config.admin.bind_address = "127.0.0.1";
@@ -160,8 +160,8 @@ struct Harness
     bhttp::response<bhttp::string_body> overview(const std::string& token,
                                                  const std::string& query)
     {
-        auto r = req(bhttp::verb::get,
-                     "/admin/api/v1/analytics/overview" + query);
+        auto r =
+            req(bhttp::verb::get, "/admin/api/v1/analytics/overview" + query);
         r.set(bhttp::field::cookie, "admin_session=" + token);
         return dispatch(r);
     }
@@ -172,11 +172,12 @@ struct Harness
 BOOST_AUTO_TEST_CASE(populated_range_returns_overview_shape)
 {
     Harness h;
-    // Unique slug so the count is deterministic against the process-global store.
+    // Unique slug so the count is deterministic against the process-global
+    // store.
     const std::string slug = "ovw-11-alpha";
-    analyticsClickRepository().InsertBatch(
-        {clickAt(1'700'000'100, slug, 301), clickAt(1'700'000'200, slug, 302),
-         clickAt(1'700'000'300, slug, 404)});
+    analyticsClickRepository().InsertBatch({clickAt(1'700'000'100, slug, 301),
+                                            clickAt(1'700'000'200, slug, 302),
+                                            clickAt(1'700'000'300, slug, 404)});
 
     const std::string token = h.login();
     const auto res = h.overview(
@@ -213,8 +214,8 @@ BOOST_AUTO_TEST_CASE(minute_bucket_is_400)
 {
     Harness h;
     const std::string token = h.login();
-    const auto res = h.overview(
-        token, "?from=1700000000&to=1700003600&bucket=minute");
+    const auto res =
+        h.overview(token, "?from=1700000000&to=1700003600&bucket=minute");
     BOOST_REQUIRE_EQUAL(res.result_int(), 400);
     BOOST_TEST(res.body().find("\"code\":\"invalid_request\"")
                != std::string::npos);
@@ -243,8 +244,7 @@ BOOST_AUTO_TEST_CASE(undeclared_parameter_is_400)
 BOOST_AUTO_TEST_CASE(anonymous_request_is_401)
 {
     Harness h;
-    auto r =
-        Harness::req(bhttp::verb::get, "/admin/api/v1/analytics/overview");
+    auto r = Harness::req(bhttp::verb::get, "/admin/api/v1/analytics/overview");
     const auto res = h.dispatch(r);
     BOOST_REQUIRE_EQUAL(res.result_int(), 401);
     BOOST_TEST(res.body().find("\"code\":\"not_authenticated\"")

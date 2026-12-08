@@ -5,9 +5,7 @@
 #include <vector>
 
 #include <boost/test/unit_test.hpp>
-
 #include <ftxui/component/event.hpp>
-
 #include <url_shortener/tui/async_caller.hpp>
 #include <url_shortener/tui/command_client.hpp>
 #include <url_shortener/tui/router.hpp>
@@ -33,8 +31,8 @@
  *           grid (T-110).
  * Boundaries: empty vs filtered query; full vs read-only (dim) session.
  * On failure first check: render_list()/entry_row() in palette_screen.cpp
- *           (regenerate goldens with UPDATE_GOLDEN=1 and review), or a sink that
- *           stopped calling sanitize_for_terminal.
+ *           (regenerate goldens with UPDATE_GOLDEN=1 and review), or a sink
+ * that stopped calling sanitize_for_terminal.
  */
 
 namespace tui = url_shortener::tui;

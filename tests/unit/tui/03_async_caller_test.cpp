@@ -15,7 +15,6 @@
 #include <vector>
 
 #include <boost/test/unit_test.hpp>
-
 #include <url_shortener/commands/envelope.hpp>
 #include <url_shortener/commands/error_codes.hpp>
 #include <url_shortener/tui/async_caller.hpp>
@@ -65,13 +64,13 @@ public:
         m_started_cv_.notify_all();
         {
             std::unique_lock<std::mutex> lock(m_mutex_);
-            m_release_cv_.wait(
-                lock,
-                [this, &request]
-                {
-                    return m_release_all_
-                        || m_released_.count(request.command) > 0;
-                });
+            m_release_cv_.wait(lock,
+                               [this, &request]
+                               {
+                                   return m_release_all_
+                                       || m_released_.count(request.command)
+                                       > 0;
+                               });
         }
         return make_success(request.id, "{}");
     }
@@ -313,9 +312,8 @@ BOOST_AUTO_TEST_CASE(cancel_of_unknown_or_delivered_token_does_not_leak)
     BOOST_TEST(caller.tracked_cancellations() == 0u);
 
     // Submit, let it fully deliver, then cancel its (now stale) token.
-    const CallToken token =
-        caller.submit(make_request("echo.run", "id-1"),
-                      [](const CommandResponse&) {});
+    const CallToken token = caller.submit(make_request("echo.run", "id-1"),
+                                          [](const CommandResponse&) {});
     poster.wait_for_posted(1);
     poster.run_pending();
     BOOST_TEST(caller.in_flight() == 0u);
@@ -328,8 +326,8 @@ BOOST_AUTO_TEST_CASE(cancel_of_unknown_or_delivered_token_does_not_leak)
     GatedClient gated;
     InlinePoster gated_poster;
     AsyncCaller gated_caller(gated, gated_poster, 1);
-    const CallToken live = gated_caller.submit(
-        make_request("cmd.live", "l"), [](const CommandResponse&) {});
+    const CallToken live = gated_caller.submit(make_request("cmd.live", "l"),
+                                               [](const CommandResponse&) {});
     gated.wait_started(1);
     gated_caller.cancel(live);
     BOOST_TEST(gated_caller.tracked_cancellations() == 1u);
@@ -390,8 +388,7 @@ BOOST_AUTO_TEST_CASE(submit_over_capacity_yields_busy_envelope)
     client.wait_started(1);
 
     // Fill the queue to capacity; all of these are accepted.
-    for (std::size_t i = 0; i < AsyncCaller::k_queue_capacity; ++i)
-    {
+    for (std::size_t i = 0; i < AsyncCaller::k_queue_capacity; ++i) {
         caller.submit(make_request("queued", "q"),
                       [](const CommandResponse&) {});
     }
@@ -459,8 +456,7 @@ BOOST_AUTO_TEST_CASE(submit_never_blocks_the_caller)
     AsyncCaller caller(client, poster, 2);
 
     const auto start = std::chrono::steady_clock::now();
-    for (int i = 0; i < 1000; ++i)
-    {
+    for (int i = 0; i < 1000; ++i) {
         caller.submit(make_request("blocked", "b"),
                       [](const CommandResponse&) {});
     }
@@ -468,8 +464,7 @@ BOOST_AUTO_TEST_CASE(submit_never_blocks_the_caller)
 
     // Generous bound: a blocking submit against a never-released client would
     // deadlock, not merely slow down.
-    BOOST_TEST(
-        (elapsed < std::chrono::seconds(5)));
+    BOOST_TEST((elapsed < std::chrono::seconds(5)));
 
     client.release_all();
 }
@@ -487,8 +482,7 @@ BOOST_AUTO_TEST_CASE(submit_loop_completes_under_100ms_with_10ms_client)
     AsyncCaller caller(client, poster, 2);
 
     const auto start = std::chrono::steady_clock::now();
-    for (int i = 0; i < 1000; ++i)
-    {
+    for (int i = 0; i < 1000; ++i) {
         caller.submit(make_request("echo.run", std::to_string(i)),
                       [](const CommandResponse&) {});
     }
@@ -515,16 +509,13 @@ BOOST_AUTO_TEST_CASE(stress_many_submits_all_delivered)
 
     std::atomic<int> delivered {0};
     constexpr int k_count = 1000;
-    for (int i = 0; i < k_count; ++i)
-    {
+    for (int i = 0; i < k_count; ++i) {
         caller.submit(make_request("echo.run", std::to_string(i)),
-                      [&](const CommandResponse&)
-                      { delivered.fetch_add(1); });
+                      [&](const CommandResponse&) { delivered.fetch_add(1); });
     }
 
     poster.wait_for_posted(static_cast<std::size_t>(k_count));
-    while (caller.in_flight() > 0)
-    {
+    while (caller.in_flight() > 0) {
         poster.run_pending();
     }
     poster.run_pending();
@@ -545,28 +536,23 @@ BOOST_AUTO_TEST_CASE(request_id_generator_unique_and_bounded)
 
     std::vector<std::vector<std::string>> per_thread(k_threads);
     std::vector<std::thread> threads;
-    for (int t = 0; t < k_threads; ++t)
-    {
+    for (int t = 0; t < k_threads; ++t) {
         threads.emplace_back(
             [&, t]
             {
                 per_thread[t].reserve(k_per_thread);
-                for (int i = 0; i < k_per_thread; ++i)
-                {
+                for (int i = 0; i < k_per_thread; ++i) {
                     per_thread[t].push_back(generator.next());
                 }
             });
     }
-    for (std::thread& thread : threads)
-    {
+    for (std::thread& thread : threads) {
         thread.join();
     }
 
     std::unordered_set<std::string> all;
-    for (const std::vector<std::string>& ids : per_thread)
-    {
-        for (const std::string& id : ids)
-        {
+    for (const std::vector<std::string>& ids : per_thread) {
+        for (const std::string& id : ids) {
             BOOST_TEST(id.size() <= 64u);
             BOOST_TEST(id.compare(0, 4, "tui-") == 0);
             all.insert(id);

@@ -176,7 +176,8 @@ BOOST_AUTO_TEST_CASE(prefixed_redirect_reports_terminal_link_states)
                  "link_expired");
 }
 
-BOOST_AUTO_TEST_CASE(prefixed_redirect_rejects_control_byte_target_without_location)
+BOOST_AUTO_TEST_CASE(
+    prefixed_redirect_rejects_control_byte_target_without_location)
 {
     // Defense-in-depth regression (CWE-113 / CWE-93): a target_url carrying a
     // CR/LF pair may have been persisted before the validator rejected such

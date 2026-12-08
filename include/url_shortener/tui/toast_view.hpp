@@ -2,7 +2,6 @@
 
 #include <ftxui/component/component_base.hpp>
 #include <ftxui/dom/elements.hpp>
-
 #include <url_shortener/tui/theme.hpp>
 #include <url_shortener/tui/toast.hpp>
 
@@ -26,8 +25,9 @@ namespace url_shortener::tui
  * @param theme The active theme, used for the box style.
  * @return The toast box element; never null.
  */
-ftxui::Element
-render_toast(const Toast& t, bool show_details, const Theme& theme);
+ftxui::Element render_toast(const Toast& t,
+                            bool show_details,
+                            const Theme& theme);
 
 /**
  * @brief Renders the whole visible toast stack, anchored bottom-right.
@@ -42,8 +42,9 @@ render_toast(const Toast& t, bool show_details, const Theme& theme);
  * @param theme The active theme.
  * @return The bottom-right-anchored stack element; never null.
  */
-ftxui::Element
-render_toasts(const ToastQueue& queue, bool show_details, const Theme& theme);
+ftxui::Element render_toasts(const ToastQueue& queue,
+                             bool show_details,
+                             const Theme& theme);
 
 /**
  * @brief A toast-overlay component layered over the frame body.

@@ -1,7 +1,7 @@
-#include "url_shortener/storage/sql/sql_admin_analytics_repository.hpp"
-
 #include <memory>
 #include <string>
+
+#include "url_shortener/storage/sql/sql_admin_analytics_repository.hpp"
 
 #include "url_shortener/storage/sql/sql_tracking_event_repository.hpp"
 
@@ -24,9 +24,10 @@ namespace
  */
 bool is_postgres_dsn(const std::string& dsn)
 {
-    return dsn.rfind("postgresql://", 0) == 0 || dsn.rfind("postgres://", 0) == 0
-           || dsn.find("host=") != std::string::npos
-           || dsn.find("dbname=") != std::string::npos;
+    return dsn.rfind("postgresql://", 0) == 0
+        || dsn.rfind("postgres://", 0) == 0
+        || dsn.find("host=") != std::string::npos
+        || dsn.find("dbname=") != std::string::npos;
 }
 
 }  // namespace
@@ -47,9 +48,10 @@ bool SqlAdminAnalyticsRepository::distinctIdentityCounts(
         return false;
     }
     // Real distinct identity counts over the `tracking_event` join (Task 06.0
-    // defect 4). A backend failure (e.g. the identity schema not yet bootstrapped
-    // in a bare unit test) degrades to the documented all-zero state rather than
-    // failing the whole overview — exactly as an empty table reads.
+    // defect 4). A backend failure (e.g. the identity schema not yet
+    // bootstrapped in a bare unit test) degrades to the documented all-zero
+    // state rather than failing the whole overview — exactly as an empty table
+    // reads.
     std::string probe_error;
     if (m_tracking_->DistinctIdentityCounts(range, out, &probe_error)) {
         return true;
@@ -66,8 +68,8 @@ bool SqlAdminAnalyticsRepository::riskCounts(const AnalyticsRange& range,
         return false;
     }
     // Real risk-event counts over `tracking_event` + `fingerprint_signal` +
-    // `fingerprint_regeneration_event` (Task 06.0 defect 4); degrade to zero-state
-    // on a backend failure (see distinctIdentityCounts).
+    // `fingerprint_regeneration_event` (Task 06.0 defect 4); degrade to
+    // zero-state on a backend failure (see distinctIdentityCounts).
     std::string probe_error;
     if (m_tracking_->RiskCounts(range, out, &probe_error)) {
         return true;
@@ -86,7 +88,8 @@ bool SqlAdminAnalyticsRepository::suspiciousSeries(
         return false;
     }
     // Real suspicious-event series over `tracking_event` (Task 06.0 defect 4);
-    // degrade to an empty series on a backend failure (see distinctIdentityCounts).
+    // degrade to an empty series on a backend failure (see
+    // distinctIdentityCounts).
     std::string probe_error;
     if (m_tracking_->SuspiciousSeries(range, bucket, out, &probe_error)) {
         return true;
@@ -104,7 +107,8 @@ bool SqlAdminAnalyticsRepository::isTrackingAvailable(bool* out,
     // Real `EXISTS` existence probe over `tracking_event` (Task 05.0 ruling:
     // tracking.available = >=1 tracking_event row). A backend failure (e.g. the
     // identity schema not yet bootstrapped in a bare unit test) degrades to the
-    // documented "unavailable" zero-state rather than failing the whole overview.
+    // documented "unavailable" zero-state rather than failing the whole
+    // overview.
     bool available = false;
     std::string probe_error;
     if (m_tracking_->HasAny(&available, &probe_error)) {

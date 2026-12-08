@@ -1,6 +1,4 @@
 #define BOOST_TEST_MODULE admin_transport_audit_test
-#include <boost/test/unit_test.hpp>
-
 #include <chrono>
 #include <cstdint>
 #include <optional>
@@ -8,6 +6,7 @@
 
 #include <boost/asio/ip/address.hpp>
 #include <boost/beast/http.hpp>
+#include <boost/test/unit_test.hpp>
 #include <soci/soci.h>
 #include <soci/sqlite3/soci-sqlite3.h>
 
@@ -29,8 +28,8 @@
 
 // Test type: unit (transport auth audit events, threat model R16/C7/#2).
 // Scenario: logout and middleware permission_denied rows are written into the
-//   unified admin_audit_log, carry a hashed peer, and deny rows are rate-bounded
-//   to at most one per (peer, reason) per window.
+//   unified admin_audit_log, carry a hashed peer, and deny rows are
+//   rate-bounded to at most one per (peer, reason) per window.
 // Boundaries: unauthenticated deny flood, logout event, hashed source IP.
 // On failure first check: AdminAuthService::logout and AdminSessionMiddleware
 //   deny-path emit via PersistentAuditSink::recordTransportEventBounded.
@@ -129,15 +128,16 @@ bhttp::request<bhttp::string_body> makeReq(bhttp::verb method,
 class FailingRateLimiter final : public IRateLimiter
 {
 public:
-    RateLimitDecision Allow(const std::string& /*key*/, std::uint64_t /*limit*/,
+    RateLimitDecision Allow(const std::string& /*key*/,
+                            std::uint64_t /*limit*/,
                             std::chrono::seconds /*window*/,
                             RateLimitError* error) override
     {
         if (error != nullptr) {
             *error = RateLimitError::unavailable;
         }
-        // The decision value is irrelevant once an error is set; return a deny so
-        // a fail-open bug (admitting on error) would be caught either way.
+        // The decision value is irrelevant once an error is set; return a deny
+        // so a fail-open bug (admitting on error) would be caught either way.
         RateLimitDecision decision;
         decision.allowed = false;
         return decision;
@@ -171,9 +171,9 @@ BOOST_AUTO_TEST_CASE(unauthenticated_request_writes_permission_denied)
     AdminSessionMiddleware mw(env.svc, env.admin);
     mw.setAuditTrail(env.sink, "test-salt");
 
-    const auto peer =
-        boost::asio::ip::make_address("127.0.0.1");
-    auto req = makeReq(bhttp::verb::get, "/admin/api/v1/auth/me",
+    const auto peer = boost::asio::ip::make_address("127.0.0.1");
+    auto req = makeReq(bhttp::verb::get,
+                       "/admin/api/v1/auth/me",
                        "127.0.0.1:9000");  // no cookie -> not_authenticated
     const auto d = mw.authorize(req, peer, false);
     BOOST_TEST(!d.authorized);
@@ -239,9 +239,9 @@ BOOST_AUTO_TEST_CASE(login_throttle_backend_error_fails_closed_uniformly)
 }
 
 // The in-memory limiter the server actually ships never reports a backend error
-// for a valid key/window, so the fail-closed path does not change normal logins:
-// a wrong password is still a plain non-ok outcome (not `busy`), and a correct
-// one still succeeds.
+// for a valid key/window, so the fail-closed path does not change normal
+// logins: a wrong password is still a plain non-ok outcome (not `busy`), and a
+// correct one still succeeds.
 BOOST_AUTO_TEST_CASE(in_memory_limiter_never_trips_the_busy_path)
 {
     Env env;  // env.svc uses an InMemoryRateLimiter
@@ -261,8 +261,8 @@ BOOST_AUTO_TEST_CASE(denied_rows_are_rate_bounded_per_peer_window)
     mw.setAuditTrail(env.sink, "test-salt");
 
     const auto peer = boost::asio::ip::make_address("127.0.0.1");
-    auto req = makeReq(bhttp::verb::get, "/admin/api/v1/auth/me",
-                       "127.0.0.1:9000");
+    auto req =
+        makeReq(bhttp::verb::get, "/admin/api/v1/auth/me", "127.0.0.1:9000");
     for (int i = 0; i < 25; ++i) {
         (void)mw.authorize(req, peer, false);
     }
@@ -278,8 +278,9 @@ BOOST_AUTO_TEST_CASE(dedup_key_falls_back_to_raw_peer_when_hash_empty)
 {
     using url_shortener::admin::boundedAuditDedupKey;
     // Empty hash -> the raw peer segment is used.
-    BOOST_TEST(boundedAuditDedupKey("denied", "", "1.2.3.4", "not_authenticated")
-               == "denied:1.2.3.4:not_authenticated");
+    BOOST_TEST(
+        boundedAuditDedupKey("denied", "", "1.2.3.4", "not_authenticated")
+        == "denied:1.2.3.4:not_authenticated");
     // Non-empty hash -> the hash segment wins over the raw peer.
     BOOST_TEST(boundedAuditDedupKey("denied", "abcd", "1.2.3.4", "csrf_failed")
                == "denied:abcd:csrf_failed");
@@ -298,8 +299,8 @@ BOOST_AUTO_TEST_CASE(denied_rows_bounded_even_without_salt)
     mw.setAuditTrail(env.sink, "");  // no salt -> no peer hash, raw-peer key
 
     const auto peer = boost::asio::ip::make_address("10.0.0.9");
-    auto req = makeReq(bhttp::verb::get, "/admin/api/v1/auth/me",
-                       "127.0.0.1:9000");
+    auto req =
+        makeReq(bhttp::verb::get, "/admin/api/v1/auth/me", "127.0.0.1:9000");
     for (int i = 0; i < 20; ++i) {
         (void)mw.authorize(req, peer, false);
     }

@@ -16,14 +16,15 @@ namespace fingerprint
  * ADR 0004 §10).
  *
  * **No outbound HTTP is constructed this milestone (T-216 / standing
- * requirement 15).** Verification goes through the injected client — the shipped
- * implementation is the test-only fixture-backed fake. On a verified request the
- * outcome reaches the full confidence ceiling
+ * requirement 15).** Verification goes through the injected client — the
+ * shipped implementation is the test-only fixture-backed fake. On a verified
+ * request the outcome reaches the full confidence ceiling
  * (@ref k_pro_verified_confidence_ceiling) and carries the provider's
  * authoritative visitor id; on an unverified/failed request the outcome is
- * treated as unverified identity (ceiling @ref k_pro_unverified_confidence_ceiling).
- * The raw payload is forwarded to the normalizer (the one JSON parser, C1); this
- * provider parses no provider-specific JSON itself.
+ * treated as unverified identity (ceiling @ref
+ * k_pro_unverified_confidence_ceiling). The raw payload is forwarded to the
+ * normalizer (the one JSON parser, C1); this provider parses no
+ * provider-specific JSON itself.
  */
 class FingerprintProProvider : public IFingerprintProvider
 {

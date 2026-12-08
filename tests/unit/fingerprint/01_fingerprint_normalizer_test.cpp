@@ -7,9 +7,11 @@
  * fixture verification path (T-216).
  *
  * If this breaks, first check:
- *   - FingerprintNormalizer::normalize field reads and the allowlist projection.
+ *   - FingerprintNormalizer::normalize field reads and the allowlist
+ * projection.
  *   - The provider confidence ceilings (thumbmark 0.5, pro verified 1.0).
- *   - The fixtures under tests/fixtures/fingerprints/ (FINGERPRINT_FIXTURE_DIR).
+ *   - The fixtures under tests/fixtures/fingerprints/
+ * (FINGERPRINT_FIXTURE_DIR).
  */
 #define BOOST_TEST_MODULE FingerprintNormalizer
 #include <algorithm>
@@ -29,7 +31,8 @@ namespace fp = url_shortener::fingerprint;
 
 namespace
 {
-/// Reads a fixture file into a string (absolute path via FINGERPRINT_FIXTURE_DIR).
+/// Reads a fixture file into a string (absolute path via
+/// FINGERPRINT_FIXTURE_DIR).
 std::string read_fixture(const std::string& name)
 {
     const std::string path = std::string(FINGERPRINT_FIXTURE_DIR) + "/" + name;
@@ -222,8 +225,9 @@ BOOST_AUTO_TEST_CASE(off_allowlist_dropped_and_numeric_clamped)
     BOOST_REQUIRE(normalizer.normalize(outcome, &env, &error));
 
     BOOST_CHECK(!has_signal(env, "evil_signal"));
-    BOOST_CHECK_CLOSE(env.signals.anomaly_score, 1.0, 1e-9);        // clamped up
-    BOOST_CHECK_CLOSE(env.signals.tampering_confidence, 0.0, 1e-9);  // clamped down
+    BOOST_CHECK_CLOSE(env.signals.anomaly_score, 1.0, 1e-9);  // clamped up
+    BOOST_CHECK_CLOSE(
+        env.signals.tampering_confidence, 0.0, 1e-9);  // clamped down
     BOOST_CHECK(env.signals.bot);
 }
 
@@ -237,7 +241,7 @@ BOOST_AUTO_TEST_CASE(signal_value_control_stripped_and_capped)
     const std::string long_family(500, 'a');
     fp::FingerprintProviderInput input;
     input.raw_payload = std::string(R"({"visitor_id":"v","browser_family":")")
-                        + "Chr\\u0007ome" + long_family + R"("})";
+        + "Chr\\u0007ome" + long_family + R"("})";
     fp::ProviderOutcome outcome;
     std::string error;
     BOOST_REQUIRE(provider.produce(input, &outcome, &error));
@@ -260,7 +264,8 @@ BOOST_AUTO_TEST_CASE(malformed_payload_dropped)
 {
     fp::ThumbmarkProvider provider;
     fp::FingerprintProviderInput input;
-    input.raw_payload = R"({"visitor_id": )";  // truncated / not an object close
+    input.raw_payload =
+        R"({"visitor_id": )";  // truncated / not an object close
     fp::ProviderOutcome outcome;
     std::string error;
     BOOST_REQUIRE(provider.produce(input, &outcome, &error));
@@ -298,15 +303,15 @@ BOOST_AUTO_TEST_CASE(browser_major_version_number_is_persisted_as_text)
 }
 
 /**
- * [Unit][Fingerprint][normal] `browser_major_version` sent as a short digit-only
- * STRING is accepted and canonicalised to the same decimal text (Defect C).
+ * [Unit][Fingerprint][normal] `browser_major_version` sent as a short
+ * digit-only STRING is accepted and canonicalised to the same decimal text
+ * (Defect C).
  */
 BOOST_AUTO_TEST_CASE(browser_major_version_digit_string_is_accepted)
 {
     fp::ThumbmarkProvider provider;
     fp::FingerprintProviderInput input;
-    input.raw_payload =
-        R"({"visitor_id":"v","browser_major_version":"119"})";
+    input.raw_payload = R"({"visitor_id":"v","browser_major_version":"119"})";
     fp::ProviderOutcome outcome;
     std::string error;
     BOOST_REQUIRE(provider.produce(input, &outcome, &error));

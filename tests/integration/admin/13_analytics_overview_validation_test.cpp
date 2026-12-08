@@ -1,12 +1,11 @@
 #define BOOST_TEST_MODULE admin_analytics_overview_validation_test
-#include <boost/test/unit_test.hpp>
-
 #include <chrono>
 #include <cstdint>
 #include <optional>
 #include <string>
 
 #include <boost/beast/http.hpp>
+#include <boost/test/unit_test.hpp>
 #include <soci/soci.h>
 #include <soci/sqlite3/soci-sqlite3.h>
 
@@ -39,9 +38,9 @@
 // as an admin; a valid non-UTC timezone is accepted but does not shift bucket
 // starts; the per-session rate limit returns 429 with a positive bounded
 // Retry-After; and success and error responses both carry the admin security
-// headers (nosniff, X-Frame-Options DENY, Cache-Control no-store, X-Request-Id).
-// On failure first check: TimeRange::parse / parseAcceptedParams in
-// admin_command_endpoints.cpp and decorateAdminApiResponse in
+// headers (nosniff, X-Frame-Options DENY, Cache-Control no-store,
+// X-Request-Id). On failure first check: TimeRange::parse / parseAcceptedParams
+// in admin_command_endpoints.cpp and decorateAdminApiResponse in
 // admin_router_builder.cpp.
 
 namespace bhttp = boost::beast::http;
@@ -80,7 +79,8 @@ void createSchema(soci::session& db)
           "reason TEXT NULL, created_at INTEGER NOT NULL)";
 }
 
-analytics::ClickEvent clickAt(long long epoch, const std::string& slug,
+analytics::ClickEvent clickAt(long long epoch,
+                              const std::string& slug,
                               std::uint16_t status)
 {
     analytics::ClickEvent e;
@@ -116,10 +116,10 @@ struct Harness
     explicit Harness(std::uint64_t list_rate_limit = 120)
     {
         createSchema(db);
-        users.createUser("admin", hasher.hashPassword("secret"),
-                         ControlSet::Admin);
-        users.createUser("viewer", hasher.hashPassword("secret"),
-                         ControlSet::User);
+        users.createUser(
+            "admin", hasher.hashPassword("secret"), ControlSet::Admin);
+        users.createUser(
+            "viewer", hasher.hashPassword("secret"), ControlSet::User);
         config.admin.csrf_key = k_key;
         config.admin.port = 9000;
         config.admin.bind_address = "127.0.0.1";
@@ -140,7 +140,8 @@ struct Harness
     }
 
     static bhttp::request<bhttp::string_body> req(
-        bhttp::verb method, const std::string& target,
+        bhttp::verb method,
+        const std::string& target,
         const std::string& host = "127.0.0.1:9000")
     {
         bhttp::request<bhttp::string_body> r {method, target, 11};
@@ -165,11 +166,12 @@ struct Harness
     }
 
     bhttp::response<bhttp::string_body> overview(
-        const std::string& token, const std::string& query,
+        const std::string& token,
+        const std::string& query,
         const std::string& host = "127.0.0.1:9000")
     {
-        auto r = req(bhttp::verb::get,
-                     "/admin/api/v1/analytics/overview" + query, host);
+        auto r = req(
+            bhttp::verb::get, "/admin/api/v1/analytics/overview" + query, host);
         r.set(bhttp::field::cookie, "admin_session=" + token);
         return dispatch(r);
     }
@@ -192,18 +194,18 @@ BOOST_AUTO_TEST_CASE(every_parameter_violation_is_400_invalid_request)
     // from/to coupling and ordering.
     BOOST_TEST(isInvalidRequest(h.overview(token, "?from=1700000000")));
     BOOST_TEST(isInvalidRequest(h.overview(token, "?to=1700003600")));
-    BOOST_TEST(isInvalidRequest(
-        h.overview(token, "?from=1700003600&to=1700000000")));
+    BOOST_TEST(
+        isInvalidRequest(h.overview(token, "?from=1700003600&to=1700000000")));
     // Non-numeric, negative, overflowing epochs.
     BOOST_TEST(isInvalidRequest(h.overview(token, "?from=abc&to=def")));
     BOOST_TEST(isInvalidRequest(h.overview(token, "?from=-1&to=1700003600")));
-    BOOST_TEST(isInvalidRequest(
-        h.overview(token, "?from=0&to=99999999999999999999")));
+    BOOST_TEST(
+        isInvalidRequest(h.overview(token, "?from=0&to=99999999999999999999")));
     // Far-future epoch above the 4,000,000,000 cap (review item 2): one above
     // the bound on `to` (with `from` at the bound, so span/ordering never
     // pre-empt the cap check) is rejected before any `to + 1` arithmetic.
-    BOOST_TEST(isInvalidRequest(
-        h.overview(token, "?from=4000000000&to=4000000001")));
+    BOOST_TEST(
+        isInvalidRequest(h.overview(token, "?from=4000000000&to=4000000001")));
     // Slug/link_id that fail the real slug/id grammar (review item 3 / T-155):
     // a too-short value is control-byte-free free text but not a valid slug.
     BOOST_TEST(isInvalidRequest(
@@ -217,8 +219,8 @@ BOOST_AUTO_TEST_CASE(every_parameter_violation_is_400_invalid_request)
     BOOST_TEST(isInvalidRequest(
         h.overview(token, "?from=1700000000&to=1700003600&bucket=year")));
     // Bad timezone syntax (space + punctuation).
-    BOOST_TEST(isInvalidRequest(
-        h.overview(token, "?from=1700000000&to=1700003600&timezone=bad%20zone!")));
+    BOOST_TEST(isInvalidRequest(h.overview(
+        token, "?from=1700000000&to=1700003600&timezone=bad%20zone!")));
     // Duplicate parameter.
     BOOST_TEST(isInvalidRequest(h.overview(token, "?bucket=day&bucket=hour")));
     // List-only parameters the object route does not declare.
@@ -242,10 +244,10 @@ BOOST_AUTO_TEST_CASE(epoch_at_upper_bound_and_well_formed_slug_are_200)
     // A well-formed but non-existent slug (and link_id) still returns the 200
     // zero-state — the grammar check must not conflate "invalid" with "absent"
     // (review item 3).
-    const auto nonexistent = h.overview(
-        token,
-        "?from=1700000000&to=1700003600&bucket=hour"
-        "&slug=valid-but-absent-slug&link_id=valid-but-absent-id");
+    const auto nonexistent =
+        h.overview(token,
+                   "?from=1700000000&to=1700003600&bucket=hour"
+                   "&slug=valid-but-absent-slug&link_id=valid-but-absent-id");
     BOOST_REQUIRE_EQUAL(nonexistent.result_int(), 200);
     BOOST_TEST(nonexistent.body().find("\"redirects\":0") != std::string::npos);
 }
@@ -264,8 +266,7 @@ BOOST_AUTO_TEST_CASE(anonymous_and_bad_host_are_401)
     // A valid session but a rebinding Host is refused with the same 401 (a
     // refused Host must not become a different oracle).
     const std::string token = h.login("admin");
-    const auto bad_host =
-        h.overview(token, "", "evil.example.com:9000");
+    const auto bad_host = h.overview(token, "", "evil.example.com:9000");
     BOOST_REQUIRE_EQUAL(bad_host.result_int(), 401);
     BOOST_TEST(bad_host.body().find("\"code\":\"not_authenticated\"")
                != std::string::npos);
@@ -324,8 +325,8 @@ BOOST_AUTO_TEST_CASE(per_session_rate_limit_returns_429_with_retry_after)
                != std::string::npos);
     const auto retry_after = second[bhttp::field::retry_after];
     BOOST_REQUIRE(!retry_after.empty());
-    const int retry = std::stoi(std::string(retry_after.data(),
-                                            retry_after.size()));
+    const int retry =
+        std::stoi(std::string(retry_after.data(), retry_after.size()));
     BOOST_TEST(retry >= 1);
     BOOST_TEST(retry <= 60);  // never larger than the window
 }

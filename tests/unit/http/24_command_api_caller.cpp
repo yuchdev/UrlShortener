@@ -6,17 +6,15 @@
  *
  *  These helpers are the entire access-control perimeter for the new HTTP
  *  surface until Milestone 0002 sessions exist (threat model T-64), so the
- *  matrix below is exhaustive: the default is off/user, `admin` is honoured only
- *  for a loopback peer, and an absent peer fails closed to `User`.
+ *  matrix below is exhaustive: the default is off/user, `admin` is honoured
+ * only for a loopback peer, and an absent peer fails closed to `User`.
  */
 #define BOOST_TEST_MODULE CommandApiCaller
-#include <boost/test/unit_test.hpp>
-
 #include <optional>
 #include <string>
 
 #include <boost/asio/ip/address.hpp>
-
+#include <boost/test/unit_test.hpp>
 #include <url_shortener/core/config.hpp>
 #include <url_shortener/http/command_bridge.hpp>
 

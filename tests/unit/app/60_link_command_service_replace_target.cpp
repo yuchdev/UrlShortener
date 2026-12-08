@@ -13,7 +13,6 @@
 #include <vector>
 
 #include <boost/test/unit_test.hpp>
-
 #include <url_shortener/app/link_command_service.hpp>
 #include <url_shortener/core/types.hpp>
 

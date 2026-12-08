@@ -25,10 +25,10 @@ namespace url_shortener::cli
  * @brief Map an application error code to the CLI process exit code.
  *
  * A one-line reader of the single shared error table (01.0/02): it maps @p code
- * to its @ref url_shortener::commands::CommandErrorCode via `from_app_error` and
- * returns that row's `exit_code`. There is no second exit-code mapping in the
- * CLI, so a `link <verb>` failure and the equivalent `cmd` failure always share
- * one exit code, and a script can branch on `$?` alone. See
+ * to its @ref url_shortener::commands::CommandErrorCode via `from_app_error`
+ * and returns that row's `exit_code`. There is no second exit-code mapping in
+ * the CLI, so a `link <verb>` failure and the equivalent `cmd` failure always
+ * share one exit code, and a script can branch on `$?` alone. See
  * `commands::all_error_infos()` for the authoritative code-to-exit-code table.
  *
  * @param code Application error code carried by a failed service @c Result.

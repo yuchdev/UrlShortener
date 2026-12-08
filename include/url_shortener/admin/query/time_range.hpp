@@ -19,11 +19,11 @@ namespace admin
  * `from`/`to` are UTC epoch seconds with `to` **inclusive**; `bucket` is one of
  * `hour`, `day`, `week` (`minute` is dropped, ADR 0004 §5/§12); the span is
  * capped at **366 days** (matching `AggregateQueryValidator`). `timezone` is an
- * IANA name whose **syntax** is validated (bounded length, conservative charset)
- * but bucketing stays UTC in this milestone. An impossible range (`from` after
- * `to`, an over-cap span, an unsupported bucket, or a malformed timezone) is
- * answered with `400 invalid_request` via `makeApiErrorResponse`; this primitive
- * never throws for expected input.
+ * IANA name whose **syntax** is validated (bounded length, conservative
+ * charset) but bucketing stays UTC in this milestone. An impossible range
+ * (`from` after `to`, an over-cap span, an unsupported bucket, or a malformed
+ * timezone) is answered with `400 invalid_request` via `makeApiErrorResponse`;
+ * this primitive never throws for expected input.
  *
  * Each field is independently optional (all four keys may be absent), matching
  * the `from?`/`to?`/`bucket?` analytics command args; @ref present records
@@ -65,9 +65,9 @@ struct TimeRange
      * @return `true` with @p out populated on success; `false` with @p error
      * rendered when: only one of `from`/`to` is present; `from`/`to` is not a
      * non-negative integer; `from` or `to` exceeds
-     * @ref k_admin_max_epoch_seconds; `from` is after `to`; the span exceeds 366
-     * days; `bucket` is not `hour`/`day`/`week`; or `timezone` fails the IANA
-     * syntax check.
+     * @ref k_admin_max_epoch_seconds; `from` is after `to`; the span exceeds
+     * 366 days; `bucket` is not `hour`/`day`/`week`; or `timezone` fails the
+     * IANA syntax check.
      * @note A static factory: it reads no instance state (review follow-up
      * item 10).
      */

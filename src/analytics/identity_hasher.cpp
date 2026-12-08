@@ -1,10 +1,10 @@
-#include "url_shortener/analytics/identity_hasher.hpp"
-
 #include <array>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
 #include <string>
+
+#include "url_shortener/analytics/identity_hasher.hpp"
 
 #if defined(_WIN32)
 #    include <ws2tcpip.h>
@@ -25,12 +25,13 @@ namespace
 {
 
 ///< The shipped development default for `analytics_client_hash_salt`
-///< (`ServerConfig`). Refused for identity hashing so a misconfigured deployment
-///< never persists trivially-reversible identity hashes (T-177).
+///< (`ServerConfig`). Refused for identity hashing so a misconfigured
+///< deployment never persists trivially-reversible identity hashes (T-177).
 constexpr const char* k_default_dev_salt = "dev-analytics-salt";
 
-///< The fixed domain-separation labels (ADR 0004 §12 / Task 05.0 ruling 4). Each
-///< subkey is `HMAC(salt, label)`; the stored hash is `HMAC(subkey, value)`.
+///< The fixed domain-separation labels (ADR 0004 §12 / Task 05.0 ruling 4).
+///< Each subkey is `HMAC(salt, label)`; the stored hash is `HMAC(subkey,
+///< value)`.
 constexpr const char* k_label_visitor = "urlshortener/identity/visitor/v1";
 constexpr const char* k_label_fingerprint =
     "urlshortener/identity/fingerprint/v1";
@@ -63,9 +64,13 @@ std::string IdentityHasher::hmacRaw(const std::string& key,
     unsigned char digest[EVP_MAX_MD_SIZE] = {0};
     // An empty HMAC key is legal for OpenSSL's HMAC but never used here (an
     // unusable salt short-circuits before any subkey is derived).
-    HMAC(EVP_sha256(), key.data(), static_cast<int>(key.size()),
-         reinterpret_cast<const unsigned char*>(data.data()), data.size(),
-         digest, &len);
+    HMAC(EVP_sha256(),
+         key.data(),
+         static_cast<int>(key.size()),
+         reinterpret_cast<const unsigned char*>(data.data()),
+         data.size(),
+         digest,
+         &len);
     return std::string(reinterpret_cast<const char*>(digest), len);
 }
 
@@ -117,8 +122,11 @@ namespace
 std::string coarsenIpv4(const unsigned char v4[4])
 {
     char buf[32];
-    std::snprintf(buf, sizeof(buf), "%u.%u.%u.0/24",
-                  static_cast<unsigned>(v4[0]), static_cast<unsigned>(v4[1]),
+    std::snprintf(buf,
+                  sizeof(buf),
+                  "%u.%u.%u.0/24",
+                  static_cast<unsigned>(v4[0]),
+                  static_cast<unsigned>(v4[1]),
                   static_cast<unsigned>(v4[2]));
     return std::string(buf);
 }
@@ -141,9 +149,9 @@ std::string IdentityHasher::coarsenIp(const std::string& ip)
     unsigned char v6[16];
     if (::inet_pton(AF_INET6, ip.c_str(), v6) == 1) {
         // IPv4-mapped IPv6 (`::ffff:a.b.c.d`): the first 10 bytes are zero, the
-        // next two are 0xff, and the final four are the IPv4 address. Unwrap and
-        // coarsen to /24 so a mapped loopback/host is treated exactly like its
-        // IPv4 form (ruling 3).
+        // next two are 0xff, and the final four are the IPv4 address. Unwrap
+        // and coarsen to /24 so a mapped loopback/host is treated exactly like
+        // its IPv4 form (ruling 3).
         static const unsigned char k_mapped_prefix[12] = {
             0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xff, 0xff};
         if (std::memcmp(v6, k_mapped_prefix, sizeof(k_mapped_prefix)) == 0) {
@@ -153,8 +161,8 @@ std::string IdentityHasher::coarsenIp(const std::string& ip)
         // and render the masked address in CANONICAL RFC 5952 form via
         // address_v6::to_string() (so `::1` -> `::/48`, not `0:0:0::/48`, and a
         // run of zero hextets collapses to a single `::`). The ip hash is taken
-        // over this coarse string, so a single canonical, deterministic spelling
-        // per /48 is required.
+        // over this coarse string, so a single canonical, deterministic
+        // spelling per /48 is required.
         boost::asio::ip::address_v6::bytes_type masked {};
         for (std::size_t i = 0; i < 6; ++i) {
             masked[i] = v6[i];

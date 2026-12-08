@@ -1,10 +1,10 @@
-#include "url_shortener/admin/commands/audit_commands.hpp"
-
 #include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string>
 #include <vector>
+
+#include "url_shortener/admin/commands/audit_commands.hpp"
 
 #include "url_shortener/commands/arg_spec.hpp"
 #include "url_shortener/commands/error_codes.hpp"
@@ -83,14 +83,14 @@ std::string capped(const std::string& value)
  * @brief Extracts the argument-NAME list from a row's `metadata_json.fields`.
  *
  * Absent or malformed metadata (not an object, no `fields` array, a non-string
- * element, or a non-token name) yields an empty list — the raw JSON is **never**
- * surfaced. Only valid argument-name tokens are kept (T-197), bounded at
+ * element, or a non-token name) yields an empty list — the raw JSON is
+ * **never** surfaced. Only valid argument-name tokens are kept (T-197), bounded
+ * at
  * @ref k_max_fields.
  * @param metadata The row's optional `metadata_json`.
  * @return The validated field-name tokens (possibly empty).
  */
-std::vector<std::string> fieldNames(
-    const std::optional<std::string>& metadata)
+std::vector<std::string> fieldNames(const std::optional<std::string>& metadata)
 {
     std::vector<std::string> names;
     if (!metadata.has_value() || metadata->empty()) {
@@ -105,8 +105,7 @@ std::vector<std::string> fieldNames(
     if (fields == nullptr || fields->kind != commands::json_kind::array) {
         return names;
     }
-    const commands::array_scan_result arr =
-        commands::scan_array(fields->raw);
+    const commands::array_scan_result arr = commands::scan_array(fields->raw);
     if (!arr.ok) {
         return names;
     }
@@ -260,8 +259,8 @@ commands::CommandDescriptor makeAuditListDescriptor(
     limit.type = ArgType::integer;
     limit.min = 1;
     limit.max = k_max_limit;
-    d.args = {from,   to,         result,    user,  action,
-              target_type, target_id, offset, limit};
+    d.args = {
+        from, to, result, user, action, target_type, target_id, offset, limit};
 
     storage::IAdminAuditRepository* repository = &repo;
     d.handler = [repository](commands::CommandContext&,
@@ -283,14 +282,11 @@ commands::CommandDescriptor makeAuditListDescriptor(
         if (const std::optional<std::string> v = view.get_string("result")) {
             query.result = *v;
         }
-        if (const std::optional<std::string> v =
-                view.get_string("target_type"))
+        if (const std::optional<std::string> v = view.get_string("target_type"))
         {
             query.target_type = *v;
         }
-        if (const std::optional<std::string> v =
-                view.get_string("target_id"))
-        {
+        if (const std::optional<std::string> v = view.get_string("target_id")) {
             query.target_id = *v;
         }
         query.offset = static_cast<std::size_t>(

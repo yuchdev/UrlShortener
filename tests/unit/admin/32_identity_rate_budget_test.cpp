@@ -1,10 +1,9 @@
 #define BOOST_TEST_MODULE admin_identity_rate_budget_test
-#include <boost/test/unit_test.hpp>
-
 #include <chrono>
 #include <string>
 
 #include <boost/beast/http.hpp>
+#include <boost/test/unit_test.hpp>
 
 #include "url_shortener/admin/http/admin_command_endpoints.hpp"
 #include "url_shortener/admin/http/admin_list_route.hpp"
@@ -16,8 +15,8 @@
 // Test type: unit (the identity rate class, Task 05.0 T-178).
 // Scenario: with the identity budget set to 1, a second identity read in the
 //   window is 429 rate_limited with Retry-After and runs no command, while a
-//   non-identity read on the SAME session still succeeds (the identity budget is
-//   a separate bucket from the generic read budget). The limiter key is the
+//   non-identity read on the SAME session still succeeds (the identity budget
+//   is a separate bucket from the generic read budget). The limiter key is the
 //   session id, so a second session's identity read is unaffected.
 // Boundaries: identity budget of exactly 1; same session vs a second session;
 //   identity route vs non-identity route.
@@ -38,7 +37,8 @@ commands::CommandDescriptor readCmd(const char* name)
     d.summary = "read";
     d.permission = commands::Permission::read;
     d.kind = commands::ExecutionKind::sync;
-    d.handler = [](commands::CommandContext&, const commands::ArgsView&) {
+    d.handler = [](commands::CommandContext&, const commands::ArgsView&)
+    {
         commands::CommandResult r;
         r.result_json = "{\"ok\":true}";
         return r;

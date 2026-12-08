@@ -3,19 +3,23 @@
 //
 // Type: unit (two complementary checks, no server/socket).
 //   1. Structural scan of the one owner of the gate (src/main.cpp): enabling
-//      --fingerprint-tracking-enabled WITHOUT --admin-enabled forces tracking off
-//      with a salt-free startup message; with admin + an unusable identity salt
-//      the worker is never constructed (forced off, salt-free message). The scan
-//      also proves no log call in main.cpp ever passes the salt value.
+//      --fingerprint-tracking-enabled WITHOUT --admin-enabled forces tracking
+//      off with a salt-free startup message; with admin + an unusable identity
+//      salt the worker is never constructed (forced off, salt-free message).
+//      The scan also proves no log call in main.cpp ever passes the salt value.
 //   2. Live behaviour of the belt-and-suspenders gate in real code: an empty /
-//      default salt makes IdentityHasher::usable() false, and a TrackingIngestWorker
-//      refuses to construct (throws) over an unusable hasher - so even if the
-//      startup gate were bypassed, no weakly-keyed identity hash is ever produced.
-// Scenario: the force-off branches and salt-free messages exist; the worker ctor
+//      default salt makes IdentityHasher::usable() false, and a
+//      TrackingIngestWorker refuses to construct (throws) over an unusable
+//      hasher - so even if the startup gate were bypassed, no weakly-keyed
+//      identity hash is ever produced.
+// Scenario: the force-off branches and salt-free messages exist; the worker
+// ctor
 //   rejects an unusable hasher.
-// Boundaries: admin-disabled branch vs. unusable-salt branch; usable vs. unusable
+// Boundaries: admin-disabled branch vs. unusable-salt branch; usable vs.
+// unusable
 //   hasher; the salt config field never co-occurs with a logger call.
-// On failure first check: the tracking force-off gate in src/main.cpp (around the
+// On failure first check: the tracking force-off gate in src/main.cpp (around
+// the
 //   "tracking_forced_off" warn) and TrackingIngestWorker's ctor usable() guard.
 
 #define BOOST_TEST_MODULE tracking_gating_startup
@@ -28,7 +32,6 @@
 #include <string_view>
 
 #include <boost/test/unit_test.hpp>
-
 #include <url_shortener/analytics/identity_hasher.hpp>
 #include <url_shortener/core/clock.hpp>
 #include <url_shortener/fingerprint/fingerprint_normalizer.hpp>
@@ -91,7 +94,8 @@ BOOST_AUTO_TEST_CASE(main_cpp_has_salt_free_force_off_gate)
     // Branch 1: tracking enabled without --admin-enabled forces off.
     BOOST_TEST(src.find("tracking_enabled && !config.admin.enabled")
                != std::string::npos);
-    // Branch 2: admin + an unusable identity salt forces off (worker never built).
+    // Branch 2: admin + an unusable identity salt forces off (worker never
+    // built).
     BOOST_TEST(src.find("!tracking_hasher->usable()") != std::string::npos);
     // Both branches emit the salt-free force-off marker.
     BOOST_TEST(src.find("tracking_forced_off") != std::string::npos);
@@ -139,17 +143,36 @@ BOOST_AUTO_TEST_CASE(worker_refuses_to_construct_on_unusable_salt)
 
     analytics::IdentityHasher unusable("");  // empty salt -> usable() == false
     BOOST_CHECK_THROW(
-        tracking::TrackingIngestWorker(queue, visitors, fingerprints, ips, events,
-                                       unusable, normalizer, analyzer, links,
-                                       clock, 16, std::chrono::milliseconds(5)),
+        tracking::TrackingIngestWorker(queue,
+                                       visitors,
+                                       fingerprints,
+                                       ips,
+                                       events,
+                                       unusable,
+                                       normalizer,
+                                       analyzer,
+                                       links,
+                                       clock,
+                                       16,
+                                       std::chrono::milliseconds(5)),
         std::invalid_argument);
 
     // A usable salt constructs without throwing (sanity: the guard is specific
     // to the unusable salt, not a blanket refusal).
     analytics::IdentityHasher usable("a-strong-non-default-identity-salt");
-    BOOST_CHECK_NO_THROW(tracking::TrackingIngestWorker(
-        queue, visitors, fingerprints, ips, events, usable, normalizer, analyzer,
-        links, clock, 16, std::chrono::milliseconds(5)));
+    BOOST_CHECK_NO_THROW(
+        tracking::TrackingIngestWorker(queue,
+                                       visitors,
+                                       fingerprints,
+                                       ips,
+                                       events,
+                                       usable,
+                                       normalizer,
+                                       analyzer,
+                                       links,
+                                       clock,
+                                       16,
+                                       std::chrono::milliseconds(5)));
 }
 
 BOOST_AUTO_TEST_SUITE_END()

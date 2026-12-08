@@ -1,12 +1,13 @@
-#include "url_shortener/storage/inmemory/in_memory_metadata_repository.hpp"
-
 #include <algorithm>
 #include <mutex>
 
-bool InMemoryMetadataRepository::CreateLink(const CreateLinkRequest& request,
-                                            const std::string& id,
-                                            const std::chrono::system_clock::time_point& now,
-                                            RepoError* error)
+#include "url_shortener/storage/inmemory/in_memory_metadata_repository.hpp"
+
+bool InMemoryMetadataRepository::CreateLink(
+    const CreateLinkRequest& request,
+    const std::string& id,
+    const std::chrono::system_clock::time_point& now,
+    RepoError* error)
 {
     if (!request.isValid()) {
         if (error != nullptr) {
@@ -41,8 +42,8 @@ bool InMemoryMetadataRepository::CreateLink(const CreateLinkRequest& request,
     return true;
 }
 
-std::optional<LinkRecord> InMemoryMetadataRepository::GetByShortCode(const std::string& short_code,
-                                                                     RepoError* error) const
+std::optional<LinkRecord> InMemoryMetadataRepository::GetByShortCode(
+    const std::string& short_code, RepoError* error) const
 {
     std::shared_lock lock(mutex_);
     if (const auto it = by_code_.find(short_code); it != by_code_.end()) {
@@ -57,12 +58,14 @@ std::optional<LinkRecord> InMemoryMetadataRepository::GetByShortCode(const std::
     return std::nullopt;
 }
 
-std::optional<LinkRecord> InMemoryMetadataRepository::GetById(const std::string& id,
-                                                              RepoError* error) const
+std::optional<LinkRecord> InMemoryMetadataRepository::GetById(
+    const std::string& id, RepoError* error) const
 {
     std::shared_lock lock(mutex_);
     if (const auto id_it = by_id_.find(id); id_it != by_id_.end()) {
-        if (const auto code_it = by_code_.find(id_it->second); code_it != by_code_.end()) {
+        if (const auto code_it = by_code_.find(id_it->second);
+            code_it != by_code_.end())
+        {
             if (error != nullptr) {
                 *error = RepoError::none;
             }
@@ -75,7 +78,8 @@ std::optional<LinkRecord> InMemoryMetadataRepository::GetById(const std::string&
     return std::nullopt;
 }
 
-bool InMemoryMetadataRepository::UpdateLink(const LinkRecord& record, RepoError* error)
+bool InMemoryMetadataRepository::UpdateLink(const LinkRecord& record,
+                                            RepoError* error)
 {
     std::unique_lock lock(mutex_);
     const auto it = by_code_.find(record.short_code);
@@ -98,7 +102,8 @@ bool InMemoryMetadataRepository::UpdateLink(const LinkRecord& record, RepoError*
     return true;
 }
 
-bool InMemoryMetadataRepository::DeleteLink(const std::string& short_code, RepoError* error)
+bool InMemoryMetadataRepository::DeleteLink(const std::string& short_code,
+                                            RepoError* error)
 {
     std::unique_lock lock(mutex_);
     if (const auto it = by_code_.find(short_code); it != by_code_.end()) {
@@ -111,7 +116,8 @@ bool InMemoryMetadataRepository::DeleteLink(const std::string& short_code, RepoE
     return true;
 }
 
-std::vector<LinkRecord> InMemoryMetadataRepository::ListLinks(const ListLinksQuery& query, RepoError* error) const
+std::vector<LinkRecord> InMemoryMetadataRepository::ListLinks(
+    const ListLinksQuery& query, RepoError* error) const
 {
     std::shared_lock lock(mutex_);
     std::vector<LinkRecord> records;
@@ -129,9 +135,10 @@ std::vector<LinkRecord> InMemoryMetadataRepository::ListLinks(const ListLinksQue
         records.push_back(record);
     }
 
-    std::sort(records.begin(), records.end(), [](const LinkRecord& lhs, const LinkRecord& rhs) {
-        return lhs.created_at < rhs.created_at;
-    });
+    std::sort(records.begin(),
+              records.end(),
+              [](const LinkRecord& lhs, const LinkRecord& rhs)
+              { return lhs.created_at < rhs.created_at; });
 
     if (query.offset >= records.size()) {
         if (error != nullptr) {
@@ -144,15 +151,17 @@ std::vector<LinkRecord> InMemoryMetadataRepository::ListLinks(const ListLinksQue
     const std::size_t limit = std::min(query.limit, remaining);
     const std::size_t end = query.offset + limit;
     using DifferenceType = std::vector<LinkRecord>::difference_type;
-    std::vector<LinkRecord> paged(records.begin() + static_cast<DifferenceType>(query.offset),
-                                  records.begin() + static_cast<DifferenceType>(end));
+    std::vector<LinkRecord> paged(
+        records.begin() + static_cast<DifferenceType>(query.offset),
+        records.begin() + static_cast<DifferenceType>(end));
     if (error != nullptr) {
         *error = RepoError::none;
     }
     return paged;
 }
 
-bool InMemoryMetadataRepository::Exists(const std::string& short_code, RepoError* error) const
+bool InMemoryMetadataRepository::Exists(const std::string& short_code,
+                                        RepoError* error) const
 {
     const bool exists = GetByShortCode(short_code, error).has_value();
     if (error != nullptr) {

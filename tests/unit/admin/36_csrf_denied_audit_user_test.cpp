@@ -1,11 +1,10 @@
 #define BOOST_TEST_MODULE csrf_denied_audit_user_test
-#include <boost/test/unit_test.hpp>
-
 #include <chrono>
 #include <optional>
 #include <string>
 
 #include <boost/beast/http.hpp>
+#include <boost/test/unit_test.hpp>
 #include <soci/soci.h>
 #include <soci/sqlite3/soci-sqlite3.h>
 
@@ -86,8 +85,8 @@ struct Env
     Env()
     {
         createSchema(db);
-        users.createUser("alice", hasher.hashPassword("secret"),
-                         ControlSet::Admin);
+        users.createUser(
+            "alice", hasher.hashPassword("secret"), ControlSet::Admin);
         admin.csrf_key = k_key;
         admin.port = 9000;
         admin.bind_address = "127.0.0.1";
@@ -177,15 +176,15 @@ std::size_t deniedRowCount(Env& env)
 
 }  // namespace
 
-// D2: two DIFFERENT users refused for a bad CSRF token in the same window on the
-// shared loopback peer must produce TWO permission_denied rows. Before the fix
-// the per-(peer, reason) key collapsed both onto one row, so user A's refusal
-// silently suppressed user B's; the key now carries the session user.
+// D2: two DIFFERENT users refused for a bad CSRF token in the same window on
+// the shared loopback peer must produce TWO permission_denied rows. Before the
+// fix the per-(peer, reason) key collapsed both onto one row, so user A's
+// refusal silently suppressed user B's; the key now carries the session user.
 BOOST_AUTO_TEST_CASE(two_users_refused_in_one_window_write_two_rows)
 {
     Env env;
-    env.users.createUser("bob", env.hasher.hashPassword("secret"),
-                         ControlSet::Admin);
+    env.users.createUser(
+        "bob", env.hasher.hashPassword("secret"), ControlSet::Admin);
     env.admin.login_rate_window_seconds = 3600;  // stable dedup window
     AdminSessionMiddleware mw(env.svc, env.admin);
     mw.setAuditTrail(env.sink, "deny-salt-test");

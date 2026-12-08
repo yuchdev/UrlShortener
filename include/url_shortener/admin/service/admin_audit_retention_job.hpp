@@ -36,8 +36,9 @@ struct AdminAuditRetentionResult
 {
     ///< `false` when `retention_days <= 0` (defensively disabled): no cutoff is
     ///< computed and no delete is attempted. `true` otherwise. The startup
-    ///< floor normally keeps this `true`; the flag exists as defense in depth so
-    ///< a mis-wired non-positive window can never drive a "delete everything".
+    ///< floor normally keeps this `true`; the flag exists as defense in depth
+    ///< so a mis-wired non-positive window can never drive a "delete
+    ///< everything".
     bool enabled = false;
 
     ///< The computed exclusive cutoff (`now - retention_days*86400`,
@@ -52,8 +53,8 @@ struct AdminAuditRetentionResult
     ///< batches).
     std::size_t auth_deleted = 0;
 
-    ///< `true` when a bounded batch against `admin_audit_log` failed (logged and
-    ///< counted; the pass stops draining that trail but never throws).
+    ///< `true` when a bounded batch against `admin_audit_log` failed (logged
+    ///< and counted; the pass stops draining that trail but never throws).
     bool admin_error = false;
 
     ///< `true` when a bounded batch against `auth_audit_log` failed.
@@ -68,16 +69,17 @@ struct AdminAuditRetentionResult
  * Unlike `analytics::RetentionCleanupJob` (hard-coupled to the click-event
  * repository), this job drives the time-only bounded delete each trail now
  * exposes: it computes `cutoff = now - retention_days*86400` and loops
- * `deleteOlderThan(cutoff, batch, ...)` on each trail until a pass removes fewer
- * than `batch` rows (or an error), then emits **one** summary audit row per
- * trail into `admin_audit_log` — but **only when that trail actually deleted
- * something**, so an idle system never grows the trail. The summary row carries
- * a **count only** (`admin.audit_retention`, `metadata_json = {trail, deleted,
- * cutoff}`), never a per-row dump. A delete failure is logged and counted and
- * never blocks requests (`Run` is `noexcept`).
+ * `deleteOlderThan(cutoff, batch, ...)` on each trail until a pass removes
+ * fewer than `batch` rows (or an error), then emits **one** summary audit row
+ * per trail into `admin_audit_log` — but **only when that trail actually
+ * deleted something**, so an idle system never grows the trail. The summary row
+ * carries a **count only** (`admin.audit_retention`, `metadata_json = {trail,
+ * deleted, cutoff}`), never a per-row dump. A delete failure is logged and
+ * counted and never blocks requests (`Run` is `noexcept`).
  *
  * @par Threading / connection contract (read before wiring)
- * - The periodic pass runs on this object's **own dedicated thread** (started by
+ * - The periodic pass runs on this object's **own dedicated thread** (started
+ * by
  *   @ref start, stopped cleanly by @ref stop / the destructor) — never on the
  *   admin listener's `io_context` thread — so a bounded delete batch can never
  *   block admin request handling for long.
@@ -88,8 +90,9 @@ struct AdminAuditRetentionResult
  *   admin-thread append never run concurrently on that connection.
  * - The `auth_audit_log` repository passed in **must** wrap a session dedicated
  *   to the retention thread (never the admin request-path session shared by the
- *   credential/session repositories): `AuthAuditLogRepository` is not internally
- *   synchronized, so sharing the request-path session across threads would race.
+ *   credential/session repositories): `AuthAuditLogRepository` is not
+ * internally synchronized, so sharing the request-path session across threads
+ * would race.
  * - Small batches + the SQLite `busy_timeout` set on both connections bound the
  *   cross-connection writer-lock contention to a short wait, never a stall.
  *
@@ -124,15 +127,14 @@ public:
      * @param now Epoch-seconds clock; empty selects the system clock.
      * @param logger Logger for delete-failure markers; copied by value.
      */
-    AdminAuditRetentionJob(
-        storage::IAdminAuditRepository& admin_trail,
-        AuthAuditLogRepository& auth_trail,
-        PersistentAuditSink& summary_sink,
-        int retention_days,
-        std::size_t batch_limit,
-        Clock now = {},
-        observability::Logger logger =
-            observability::Logger("admin_audit_retention"));
+    AdminAuditRetentionJob(storage::IAdminAuditRepository& admin_trail,
+                           AuthAuditLogRepository& auth_trail,
+                           PersistentAuditSink& summary_sink,
+                           int retention_days,
+                           std::size_t batch_limit,
+                           Clock now = {},
+                           observability::Logger logger =
+                               observability::Logger("admin_audit_retention"));
 
     /**
      * @brief Stops the background thread (if running) and joins it.
@@ -145,18 +147,19 @@ public:
     /**
      * @brief Runs one retention pass across both trails; never throws.
      *
-     * A no-op (returns `enabled == false`) when `retention_days <= 0`. Otherwise
-     * computes the cutoff from the injected clock, drains each trail in bounded
-     * batches, emits one `admin.audit_retention` summary row per trail that
-     * deleted at least one row, and returns what happened. A trail's delete
-     * failure sets its `*_error` flag, is logged + counted, and never aborts the
-     * other trail or throws.
+     * A no-op (returns `enabled == false`) when `retention_days <= 0`.
+     * Otherwise computes the cutoff from the injected clock, drains each trail
+     * in bounded batches, emits one `admin.audit_retention` summary row per
+     * trail that deleted at least one row, and returns what happened. A trail's
+     * delete failure sets its `*_error` flag, is logged + counted, and never
+     * aborts the other trail or throws.
      * @return The populated @ref AdminAuditRetentionResult.
      */
     AdminAuditRetentionResult Run() noexcept;
 
     /**
-     * @brief Starts the background thread that calls @ref Run once per @p period.
+     * @brief Starts the background thread that calls @ref Run once per @p
+     * period.
      *
      * The thread waits @p period, runs a pass, and repeats until @ref stop. It
      * is a programming error to call @ref start twice without an intervening
@@ -183,8 +186,8 @@ private:
      * when a batch failed (draining stopped).
      */
     bool drainTrail(
-        const std::function<bool(std::int64_t, std::size_t, std::size_t*,
-                                 std::string*)>& deleter,
+        const std::function<bool(
+            std::int64_t, std::size_t, std::size_t*, std::string*)>& deleter,
         std::int64_t cutoff,
         std::size_t* total) noexcept;
 
@@ -203,7 +206,8 @@ private:
     ///< The `admin_audit_log` trail; borrowed, must outlive this job.
     storage::IAdminAuditRepository& admin_trail_;
 
-    ///< The `auth_audit_log` trail over a retention-dedicated session; borrowed.
+    ///< The `auth_audit_log` trail over a retention-dedicated session;
+    ///< borrowed.
     AuthAuditLogRepository& auth_trail_;
 
     ///< Sink for the per-trail summary rows (into `admin_audit_log`); borrowed.

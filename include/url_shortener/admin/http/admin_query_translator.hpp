@@ -19,8 +19,8 @@ namespace admin
 
 /**
  * @brief Translates the admin API's pagination/sort/filter vocabulary into a
- * `commands::args_builder` for a registry-backed list command, and the command's
- * result back into a @ref PageResponse (ADR 0004 §6/§7, plan C3).
+ * `commands::args_builder` for a registry-backed list command, and the
+ * command's result back into a @ref PageResponse (ADR 0004 §6/§7, plan C3).
  *
  * The single place that bridges the admin wire format and the command `args`
  * object. It carries **no per-command business logic** (contract C1) — it is a
@@ -51,7 +51,8 @@ public:
      * filter under its mapped arg (resolving fold groups), and — when the route
      * accepts a time range — forwards `from`/`to`/`bucket`/`timezone`. On a bad
      * field it renders @p error via `makeApiErrorResponse` (code
-     * `invalid_request`) and returns `false`; it never throws for expected input.
+     * `invalid_request`) and returns `false`; it never throws for expected
+     * input.
      *
      * @param route The route descriptor: the sole source of command-specific
      * mapping (filters, folds, sort allowlist, time-range acceptance).
@@ -64,14 +65,14 @@ public:
      * id.
      * @param config Server configuration threaded to the response helpers.
      * @param is_tls `true` on a TLS admin connection.
-     * @param[out] out Receives the assembled args; only written on success. Must
-     * be non-null and empty.
+     * @param[out] out Receives the assembled args; only written on success.
+     * Must be non-null and empty.
      * @param[out] error Receives the rendered `400 invalid_request` response on
      * failure; untouched on success. Must be non-null.
      * @return `true` with @p out populated on success; `false` with @p error
      * rendered when `sort_by` is not in the route's allowlist, when more than
-     * one filter of a fold group is supplied, or when the derived `offset` would
-     * exceed the command's offset cap (overflow guard).
+     * one filter of a fold group is supplied, or when the derived `offset`
+     * would exceed the command's offset cap (overflow guard).
      */
     bool toListArgs(const AdminListRoute& route,
                     const PageRequest& page,
@@ -88,16 +89,16 @@ public:
      * @ref PageResponse view.
      *
      * Parses the trusted command result (`{"items":[...],"offset":n,"limit":n,
-     * "total":n}`) with the sanctioned command scanner under the looser trusted-
-     * result limits, copying the `items` array text verbatim and reading `total`.
-     * The caller sets @ref PageResponse::page / @ref PageResponse::page_size from
-     * the (clamped) request. `total` must be present and be a non-negative
-     * integer token of 1..18 decimal digits (within `int64` range): a negative,
-     * fractional, exponent, missing or over-long `total` — or an `items` member
-     * that is not an array — is a handler programming error, so @p ok is set to
-     * `false` and an empty page is returned (the endpoint renders
-     * `500 internal_error`, never a 200 with a bad body and never an exception,
-     * review follow-up item 4).
+     * "total":n}`) with the sanctioned command scanner under the looser
+     * trusted- result limits, copying the `items` array text verbatim and
+     * reading `total`. The caller sets @ref PageResponse::page / @ref
+     * PageResponse::page_size from the (clamped) request. `total` must be
+     * present and be a non-negative integer token of 1..18 decimal digits
+     * (within `int64` range): a negative, fractional, exponent, missing or
+     * over-long `total` — or an `items` member that is not an array — is a
+     * handler programming error, so @p ok is set to `false` and an empty page
+     * is returned (the endpoint renders `500 internal_error`, never a 200 with
+     * a bad body and never an exception, review follow-up item 4).
      *
      * @param result_json The command's `result_json` (trusted, produced by the
      * handler).

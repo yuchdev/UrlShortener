@@ -4,11 +4,11 @@
 
 // Forward declarations keep this header free of Beast, storage and even the
 // `app/table_source.hpp` include (01.0/13 include-hygiene guard): a
-// `std::shared_ptr` to an incomplete @ref url_shortener::app::ITableSource and a
-// reference to an incomplete @ref url_shortener::commands::JobRunner are all the
-// declaration below needs. The implementation (`jobs_table_source.cpp`) pulls in
-// the full definitions plus `core/utils.hpp` (which transitively includes Beast
-// and must therefore never appear in a commands header).
+// `std::shared_ptr` to an incomplete @ref url_shortener::app::ITableSource and
+// a reference to an incomplete @ref url_shortener::commands::JobRunner are all
+// the declaration below needs. The implementation (`jobs_table_source.cpp`)
+// pulls in the full definitions plus `core/utils.hpp` (which transitively
+// includes Beast and must therefore never appear in a commands header).
 namespace url_shortener
 {
 namespace app

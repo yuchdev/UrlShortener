@@ -1,18 +1,18 @@
 /**
  * @file 08_cmd_dispatch.cpp
- * @brief Unit tests for DispatchCmdCommand: the generic `cmd <name>` CLI adapter
- * (Task 04.0 subtask 13).
+ * @brief Unit tests for DispatchCmdCommand: the generic `cmd <name>` CLI
+ * adapter (Task 04.0 subtask 13).
  *
  * Type: unit (in-process, injected std::istringstream/std::ostringstream; no
  * network, no subprocess).
  *
  * Scenario:
- *   DispatchCmdCommand assembles a request envelope from `--json`/stdin/`--arg`,
- *   runs it through the one shared CommandRegistry as the local operator, prints
- *   the response envelope (or only `result` under `--raw`) on `out`, and returns
- *   the shared-table exit code. These tests exercise that entry point directly
- *   with captured streams, asserting stdout shape, stderr diagnostics and exit
- *   codes without starting a server.
+ *   DispatchCmdCommand assembles a request envelope from
+ * `--json`/stdin/`--arg`, runs it through the one shared CommandRegistry as the
+ * local operator, prints the response envelope (or only `result` under `--raw`)
+ * on `out`, and returns the shared-table exit code. These tests exercise that
+ * entry point directly with captured streams, asserting stdout shape, stderr
+ * diagnostics and exit codes without starting a server.
  *
  * Boundaries:
  *   - Success path: `link.create` via `--json` and via `--arg` yield exit 0 and
@@ -23,11 +23,13 @@
  *   - Execution errors: invalid URL -> 2 invalid_url; unknown command -> 2;
  *     missing link -> 1 not_found; reserved slug -> 2; wrong-typed arg -> 2
  *     invalid_field; `--dry-run` on a read command -> 2 unsupported.
- *   - Authorization: `--read-only` + a write -> 5 not_authorized; + a read -> 0.
+ *   - Authorization: `--read-only` + a write -> 5 not_authorized; + a read ->
+ * 0.
  *   - Mutation semantics: `--dry-run` create does not persist (same-process get
  *     -> not_found).
  *   - Help: `<name> --help` prints the descriptor help and exits 0.
- *   - Safety: no output ever echoes the `--json` body; the function never throws.
+ *   - Safety: no output ever echoes the `--json` body; the function never
+ * throws.
  *
  * On failure first check:
  *   - That cmd_dispatch.cpp still routes every exit code through
@@ -38,11 +40,10 @@
  *     receive a `command_audit` line on a successful mutation).
  */
 #define BOOST_TEST_MODULE CliCmdDispatch
-#include <boost/test/unit_test.hpp>
-
 #include <sstream>
 #include <string>
 
+#include <boost/test/unit_test.hpp>
 #include <url_shortener/cli/cli_parser.hpp>
 #include <url_shortener/cli/cmd_dispatch.hpp>
 #include <url_shortener/core/config.hpp>
@@ -69,17 +70,18 @@ struct CmdResult
     std::string err;
 };
 
-/// Run DispatchCmdCommand against captured streams, feeding @p stdin_text to the
-/// child's input stream.
-CmdResult run(const CmdCliCommand& command, const ServerConfig& config,
+/// Run DispatchCmdCommand against captured streams, feeding @p stdin_text to
+/// the child's input stream.
+CmdResult run(const CmdCliCommand& command,
+              const ServerConfig& config,
               const std::string& stdin_text = "")
 {
     std::istringstream in(stdin_text);
     std::ostringstream out;
     std::ostringstream err;
     CmdResult result;
-    result.rc = url_shortener::cli::DispatchCmdCommand(command, config, in, out,
-                                                       err);
+    result.rc =
+        url_shortener::cli::DispatchCmdCommand(command, config, in, out, err);
     result.out = out.str();
     result.err = err.str();
     return result;
@@ -158,8 +160,7 @@ BOOST_AUTO_TEST_CASE(invalid_url_exits_two_with_envelope)
 {
     const ServerConfig config = makeConfig();
     // The sentinel must never appear in any output (threat model T-77).
-    const CmdResult r =
-        run(jsonCreate("cmdbad1", "ht!tp://SENTINEL"), config);
+    const CmdResult r = run(jsonCreate("cmdbad1", "ht!tp://SENTINEL"), config);
 
     BOOST_CHECK_EQUAL(r.rc, 2);
     BOOST_CHECK(contains(r.out, "\"ok\":false"));
@@ -195,9 +196,9 @@ BOOST_AUTO_TEST_CASE(malformed_json_bodies_rejected_before_execution)
 {
     const ServerConfig config = makeConfig();
 
-    for (const std::string& body :
-         {std::string("not json"), std::string("[1]"),
-          std::string("{\"a\":1},\"command\":\"x\"")})
+    for (const std::string& body : {std::string("not json"),
+                                    std::string("[1]"),
+                                    std::string("{\"a\":1},\"command\":\"x\"")})
     {
         CmdCliCommand command;
         command.command = "link.create";
@@ -229,8 +230,7 @@ BOOST_AUTO_TEST_CASE(wrong_typed_arg_exits_two_invalid_field)
 BOOST_AUTO_TEST_CASE(reserved_slug_exits_two)
 {
     const ServerConfig config = makeConfig();
-    const CmdResult r =
-        run(jsonCreate("api", "https://example.com/a"), config);
+    const CmdResult r = run(jsonCreate("api", "https://example.com/a"), config);
 
     BOOST_CHECK_EQUAL(r.rc, 2);
     BOOST_CHECK(contains(r.out, "reserved_slug"));
@@ -292,7 +292,8 @@ BOOST_AUTO_TEST_CASE(json_from_stdin_is_read)
     command.command = "link.create";
     command.json_from_stdin = true;
     const CmdResult r = run(
-        command, config,
+        command,
+        config,
         "{\"target_url\":\"https://example.com/s\",\"slug\":\"cmdstdin1\"}");
 
     BOOST_CHECK_EQUAL(r.rc, 0);
@@ -329,7 +330,8 @@ BOOST_AUTO_TEST_CASE(large_cap_tiny_stdin_is_accepted)
     command.command = "link.create";
     command.json_from_stdin = true;
     const CmdResult r = run(
-        command, config,
+        command,
+        config,
         "{\"target_url\":\"https://example.com/s\",\"slug\":\"cmdbigcap1\"}");
 
     BOOST_CHECK_EQUAL(r.rc, 0);
@@ -387,6 +389,6 @@ BOOST_AUTO_TEST_CASE(dispatch_never_throws)
     std::istringstream in;
     std::ostringstream out;
     std::ostringstream err;
-    BOOST_CHECK_NO_THROW(url_shortener::cli::DispatchCmdCommand(
-        command, config, in, out, err));
+    BOOST_CHECK_NO_THROW(
+        url_shortener::cli::DispatchCmdCommand(command, config, in, out, err));
 }

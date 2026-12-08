@@ -19,6 +19,9 @@
 #include "url_shortener/commands/pair_commands.hpp"
 #include "url_shortener/security/control_set.hpp"
 
+using commands_test_fakes::FakeLinkStore;
+using commands_test_fakes::FakeStatsReader;
+using commands_test_fakes::make_test_config;
 using url_shortener::app::LinkCommandService;
 using url_shortener::commands::CallerContext;
 using url_shortener::commands::CommandErrorCode;
@@ -36,9 +39,6 @@ using url_shortener::commands::make_link_export_descriptor;
 using url_shortener::commands::make_link_import_descriptor;
 using url_shortener::commands::PairCommandDeps;
 using url_shortener::commands::register_link_commands;
-using commands_test_fakes::FakeLinkStore;
-using commands_test_fakes::FakeStatsReader;
-using commands_test_fakes::make_test_config;
 
 namespace
 {
@@ -87,12 +87,10 @@ struct Harness
         deps.service = service;
         deps.max_inline_bytes = config.max_request_body_bytes;
         // An empty page source: link.export is registered (export available),
-        // but a denied call never reaches it, and an allowed inline export pages
-        // an empty result.
+        // but a denied call never reaches it, and an allowed inline export
+        // pages an empty result.
         deps.list_page = [](const LinkListFilter&, std::size_t, std::size_t)
-        {
-            return url_shortener::app::Result<LinkPage> {LinkPage {}, {}};
-        };
+        { return url_shortener::app::Result<LinkPage> {LinkPage {}, {}}; };
         registry.add(make_link_import_descriptor(deps));
         registry.add(make_link_export_descriptor(deps));
 
@@ -205,7 +203,8 @@ BOOST_AUTO_TEST_CASE(denied_call_does_not_touch_repository)
 }
 
 // Type: unit (a denied job command never enqueues a job, T-12/T-116).
-// Scenario: a read-only User runs link.import (a write, kind==job) and is denied
+// Scenario: a read-only User runs link.import (a write, kind==job) and is
+// denied
 //   with not_authorized; the counting submitter's submit() is never called, so
 //   no job is enqueued and the factory is never built. Empty args are enough
 //   because the base write gate fires before argument validation and before the
@@ -227,17 +226,18 @@ BOOST_AUTO_TEST_CASE(denied_call_does_not_enqueue_job)
 
 // Type: unit (authorization precedes argument validation, T-08).
 // Scenario: a read-only User submits link.create with invalid args (missing the
-//   required target_url and an unknown key); the response is not_authorized, not
-//   invalid_field, and nothing is created.
-// Boundaries: execute checks the base permission at step 3, before validate_args
+//   required target_url and an unknown key); the response is not_authorized,
+//   not invalid_field, and nothing is created.
+// Boundaries: execute checks the base permission at step 3, before
+// validate_args
 //   at step 4, so an unauthorized caller learns nothing about the schema.
 // On failure first check: did validation move ahead of the permission gate?
 BOOST_AUTO_TEST_CASE(authorization_precedes_argspec_validation)
 {
     Harness h;
 
-    const CommandResponse response = h.run(
-        user_caller(), request("link.create", R"({"bogus":"x"})", false));
+    const CommandResponse response =
+        h.run(user_caller(), request("link.create", R"({"bogus":"x"})", false));
     BOOST_TEST(!response.ok);
     BOOST_TEST((response.error.code == CommandErrorCode::not_authorized));
     BOOST_TEST(h.store.create_calls() == 0u);
@@ -274,11 +274,11 @@ BOOST_AUTO_TEST_CASE(dry_run_still_requires_permission)
 {
     Harness h;
 
-    const CommandResponse response =
-        h.run(user_caller(),
-              request("link.create",
-                      R"({"target_url":"https://example.com/d","slug":"dry-75"})",
-                      true));
+    const CommandResponse response = h.run(
+        user_caller(),
+        request("link.create",
+                R"({"target_url":"https://example.com/d","slug":"dry-75"})",
+                true));
     BOOST_TEST(!response.ok);
     BOOST_TEST((response.error.code == CommandErrorCode::not_authorized));
     BOOST_TEST(h.store.create_calls() == 0u);
@@ -305,11 +305,11 @@ BOOST_AUTO_TEST_CASE(read_only_export_to_path_denied)
     std::remove(sentinel.c_str());
     BOOST_REQUIRE(!file_exists(sentinel));
 
-    const CommandResponse path_export = h.run(
-        user_caller(),
-        request("link.export",
-                R"({"format":"csv","path":")" + sentinel + R"("})",
-                false));
+    const CommandResponse path_export =
+        h.run(user_caller(),
+              request("link.export",
+                      R"({"format":"csv","path":")" + sentinel + R"("})",
+                      false));
     BOOST_TEST(!path_export.ok);
     BOOST_TEST((path_export.error.code == CommandErrorCode::not_authorized));
     // Denied before the factory: no file was opened or created.

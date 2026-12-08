@@ -1,12 +1,11 @@
 #define BOOST_TEST_MODULE admin_last_admin_concurrency_test
-#include <boost/test/unit_test.hpp>
-
 #include <atomic>
 #include <chrono>
 #include <cstdio>
 #include <string>
 #include <thread>
 
+#include <boost/test/unit_test.hpp>
 #include <soci/soci.h>
 #include <soci/sqlite3/soci-sqlite3.h>
 
@@ -29,7 +28,6 @@
 // On failure first check: UserManagementService::setUserRole BEGIN IMMEDIATE +
 // countOtherActiveAdmins.
 
-
 namespace
 {
 
@@ -37,7 +35,8 @@ void createSchema(soci::session& db)
 {
     db << "CREATE TABLE IF NOT EXISTS app_users (id TEXT PRIMARY KEY, username "
           "TEXT NOT NULL UNIQUE, password_hash TEXT NOT NULL, control_set TEXT "
-          "NOT NULL CHECK(control_set IN('admin','user')), is_active INTEGER NOT "
+          "NOT NULL CHECK(control_set IN('admin','user')), is_active INTEGER "
+          "NOT "
           "NULL DEFAULT 1, created_at INTEGER NOT NULL, updated_at INTEGER NOT "
           "NULL, last_login_at INTEGER NULL)";
     db << "CREATE TABLE IF NOT EXISTS auth_audit_log (id TEXT PRIMARY KEY, "
@@ -45,7 +44,8 @@ void createSchema(soci::session& db)
           "TEXT NOT NULL, result TEXT NOT NULL, reason TEXT NULL, created_at "
           "INTEGER NOT NULL)";
     db << "CREATE TABLE IF NOT EXISTS auth_sessions (id TEXT PRIMARY KEY, "
-          "user_id TEXT NOT NULL, token_hash TEXT NOT NULL, client_id TEXT NULL, "
+          "user_id TEXT NOT NULL, token_hash TEXT NOT NULL, client_id TEXT "
+          "NULL, "
           "created_at INTEGER NOT NULL, last_used_at INTEGER NULL, "
           "expires_at INTEGER NOT NULL, revoked_at INTEGER NULL)";
 }
@@ -98,8 +98,7 @@ BOOST_AUTO_TEST_CASE(two_concurrent_demotions_leave_exactly_one_admin)
         try {
             svc.setUserRole(guard, target, ControlSet::User);
             successes.fetch_add(1);
-        }
-        catch (...) {
+        } catch (...) {
             // last_admin refusal or a transient busy: not a success.
         }
     };

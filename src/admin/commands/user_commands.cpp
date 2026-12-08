@@ -1,10 +1,10 @@
-#include "url_shortener/admin/commands/user_commands.hpp"
-
 #include <algorithm>
 #include <cstddef>
 #include <optional>
 #include <string>
 #include <vector>
+
+#include "url_shortener/admin/commands/user_commands.hpp"
 
 #include <openssl/crypto.h>
 
@@ -45,7 +45,10 @@ constexpr std::size_t k_max_password = 1024;
 class SecretScrubber
 {
 public:
-    explicit SecretScrubber(std::string& secret) : secret_(secret) {}
+    explicit SecretScrubber(std::string& secret)
+        : secret_(secret)
+    {
+    }
     ~SecretScrubber()
     {
         if (!secret_.empty()) {
@@ -60,7 +63,8 @@ private:
 };
 
 /**
- * @brief The admin-API role vocabulary for a control set (`admin`\|`read-only`).
+ * @brief The admin-API role vocabulary for a control set
+ * (`admin`\|`read-only`).
  * @param role The control set to render.
  * @return `"admin"` for `Admin`, `"read-only"` for `User`.
  */
@@ -182,7 +186,8 @@ bool normalizedUsernameArg(const commands::ArgsView& view, std::string* out)
 
 }  // namespace
 
-commands::CommandDescriptor makeUserListDescriptor(UserManagementService& service)
+commands::CommandDescriptor makeUserListDescriptor(
+    UserManagementService& service)
 {
     commands::CommandDescriptor d;
     d.name = "user.list";
@@ -217,17 +222,18 @@ commands::CommandDescriptor makeUserListDescriptor(UserManagementService& servic
     {
         std::vector<UserCredentials> users = svc->listUsers(guardFor(ctx));
 
-        const std::string sort_by = view.get_string("sort").value_or("created_at");
+        const std::string sort_by =
+            view.get_string("sort").value_or("created_at");
         const std::string order = view.get_string("order").value_or("asc");
-        std::stable_sort(
-            users.begin(), users.end(),
-            [&](const UserCredentials& a, const UserCredentials& b)
-            {
-                if (sort_by == "username") {
-                    return a.username < b.username;
-                }
-                return a.createdAt < b.createdAt;
-            });
+        std::stable_sort(users.begin(),
+                         users.end(),
+                         [&](const UserCredentials& a, const UserCredentials& b)
+                         {
+                             if (sort_by == "username") {
+                                 return a.username < b.username;
+                             }
+                             return a.createdAt < b.createdAt;
+                         });
         if (order == "desc") {
             std::reverse(users.begin(), users.end());
         }
@@ -244,10 +250,7 @@ commands::CommandDescriptor makeUserListDescriptor(UserManagementService& servic
 
         std::string items = "[";
         bool first = true;
-        for (long long i = offset_v;
-             i < total && i < offset_v + limit_v;
-             ++i)
-        {
+        for (long long i = offset_v; i < total && i < offset_v + limit_v; ++i) {
             if (!first) {
                 items += ",";
             }
@@ -320,8 +323,7 @@ commands::CommandDescriptor makeUserCreateDescriptor(
             r.audit_target = created.id;  // opaque id (T-203)
             r.result_json = userSummaryJson(created);
             return r;
-        }
-        catch (const UserManagementError& e) {
+        } catch (const UserManagementError& e) {
             return mapServiceError(e);
         }
     };
@@ -372,8 +374,7 @@ static commands::CommandDescriptor makeSingleUserDescriptor(
             r.audit_target = rec.id;  // opaque id (T-203)
             r.result_json = userSummaryJson(rec);
             return r;
-        }
-        catch (const UserManagementError& e) {
+        } catch (const UserManagementError& e) {
             return mapServiceError(e);
         }
     };
@@ -383,7 +384,8 @@ static commands::CommandDescriptor makeSingleUserDescriptor(
 commands::CommandDescriptor makeUserDisableDescriptor(
     UserManagementService& service)
 {
-    return makeSingleUserDescriptor(service, "user.disable",
+    return makeSingleUserDescriptor(service,
+                                    "user.disable",
                                     "Disable a console user.",
                                     &UserManagementService::deactivateUser);
 }
@@ -391,7 +393,8 @@ commands::CommandDescriptor makeUserDisableDescriptor(
 commands::CommandDescriptor makeUserEnableDescriptor(
     UserManagementService& service)
 {
-    return makeSingleUserDescriptor(service, "user.enable",
+    return makeSingleUserDescriptor(service,
+                                    "user.enable",
                                     "Re-enable a disabled console user.",
                                     &UserManagementService::enableUser);
 }
@@ -441,8 +444,7 @@ commands::CommandDescriptor makeUserResetPasswordDescriptor(
             r.audit_target = rec.id;  // opaque id (T-203)
             r.result_json = userSummaryJson(rec);
             return r;
-        }
-        catch (const UserManagementError& e) {
+        } catch (const UserManagementError& e) {
             return mapServiceError(e);
         }
     };
@@ -491,8 +493,7 @@ commands::CommandDescriptor makeUserSetRoleDescriptor(
             r.audit_target = rec.id;  // opaque id (T-203)
             r.result_json = userSummaryJson(rec);
             return r;
-        }
-        catch (const UserManagementError& e) {
+        } catch (const UserManagementError& e) {
             return mapServiceError(e);
         }
     };

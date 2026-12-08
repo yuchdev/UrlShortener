@@ -13,13 +13,13 @@ namespace storage
 {
 
 /**
- * @brief In-memory @ref ITrackingEventRepository for unit/contract tests and the
- * default admin runtime (ADR 0004 §12, Task 05.0).
+ * @brief In-memory @ref ITrackingEventRepository for unit/contract tests and
+ * the default admin runtime (ADR 0004 §12, Task 05.0).
  *
- * `Insert` appends a row; `HasAny`/`PerSlugCounts` compute over the held rows so
- * a test can insert events and observe `tracking.available` flip to `true` and
- * the per-slug distinct counts become real — exactly as the SQL adapter does over
- * `tracking_event`. Mutex-guarded for concurrent use.
+ * `Insert` appends a row; `HasAny`/`PerSlugCounts` compute over the held rows
+ * so a test can insert events and observe `tracking.available` flip to `true`
+ * and the per-slug distinct counts become real — exactly as the SQL adapter
+ * does over `tracking_event`. Mutex-guarded for concurrent use.
  *
  * "Suspicious" is any event whose `risk_level` is not `low` (ADR 0004 §12 /
  * Task 06.0's classification), counted exactly (no small-cohort suppression —

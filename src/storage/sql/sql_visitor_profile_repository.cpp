@@ -1,7 +1,7 @@
-#include "url_shortener/storage/sql/sql_visitor_profile_repository.hpp"
-
 #include <cstdint>
 #include <string>
+
+#include "url_shortener/storage/sql/sql_visitor_profile_repository.hpp"
 
 #include <soci/postgresql/soci-postgresql.h>
 #include <soci/soci.h>
@@ -113,17 +113,19 @@ bool SqlVisitorProfileRepository::List(const VisitorListQuery& query,
             soci::into(total);
 
         const std::string page_sql =
-            std::string("SELECT id, primary_fingerprint_id, first_seen_at, "
-                        "last_seen_at, redirect_count, known_fingerprint_count, "
-                        "known_ip_count, regeneration_attempt_count, "
-                        "current_risk_score, current_risk_level "
-                        "FROM visitor_profile"
-                        " WHERE (:risk_set = 0 OR current_risk_level = :risk_val)")
+            std::string(
+                "SELECT id, primary_fingerprint_id, first_seen_at, "
+                "last_seen_at, redirect_count, known_fingerprint_count, "
+                "known_ip_count, regeneration_attempt_count, "
+                "current_risk_score, current_risk_level "
+                "FROM visitor_profile"
+                " WHERE (:risk_set = 0 OR current_risk_level = :risk_val)")
             + order_by + " LIMIT :limit OFFSET :offset";
-        soci::rowset<soci::row> rs =
-            (session_.prepare << page_sql, soci::use(risk_set, "risk_set"),
-             soci::use(risk_val, "risk_val"), soci::use(limit, "limit"),
-             soci::use(offset, "offset"));
+        soci::rowset<soci::row> rs = (session_.prepare << page_sql,
+                                      soci::use(risk_set, "risk_set"),
+                                      soci::use(risk_val, "risk_val"),
+                                      soci::use(limit, "limit"),
+                                      soci::use(offset, "offset"));
 
         VisitorListPage page;
         page.total = static_cast<std::uint64_t>(total < 0 ? 0 : total);
@@ -132,8 +134,7 @@ bool SqlVisitorProfileRepository::List(const VisitorListQuery& query,
         }
         *out = std::move(page);
         return true;
-    }
-    catch (const std::exception& ex) {
+    } catch (const std::exception& ex) {
         if (error != nullptr) {
             *error = ex.what();
         }
@@ -156,12 +157,13 @@ bool SqlVisitorProfileRepository::GetById(const std::string& id,
     std::lock_guard<std::mutex> lock(mutex_);
     try {
         soci::rowset<soci::row> rs =
-            (session_.prepare << "SELECT id, primary_fingerprint_id, "
-                                 "first_seen_at, last_seen_at, redirect_count, "
-                                 "known_fingerprint_count, known_ip_count, "
-                                 "regeneration_attempt_count, current_risk_score, "
-                                 "current_risk_level FROM visitor_profile "
-                                 "WHERE id = :id",
+            (session_.prepare
+                 << "SELECT id, primary_fingerprint_id, "
+                    "first_seen_at, last_seen_at, redirect_count, "
+                    "known_fingerprint_count, known_ip_count, "
+                    "regeneration_attempt_count, current_risk_score, "
+                    "current_risk_level FROM visitor_profile "
+                    "WHERE id = :id",
              soci::use(id_val, "id"));
         for (const auto& r : rs) {
             *out = profile_from_row(r);
@@ -170,8 +172,7 @@ bool SqlVisitorProfileRepository::GetById(const std::string& id,
         }
         *found = false;
         return true;
-    }
-    catch (const std::exception& ex) {
+    } catch (const std::exception& ex) {
         if (error != nullptr) {
             *error = ex.what();
         }
@@ -217,7 +218,8 @@ bool SqlVisitorProfileRepository::ListRelated(const std::string& id,
                                          "WHERE visitor_profile_id = :id "
                                          "ORDER BY last_seen_at DESC, id DESC "
                                          "LIMIT :limit OFFSET :offset",
-                     soci::use(id_val, "id"), soci::use(lim, "limit"),
+                     soci::use(id_val, "id"),
+                     soci::use(lim, "limit"),
                      soci::use(off, "offset"));
                 for (const auto& r : rs) {
                     RelatedFingerprint fp;
@@ -225,16 +227,18 @@ bool SqlVisitorProfileRepository::ListRelated(const std::string& id,
                     fp.provider = r.get<std::string>("provider");
                     fp.confidence = r.get<double>("confidence");
                     fp.last_seen_at = r.get<long long>("last_seen_at");
-                    fp.current_risk_level = r.get<std::string>("current_risk_level");
+                    fp.current_risk_level =
+                        r.get<std::string>("current_risk_level");
                     out->fingerprints.push_back(std::move(fp));
                 }
                 return true;
             }
             case VisitorRelation::ips: {
                 long long total = 0;
-                session_ << "SELECT COUNT(DISTINCT te.ip_id) FROM tracking_event te "
-                            "WHERE te.visitor_profile_id = :id "
-                            "AND te.ip_id IS NOT NULL",
+                session_
+                    << "SELECT COUNT(DISTINCT te.ip_id) FROM tracking_event te "
+                       "WHERE te.visitor_profile_id = :id "
+                       "AND te.ip_id IS NOT NULL",
                     soci::use(id_val, "id"), soci::into(total);
                 out->total = static_cast<std::uint64_t>(total < 0 ? 0 : total);
                 soci::rowset<soci::row> rs =
@@ -248,14 +252,16 @@ bool SqlVisitorProfileRepository::ListRelated(const std::string& id,
                             "AND te.ip_id IS NOT NULL) "
                             "ORDER BY ip.last_seen_at DESC, ip.id DESC "
                             "LIMIT :limit OFFSET :offset",
-                     soci::use(id_val, "id"), soci::use(lim, "limit"),
+                     soci::use(id_val, "id"),
+                     soci::use(lim, "limit"),
                      soci::use(off, "offset"));
                 for (const auto& r : rs) {
                     RelatedIp ip;
                     ip.id = r.get<std::string>("id");
                     ip.ip_coarse = r.get<std::string>("ip_coarse");
                     ip.last_seen_at = r.get<long long>("last_seen_at");
-                    ip.current_risk_level = r.get<std::string>("current_risk_level");
+                    ip.current_risk_level =
+                        r.get<std::string>("current_risk_level");
                     out->ips.push_back(std::move(ip));
                 }
                 return true;
@@ -267,12 +273,14 @@ bool SqlVisitorProfileRepository::ListRelated(const std::string& id,
                     soci::use(id_val, "id"), soci::into(total);
                 out->total = static_cast<std::uint64_t>(total < 0 ? 0 : total);
                 soci::rowset<soci::row> rs =
-                    (session_.prepare << "SELECT occurred_at, slug, risk_level, "
-                                         "referrer_bounded FROM tracking_event "
-                                         "WHERE visitor_profile_id = :id "
-                                         "ORDER BY occurred_at DESC, id DESC "
-                                         "LIMIT :limit OFFSET :offset",
-                     soci::use(id_val, "id"), soci::use(lim, "limit"),
+                    (session_.prepare
+                         << "SELECT occurred_at, slug, risk_level, "
+                            "referrer_bounded FROM tracking_event "
+                            "WHERE visitor_profile_id = :id "
+                            "ORDER BY occurred_at DESC, id DESC "
+                            "LIMIT :limit OFFSET :offset",
+                     soci::use(id_val, "id"),
+                     soci::use(lim, "limit"),
                      soci::use(off, "offset"));
                 for (const auto& r : rs) {
                     RelatedEvent ev;
@@ -286,8 +294,7 @@ bool SqlVisitorProfileRepository::ListRelated(const std::string& id,
             }
         }
         return true;
-    }
-    catch (const std::exception& ex) {
+    } catch (const std::exception& ex) {
         if (error != nullptr) {
             *error = ex.what();
         }
@@ -307,8 +314,7 @@ bool SqlVisitorProfileRepository::Upsert(const VisitorProfileRecord& record,
 
     std::string id = record.id;
     std::string primary = record.primary_fingerprint_id;
-    soci::indicator primary_ind =
-        primary.empty() ? soci::i_null : soci::i_ok;
+    soci::indicator primary_ind = primary.empty() ? soci::i_null : soci::i_ok;
     long long first_seen = record.first_seen_at;
     long long last_seen = record.last_seen_at;
     long long redirects = static_cast<long long>(record.redirect_count);
@@ -333,15 +339,15 @@ bool SqlVisitorProfileRepository::Upsert(const VisitorProfileRecord& record,
                     ":last_seen, :redirects, :fp_count, :ip_count, :regen, "
                     ":risk_score, :risk_level)",
             soci::use(id, "id"), soci::use(primary, primary_ind, "primary"),
-            soci::use(first_seen, "first_seen"), soci::use(last_seen, "last_seen"),
+            soci::use(first_seen, "first_seen"),
+            soci::use(last_seen, "last_seen"),
             soci::use(redirects, "redirects"), soci::use(fp_count, "fp_count"),
             soci::use(ip_count, "ip_count"), soci::use(regen, "regen"),
             soci::use(risk_score, "risk_score"),
             soci::use(risk_level, "risk_level");
         tx.commit();
         return true;
-    }
-    catch (const std::exception& ex) {
+    } catch (const std::exception& ex) {
         if (error != nullptr) {
             *error = ex.what();
         }
@@ -371,9 +377,10 @@ bool SqlVisitorProfileRepository::BumpCounters(const std::string& id,
     long long d_redirect = static_cast<long long>(delta.redirect_count);
     long long d_fp = static_cast<long long>(delta.known_fingerprint_count);
     long long d_ip = static_cast<long long>(delta.known_ip_count);
-    long long d_regen = static_cast<long long>(delta.regeneration_attempt_count);
-    // The new timestamp is bound under two distinct names (the `CASE` references
-    // it twice) so no backend sees a repeated named placeholder.
+    long long d_regen =
+        static_cast<long long>(delta.regeneration_attempt_count);
+    // The new timestamp is bound under two distinct names (the `CASE`
+    // references it twice) so no backend sees a repeated named placeholder.
     long long last_seen_cmp = delta.last_seen_at;
     long long last_seen_set = delta.last_seen_at;
 
@@ -394,16 +401,17 @@ bool SqlVisitorProfileRepository::BumpCounters(const std::string& id,
                     "last_seen_at = CASE WHEN :last_seen_cmp > last_seen_at "
                     "THEN :last_seen_set ELSE last_seen_at END "
                     "WHERE id = :id",
-             soci::use(d_redirect, "d_redirect"), soci::use(d_fp, "d_fp"),
-             soci::use(d_ip, "d_ip"), soci::use(d_regen, "d_regen"),
+             soci::use(d_redirect, "d_redirect"),
+             soci::use(d_fp, "d_fp"),
+             soci::use(d_ip, "d_ip"),
+             soci::use(d_regen, "d_regen"),
              soci::use(last_seen_cmp, "last_seen_cmp"),
              soci::use(last_seen_set, "last_seen_set"),
              soci::use(id_val, "id"));
         st.execute(true);
         *found = st.get_affected_rows() > 0;
         return true;
-    }
-    catch (const std::exception& ex) {
+    } catch (const std::exception& ex) {
         if (error != nullptr) {
             *error = ex.what();
         }

@@ -25,16 +25,15 @@
  *   - LoggerFactory::Initialize opens the sink before mutating global state.
  */
 #define BOOST_TEST_MODULE 04_file_sink
-#include <boost/test/unit_test.hpp>
-
 #include <filesystem>
 #include <fstream>
 #include <string>
 
+#include <boost/test/unit_test.hpp>
 #include <sys/stat.h>
 
 #if !defined(_WIN32)
-#include <unistd.h>
+#    include <unistd.h>
 #endif
 
 #include "url_shortener/observability/file_sink.hpp"
@@ -117,7 +116,9 @@ BOOST_AUTO_TEST_CASE(open_refuses_symlink_final_component)
     fs::remove(link);
 
     // Point a symlink at a real file; Open must refuse to follow it.
-    { std::ofstream(target) << "pre-existing\n"; }
+    {
+        std::ofstream(target) << "pre-existing\n";
+    }
     fs::create_symlink(target, link);
 
     std::string error;
@@ -143,8 +144,8 @@ BOOST_AUTO_TEST_CASE(open_unopenable_path_fails_without_leaking_path)
     BOOST_CHECK(!error.empty());
     // The error text must never disclose the path or a path fragment.
     BOOST_CHECK(error.find(path.string()) == std::string::npos);
-    BOOST_CHECK(error.find("url_shortener_no_such_dir_xyz") ==
-                std::string::npos);
+    BOOST_CHECK(error.find("url_shortener_no_such_dir_xyz")
+                == std::string::npos);
 }
 
 #if !defined(_WIN32)
@@ -157,7 +158,9 @@ BOOST_AUTO_TEST_CASE(open_refuses_pre_existing_group_other_accessible_file)
 {
     const fs::path path = unique_log_path("wideperms");
     fs::remove(path);
-    { std::ofstream(path) << "planted\n"; }
+    {
+        std::ofstream(path) << "planted\n";
+    }
     BOOST_REQUIRE_EQUAL(::chmod(path.string().c_str(), 0644), 0);
 
     std::string error;
@@ -176,7 +179,9 @@ BOOST_AUTO_TEST_CASE(open_appends_to_pre_existing_private_file)
 {
     const fs::path path = unique_log_path("private");
     fs::remove(path);
-    { std::ofstream(path) << "first\n"; }
+    {
+        std::ofstream(path) << "first\n";
+    }
     BOOST_REQUIRE_EQUAL(::chmod(path.string().c_str(), 0600), 0);
 
     std::string error;
@@ -199,10 +204,12 @@ BOOST_AUTO_TEST_CASE(open_refuses_hard_linked_file)
     const fs::path alias = unique_log_path("hardlink_alias");
     fs::remove(path);
     fs::remove(alias);
-    { std::ofstream(path) << ""; }
+    {
+        std::ofstream(path) << "";
+    }
     BOOST_REQUIRE_EQUAL(::chmod(path.string().c_str(), 0600), 0);
-    BOOST_REQUIRE_EQUAL(
-        ::link(path.string().c_str(), alias.string().c_str()), 0);
+    BOOST_REQUIRE_EQUAL(::link(path.string().c_str(), alias.string().c_str()),
+                        0);
 
     std::string error;
     auto sink = obs::FileSink::Open(path.string(), error);

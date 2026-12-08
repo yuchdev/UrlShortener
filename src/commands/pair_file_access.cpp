@@ -197,8 +197,8 @@ std::optional<std::vector<fs::path>> components_under_root(
  * (`"path outside root"`) when @p path is not lexically under @p root or any
  * intermediate component is `.`/`..`/empty, a symlink, or not a directory.
  */
-std::variant<rooted_dir, PathError> open_rooted_parent(
-    const std::string& path, const std::string& root)
+std::variant<rooted_dir, PathError> open_rooted_parent(const std::string& path,
+                                                       const std::string& root)
 {
     std::error_code ec;
     const fs::path canonical_root = fs::weakly_canonical(fs::path(root), ec);
@@ -222,18 +222,16 @@ std::variant<rooted_dir, PathError> open_rooted_parent(
         }
     }
 
-    int cur = ::open(canonical_root.c_str(),
-                     O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+    int cur =
+        ::open(canonical_root.c_str(), O_RDONLY | O_DIRECTORY | O_CLOEXEC);
     if (cur < 0) {
         return PathError {"not_found", "file not found"};
     }
     // Walk every component except the last as a non-symlink directory.
     for (std::size_t i = 0; i + 1 < rest->size(); ++i) {
         const std::string comp = (*rest)[i].string();
-        const int next = ::openat(cur,
-                                  comp.c_str(),
-                                  O_RDONLY | O_DIRECTORY | O_NOFOLLOW
-                                      | O_CLOEXEC);
+        const int next = ::openat(
+            cur, comp.c_str(), O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
         const int open_errno = errno;
         ::close(cur);
         if (next < 0) {
@@ -569,11 +567,11 @@ std::variant<AtomicFileSink, PathError> AtomicFileSink::create_new(
         const std::uint64_t rn = g_temp_counter.fetch_add(1);
         const std::string rtemp = rd.name + ".tmp-"
             + std::to_string(current_pid()) + "-" + std::to_string(rn);
-        const int rfd = ::openat(rd.fd,
-                                 rtemp.c_str(),
-                                 O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW
-                                     | O_CLOEXEC,
-                                 0600);
+        const int rfd =
+            ::openat(rd.fd,
+                     rtemp.c_str(),
+                     O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC,
+                     0600);
         if (rfd < 0) {
             ::close(rd.fd);
             return invalid_field("cannot create temp file");
@@ -582,7 +580,7 @@ std::variant<AtomicFileSink, PathError> AtomicFileSink::create_new(
         AtomicFileSink rsink;
         rsink.m_fd = rfd;
         rsink.m_dir_fd = rd.fd;
-        rsink.m_temp_path = rtemp;      // name relative to m_dir_fd
+        rsink.m_temp_path = rtemp;  // name relative to m_dir_fd
         rsink.m_target_path = rd.name;  // name relative to m_dir_fd
         return rsink;
     }
@@ -759,8 +757,11 @@ bool AtomicFileSink::commit()
         // descriptor, not a re-resolved path (T-96). linkat is create-new (it
         // fails with EEXIST if the target exists), so of two racing sinks
         // exactly one publishes (threat model T-99).
-        if (::linkat(m_dir_fd, m_temp_path.c_str(), m_dir_fd,
-                     m_target_path.c_str(), 0)
+        if (::linkat(m_dir_fd,
+                     m_temp_path.c_str(),
+                     m_dir_fd,
+                     m_target_path.c_str(),
+                     0)
             != 0)
         {
             ::unlinkat(m_dir_fd, m_temp_path.c_str(), 0);

@@ -23,9 +23,9 @@ namespace admin
  * token (`{slug}`) is a **template** route: the matcher splits the request path
  * on `/`, matches every literal segment by exact string equality, and captures
  * the one token segment, which is percent-decoded exactly once and validated as
- * a slug before any command runs (ADR 0004 §7). Exact (non-template) routes take
- * precedence over template routes. One named parameter segment per template is
- * supported; literal segments may follow it (e.g.
+ * a slug before any command runs (ADR 0004 §7). Exact (non-template) routes
+ * take precedence over template routes. One named parameter segment per
+ * template is supported; literal segments may follow it (e.g.
  * `/admin/api/v1/analytics/links/{slug}/events` in Task 04.0/02).
  */
 constexpr const char* k_admin_slug_token = "{slug}";
@@ -49,11 +49,11 @@ struct AdminListFilter
     ///< may share one @ref arg when @ref fold is set.
     std::string arg;
 
-    ///< When `true`, this filter is **folded** into @ref arg together with every
-    ///< other filter that targets the same @ref arg: at most one of a fold group
-    ///< may be supplied (otherwise `400 invalid_request`), and the single
-    ///< supplied value is forwarded under @ref arg. When `false`, the filter maps
-    ///< one-to-one to @ref arg.
+    ///< When `true`, this filter is **folded** into @ref arg together with
+    ///< every other filter that targets the same @ref arg: at most one of a
+    ///< fold group may be supplied (otherwise `400 invalid_request`), and the
+    ///< single supplied value is forwarded under @ref arg. When `false`, the
+    ///< filter maps one-to-one to @ref arg.
     bool fold = false;
 };
 
@@ -90,7 +90,8 @@ struct AdminListFilter
  * route.command = "analytics.timeseries";
  * route.sort_allowlist = {"bucket"};
  * route.filters = {{"short_code", "short_code", false}};
- * route.accepts_time_range = true;  // from/to/bucket/timezone -> same arg names
+ * route.accepts_time_range = true;  // from/to/bucket/timezone -> same arg
+ * names
  * @endcode
  */
 struct AdminListRoute
@@ -101,15 +102,15 @@ struct AdminListRoute
     ///< The path the route matches. Either an **exact** path (e.g.
     ///< `/admin/api/v1/url-pairs`, no `{slug}` token), or a **template** path
     ///< carrying exactly one @ref k_admin_slug_token segment (e.g.
-    ///< `/admin/api/v1/analytics/links/{slug}/referrers`). A template list route
-    ///< is matched segment-wise (Task 04.0/02 reuses this for the per-link
-    ///< paged reads); the captured, validated slug is forwarded under
+    ///< `/admin/api/v1/analytics/links/{slug}/referrers`). A template list
+    ///< route is matched segment-wise (Task 04.0/02 reuses this for the
+    ///< per-link paged reads); the captured, validated slug is forwarded under
     ///< @ref path_param_arg.
     std::string path;
 
     ///< Command argument the captured `{slug}` segment is injected as, for a
-    ///< **template** path. Ignored for an exact path. Must be non-empty and must
-    ///< not collide with any declared @ref filters arg (the path value is
+    ///< **template** path. Ignored for an exact path. Must be non-empty and
+    ///< must not collide with any declared @ref filters arg (the path value is
     ///< authoritative and can never be overridden by a query parameter of the
     ///< same name; such a collision throws at registration).
     std::string path_param_arg = "slug";
@@ -143,12 +144,13 @@ struct AdminListRoute
 
     ///< When `true`, this route belongs to the **identity rate class** (Task
     ///< 05.0, T-178): it is throttled by the tighter per-session
-    ///< `--admin-identity-rate-limit` budget instead of the generic read budget,
-    ///< and every invocation (success or `not_authorized`) emits one bounded,
-    ///< values-free identity read-audit row (T-174).
+    ///< `--admin-identity-rate-limit` budget instead of the generic read
+    ///< budget, and every invocation (success or `not_authorized`) emits one
+    ///< bounded, values-free identity read-audit row (T-174).
     bool identity = false;
 
-    ///< For an identity route, the audited `target_type` (`visitor`/`fingerprint`
+    ///< For an identity route, the audited `target_type`
+    ///< (`visitor`/`fingerprint`
     ///< /`ip`); empty otherwise. Recorded in the read-audit row, never a hash.
     std::string identity_target_type;
 
@@ -163,9 +165,9 @@ struct AdminListRoute
  * @brief The built-in `GET /admin/api/v1/url-pairs` -> `link.list` route
  * descriptor (ADR 0004 §7).
  *
- * Declares the link-list filter set (`status`, `tag`, `campaign` map one-to-one;
- * `q`, `short_code`, `target_domain` fold mutually-exclusively into `q`) and the
- * link-list sort allowlist, with no time range. Shared by
+ * Declares the link-list filter set (`status`, `tag`, `campaign` map
+ * one-to-one; `q`, `short_code`, `target_domain` fold mutually-exclusively into
+ * `q`) and the link-list sort allowlist, with no time range. Shared by
  * @ref AdminCommandEndpoints and the translator tests so the wire contract is
  * defined once.
  * @return The url-pairs list route descriptor.
@@ -196,16 +198,16 @@ struct AdminObjectFilter
  *
  * The counterpart to @ref AdminListRoute for endpoints whose command returns a
  * single result object rather than a paged list (e.g.
- * `GET /admin/api/v1/analytics/overview` -> `analytics.overview`). The command's
- * `result_json` object is returned as the response body **unchanged** (validated
- * to be a JSON object, else `500 internal_error`); there is no pagination, sort
- * or @ref PageResponse reshaping.
+ * `GET /admin/api/v1/analytics/overview` -> `analytics.overview`). The
+ * command's `result_json` object is returned as the response body **unchanged**
+ * (validated to be a JSON object, else `500 internal_error`); there is no
+ * pagination, sort or @ref PageResponse reshaping.
  *
  * The accepted query-parameter set for an object route is **exactly** this
  * route's declared @ref filters plus — when @ref accepts_time_range — the four
- * time-range keys (`from`/`to`/`bucket`/`timezone`). ANY other parameter name is
- * `400 invalid_request`, exactly like a list route. `timezone` is accepted and
- * validated but **not** forwarded to the command (bucketing stays UTC this
+ * time-range keys (`from`/`to`/`bucket`/`timezone`). ANY other parameter name
+ * is `400 invalid_request`, exactly like a list route. `timezone` is accepted
+ * and validated but **not** forwarded to the command (bucketing stays UTC this
  * milestone, plan C3); `from`/`to`/`bucket` are forwarded under the `*_arg`
  * names.
  */
@@ -223,8 +225,8 @@ struct AdminObjectRoute
     std::string path;
 
     ///< Command argument the captured `{slug}` segment is injected as, for a
-    ///< **template** path. Ignored for an exact path. Must be non-empty and must
-    ///< not collide with any declared @ref filters arg (the path value is
+    ///< **template** path. Ignored for an exact path. Must be non-empty and
+    ///< must not collide with any declared @ref filters arg (the path value is
     ///< authoritative; such a collision throws at registration).
     std::string path_param_arg = "slug";
 
@@ -255,7 +257,8 @@ struct AdminObjectRoute
     ///< read-audited values-free (T-174), like the identity list routes.
     bool identity = false;
 
-    ///< For an identity route, the audited `target_type` (`visitor`/`fingerprint`
+    ///< For an identity route, the audited `target_type`
+    ///< (`visitor`/`fingerprint`
     ///< /`ip`); empty otherwise. Never a hash.
     std::string identity_target_type;
 };
@@ -286,17 +289,17 @@ AdminObjectRoute analyticsOverviewObjectRoute();
  * - the body must be a JSON object parsed with the sanctioned scanner, capped
  *   at @ref max_body_bytes, with its members forwarded verbatim as command args
  *   (the command's `ArgSpec` rejects any it does not declare — the transport
- *   never drops or renames a field), and a body member named @ref path_param_arg
- *   is refused (the path value is authoritative);
+ *   never drops or renames a field), and a body member named @ref
+ * path_param_arg is refused (the path value is authoritative);
  * - exactly **one** @ref command runs (there is no transport-side command
  *   multiplexing/discriminator: contract C1). For the url-pairs PATCH surface
  *   this is `link.update`, whose `enabled` member performs the identical status
  *   transition and cache invalidation as `link.disable`/`link.enable` (both go
- *   through `LinkCommandService` -> `ILinkStore::update`), so enable/disable are
- *   covered by one route and one command.
+ *   through `LinkCommandService` -> `ILinkStore::update`), so enable/disable
+ * are covered by one route and one command.
  *
- * Authorization stays the registry's (`link.update` is `Permission::write`, so a
- * read-only session is refused with `not_authorized` inside
+ * Authorization stays the registry's (`link.update` is `Permission::write`, so
+ * a read-only session is refused with `not_authorized` inside
  * `CommandRegistry::execute`); CSRF / `Content-Type: application/json` /
  * `Host`/`Origin` are enforced by `AdminSessionMiddleware` before route
  * resolution; the per-session mutation rate budget (separate from the read
@@ -328,16 +331,16 @@ struct AdminMutationRoute
 };
 
 /**
- * @brief A declarative description of one admin **job** route -> command mapping
- * (Task 08.0 subtask 02; the `POST /admin/api/v1/exports/{kind}` export surface, ADR
- * 0004 §7 addendum).
+ * @brief A declarative description of one admin **job** route -> command
+ * mapping (Task 08.0 subtask 02; the `POST /admin/api/v1/exports/{kind}` export
+ * surface, ADR 0004 §7 addendum).
  *
  * The third mutation-class route kind, for `POST` endpoints whose command runs
  * as a **job** (`export.analytics`/`export.events`/`link.export`) and whose
  * response is therefore the accepted-job envelope `202 {id,state}` — unlike the
  * `AdminMutationRoute` kind, which returns a command result object and treats a
- * job response as an internal error. Like every admin route it is pure data (the
- * adapter holds no per-command logic, contract C1):
+ * job response as an internal error. Like every admin route it is pure data
+ * (the adapter holds no per-command logic, contract C1):
  * - `CSRF` / `Content-Type: application/json` / `Host`/`Origin` / session are
  *   enforced by `AdminSessionMiddleware` before route resolution;
  * - the per-session **mutation** rate budget is applied before body parsing
@@ -369,9 +372,10 @@ struct AdminJobRoute
 
     ///< The permission a later `GET /exports/{id}` result read must satisfy,
     ///< recorded in the @ref ExportJobRegistry at submit (D3): `read` for
-    ///< `export.analytics`/`link.export`, `write` for `export.events` (raw-event
-    ///< results are Admin-only end to end). This is the route's declared
-    ///< retrieval gate, independent of the command's own `permission_for` raise.
+    ///< `export.analytics`/`link.export`, `write` for `export.events`
+    ///< (raw-event results are Admin-only end to end). This is the route's
+    ///< declared retrieval gate, independent of the command's own
+    ///< `permission_for` raise.
     commands::Permission required_permission = commands::Permission::read;
 
     ///< Maximum accepted request-body size in bytes, enforced BEFORE JSON
@@ -394,16 +398,16 @@ AdminJobRoute exportAnalyticsJobRoute();
 AdminJobRoute exportUrlPairsJobRoute();
 
 /**
- * @brief The `POST /admin/api/v1/exports/redirect-events` -> `export.events` job
- * route (retrieval gate `write`; raw-event export is Admin-only; Task 08.0
+ * @brief The `POST /admin/api/v1/exports/redirect-events` -> `export.events`
+ * job route (retrieval gate `write`; raw-event export is Admin-only; Task 08.0
  * subtask 02).
  * @return The redirect-events export job route descriptor.
  */
 AdminJobRoute exportRedirectEventsJobRoute();
 
 /**
- * @brief The built-in `GET /admin/api/v1/settings` -> `system.info` object route
- * descriptor (ADR 0004 §9, Task 08.0 subtask 02).
+ * @brief The built-in `GET /admin/api/v1/settings` -> `system.info` object
+ * route descriptor (ADR 0004 §9, Task 08.0 subtask 02).
  *
  * Read-only Settings view: no filters, no time range, no body. The command's
  * `system.info` result (version, allowlisted backend names, the non-secret
@@ -438,11 +442,11 @@ AdminObjectRoute urlPairDetailRoute();
  * contract invalidates the slug's cached copy. With the in-memory backend the
  * cache and the authoritative store are the same object, so a disable takes
  * effect on the public redirect path immediately. With a shared cache (Redis,
- * non-authoritative / fail-open) the invalidation `Delete` is best-effort: if it
- * is dropped (Redis outage/overflow) the public listener may keep serving the
- * stale (still-enabled) redirect until the cached entry's TTL expires — that TTL
- * is the documented worst-case staleness bound. The console must not claim
- * "disabled" from optimistic UI.
+ * non-authoritative / fail-open) the invalidation `Delete` is best-effort: if
+ * it is dropped (Redis outage/overflow) the public listener may keep serving
+ * the stale (still-enabled) redirect until the cached entry's TTL expires —
+ * that TTL is the documented worst-case staleness bound. The console must not
+ * claim "disabled" from optimistic UI.
  *
  * @note **Last-write-wins (T-166).** `link.update` carries no `updated_at`/ETag
  * precondition, so two concurrent admin edits are last-write-wins. A partial
@@ -455,8 +459,8 @@ AdminObjectRoute urlPairDetailRoute();
 AdminMutationRoute urlPairUpdateRoute();
 
 /**
- * @brief The `GET /admin/api/v1/analytics/links` -> `analytics.links` list route
- * (ADR 0004 §7, Task 04.0/02).
+ * @brief The `GET /admin/api/v1/analytics/links` -> `analytics.links` list
+ * route (ADR 0004 §7, Task 04.0/02).
  *
  * Reuses the link-list filter set and sort allowlist and accepts the time range
  * (`from`/`to` scope the identity figures only). The list envelope carries the
@@ -482,7 +486,8 @@ AdminObjectRoute analyticsLinkTimeseriesRoute();
 
 /**
  * @brief The `GET /admin/api/v1/analytics/links/{slug}/referrers` ->
- * `analytics.link_referrers` template list route (accepts `from`/`to` + paging).
+ * `analytics.link_referrers` template list route (accepts `from`/`to` +
+ * paging).
  * @return The analytics-link referrers template list route descriptor.
  */
 AdminListRoute analyticsLinkReferrersRoute();
@@ -571,8 +576,8 @@ AdminMutationRoute consoleUserEnableRoute();
 constexpr const char* k_admin_id_token = "{id}";
 
 /**
- * @brief The `GET /admin/api/v1/visitor-profiles` -> `visitor.list` identity list
- * route (Admin-only; ADR 0004 §6/§7, Task 05.0).
+ * @brief The `GET /admin/api/v1/visitor-profiles` -> `visitor.list` identity
+ * list route (Admin-only; ADR 0004 §6/§7, Task 05.0).
  *
  * Belongs to the identity rate class (tighter budget + values-free read audit).
  * Sort allowlist: `last_seen_at`/`first_seen_at`/`redirect_count`/
@@ -582,15 +587,17 @@ constexpr const char* k_admin_id_token = "{id}";
 AdminListRoute visitorProfilesListRoute();
 
 /**
- * @brief The `GET /admin/api/v1/visitor-profiles/{id}` -> `visitor.get` identity
- * object route (Admin-only; `{id}` token kind; ADR 0004 §7, Task 05.0).
+ * @brief The `GET /admin/api/v1/visitor-profiles/{id}` -> `visitor.get`
+ * identity object route (Admin-only; `{id}` token kind; ADR 0004 §7, Task
+ * 05.0).
  * @return The visitor-profile detail object route descriptor.
  */
 AdminObjectRoute visitorProfileDetailRoute();
 
 /**
- * @brief The three `GET /admin/api/v1/visitor-profiles/{id}/{events|fingerprints|
- * ips}` -> `visitor.related` identity routes (Admin-only; the `relation` arg is a
+ * @brief The three `GET
+ * /admin/api/v1/visitor-profiles/{id}/{events|fingerprints| ips}` ->
+ * `visitor.related` identity routes (Admin-only; the `relation` arg is a
  * **constant** per route; ADR 0004 §6/§7, Task 05.0).
  * @return The three visitor-related route descriptors (events, fingerprints,
  * ips), each with its `relation` constant and the identity rate class set.
@@ -598,8 +605,8 @@ AdminObjectRoute visitorProfileDetailRoute();
 std::vector<AdminListRoute> visitorProfileRelatedRoutes();
 
 /**
- * @brief The `GET /admin/api/v1/fingerprints` -> `fingerprint.list` identity list
- * route (Admin-only; ADR 0004 §6/§7, Task 05.0 subtask 02).
+ * @brief The `GET /admin/api/v1/fingerprints` -> `fingerprint.list` identity
+ * list route (Admin-only; ADR 0004 §6/§7, Task 05.0 subtask 02).
  *
  * Belongs to the identity rate class (tighter budget + values-free read audit).
  * Sort allowlist: `last_seen_at`/`first_seen_at`/`redirect_count`/
@@ -610,8 +617,9 @@ std::vector<AdminListRoute> visitorProfileRelatedRoutes();
 AdminListRoute fingerprintsListRoute();
 
 /**
- * @brief The `GET /admin/api/v1/fingerprints/{id}` -> `fingerprint.get` identity
- * object route (Admin-only; `{id}` token kind; ADR 0004 §7, Task 05.0 subtask 02).
+ * @brief The `GET /admin/api/v1/fingerprints/{id}` -> `fingerprint.get`
+ * identity object route (Admin-only; `{id}` token kind; ADR 0004 §7, Task 05.0
+ * subtask 02).
  * @return The fingerprint detail object route descriptor.
  */
 AdminObjectRoute fingerprintDetailRoute();
@@ -625,8 +633,8 @@ AdminObjectRoute fingerprintDetailRoute();
 std::vector<AdminListRoute> fingerprintRelatedRoutes();
 
 /**
- * @brief The `GET /admin/api/v1/ips` -> `ip.list` identity list route (Admin-only;
- * ADR 0004 §6/§7, Task 05.0 subtask 02).
+ * @brief The `GET /admin/api/v1/ips` -> `ip.list` identity list route
+ * (Admin-only; ADR 0004 §6/§7, Task 05.0 subtask 02).
  *
  * Belongs to the identity rate class. Sort allowlist: `last_seen_at`/
  * `first_seen_at`/`redirect_count`/`current_risk_score`; one exact-match

@@ -1,10 +1,9 @@
-#include <url_shortener/commands/pair_formatter.hpp>
-
 #include <algorithm>
 #include <string>
 #include <vector>
 
 #include <url_shortener/app/link_command_service.hpp>
+#include <url_shortener/commands/pair_formatter.hpp>
 #include <url_shortener/core/utils.hpp>
 
 namespace url_shortener::commands
@@ -59,7 +58,8 @@ std::string csv_quote(const std::string& field)
  * @param out The object buffer being built (without its enclosing braces yet).
  * @param first `true` before any member has been written; set to `false` after
  * this call so the next member is comma-separated.
- * @param key The bare member name (no surrounding quotes); a fixed schema token.
+ * @param key The bare member name (no surrounding quotes); a fixed schema
+ * token.
  * @param value The already-serialized JSON value text (string, bool, array or
  * object).
  */
@@ -115,8 +115,8 @@ std::string format_campaign(const Link::Campaign& campaign)
 {
     std::string out = "{";
     bool first = true;
-    const auto field = [&](const char* key,
-                           const std::optional<std::string>& value)
+    const auto field =
+        [&](const char* key, const std::optional<std::string>& value)
     {
         if (value.has_value()) {
             append_member(out, first, key, jsonString(*value));
@@ -151,7 +151,9 @@ std::string format_ndjson_row(const app::LinkView& link)
 
     append_member(out, first, "target_url", jsonString(link.target_url));
     append_member(out, first, "slug", jsonString(link.slug));
-    append_member(out, first, "redirect_type",
+    append_member(out,
+                  first,
+                  "redirect_type",
                   jsonString(redirectTypeToString(link.redirect_type)));
     append_member(out, first, "enabled", link.enabled ? "true" : "false");
     append_member(out, first, "tags", json_string_array(link.tags));

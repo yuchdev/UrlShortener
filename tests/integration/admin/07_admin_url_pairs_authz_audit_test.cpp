@@ -1,11 +1,10 @@
 #define BOOST_TEST_MODULE admin_url_pairs_authz_audit_test
-#include <boost/test/unit_test.hpp>
-
 #include <chrono>
 #include <optional>
 #include <string>
 
 #include <boost/beast/http.hpp>
+#include <boost/test/unit_test.hpp>
 #include <soci/soci.h>
 #include <soci/sqlite3/soci-sqlite3.h>
 
@@ -42,7 +41,8 @@
 // Boundaries: User vs Admin for status=all/deleted; 0 rows after a success; 20
 // no-session requests -> 1 denied row.
 // On failure first check: link_status_permission (link_list_command.cpp),
-// AdminSessionMiddleware deny path, PersistentAuditSink::recordTransportEventBounded.
+// AdminSessionMiddleware deny path,
+// PersistentAuditSink::recordTransportEventBounded.
 
 namespace bhttp = boost::beast::http;
 using namespace url_shortener;
@@ -90,18 +90,18 @@ struct Harness
     app::LinkBackendHandle backend;
     admin::AdminAuthService svc {broker, limiter, 1000, 60};
     InMemoryAdminAuditRepository audit_repo;
-    admin::PersistentAuditSink sink {
-        audit_repo, observability::Logger("test-admin-audit")};
+    admin::PersistentAuditSink sink {audit_repo,
+                                     observability::Logger("test-admin-audit")};
     composition::CommandRuntime runtime;
     std::optional<admin::AdminRouter> router;
 
     Harness()
     {
         createSchema(db);
-        users.createUser("admin", hasher.hashPassword("secret"),
-                         ControlSet::Admin);
-        users.createUser("viewer", hasher.hashPassword("viewpw"),
-                         ControlSet::User);
+        users.createUser(
+            "admin", hasher.hashPassword("secret"), ControlSet::Admin);
+        users.createUser(
+            "viewer", hasher.hashPassword("viewpw"), ControlSet::User);
         config.admin.csrf_key = k_key;
         config.admin.port = 9000;
         config.admin.bind_address = "127.0.0.1";
@@ -152,7 +152,8 @@ struct Harness
     {
         auto r = req(bhttp::verb::post, "/admin/api/v1/auth/login");
         r.set(bhttp::field::content_type, "application/json");
-        r.body() = "{\"username\":\"" + user + "\",\"password\":\"" + pw + "\"}";
+        r.body() =
+            "{\"username\":\"" + user + "\",\"password\":\"" + pw + "\"}";
         r.prepare_payload();
         const auto res = dispatch(r);
         const auto header = res[bhttp::field::set_cookie];

@@ -1,10 +1,10 @@
-#include "url_shortener/admin/http/admin_auth_endpoints.hpp"
-
 #include <cctype>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
+
+#include "url_shortener/admin/http/admin_auth_endpoints.hpp"
 
 #include <openssl/crypto.h>
 
@@ -50,8 +50,7 @@ std::string set_cookie_value(const std::string& raw_token,
         out += raw_token;
     }
     out += "; HttpOnly; SameSite=Strict; Path=/admin; Max-Age=";
-    out += clear ? "0"
-                 : std::to_string(admin.session_absolute_seconds);
+    out += clear ? "0" : std::to_string(admin.session_absolute_seconds);
     if (is_tls) {
         out += "; Secure";
     }
@@ -153,10 +152,11 @@ std::optional<std::string> decodeLoginStringField(
     if (member == nullptr || member->kind != commands::json_kind::string) {
         return std::nullopt;
     }
-    // Returns std::nullopt for an invalid escape / lone surrogate / unterminated
-    // string. A decoded value may contain an embedded NUL (from `\u0000`); the
-    // caller decides whether to keep it (the username is passed through to be
-    // audited sanitised; a NUL password simply never matches a stored hash).
+    // Returns std::nullopt for an invalid escape / lone surrogate /
+    // unterminated string. A decoded value may contain an embedded NUL (from
+    // `\u0000`); the caller decides whether to keep it (the username is passed
+    // through to be audited sanitised; a NUL password simply never matches a
+    // stored hash).
     return commands::decode_json_string(member->raw);
 }
 
@@ -211,14 +211,19 @@ http::BeastResponse AdminAuthEndpoints::login(
             req, config, is_tls, 401, "not_authenticated", "not authenticated");
     }
 
-    // Content-Type: application/json on login too (defence in depth, T-133b/R5):
-    // blocks a cross-site HTML form login-CSRF. Checked before parsing.
+    // Content-Type: application/json on login too (defence in depth,
+    // T-133b/R5): blocks a cross-site HTML form login-CSRF. Checked before
+    // parsing.
     const auto content_type = req[bhttp::field::content_type];
     if (!detail::is_application_json(
             std::string_view(content_type.data(), content_type.size())))
     {
         return url_shortener::makeApiErrorResponse(
-            req, config, is_tls, 415, "unsupported_media_type",
+            req,
+            config,
+            is_tls,
+            415,
+            "unsupported_media_type",
             "Content-Type must be application/json");
     }
 
@@ -263,30 +268,43 @@ http::BeastResponse AdminAuthEndpoints::login(
         // ran (close-review R2-L3). Same envelope as the admin dispatch
         // exception boundary; no `Set-Cookie`.
         return url_shortener::makeApiErrorResponse(
-            req, config, is_tls, 503, "busy",
+            req,
+            config,
+            is_tls,
+            503,
+            "busy",
             "service temporarily unavailable");
     }
     if (!outcome.ok) {
         // Credential failure: a fixed, indistinguishable `401` (ADR 0004 §2
         // "Login errors"). The code stays `not_authenticated`; the message is
         // "invalid credentials". Unknown-user, inactive-user and wrong-password
-        // all reach this one branch (AuthBrokerService::verifyPassword returns an
-        // indistinguishable failure), so their bodies are byte-identical apart
-        // from the `request_id` the response helper propagates — no credential
-        // enumeration oracle (R8).
-        return url_shortener::makeApiErrorResponse(
-            req, config, is_tls, 401, "not_authenticated", "invalid credentials");
+        // all reach this one branch (AuthBrokerService::verifyPassword returns
+        // an indistinguishable failure), so their bodies are byte-identical
+        // apart from the `request_id` the response helper propagates — no
+        // credential enumeration oracle (R8).
+        return url_shortener::makeApiErrorResponse(req,
+                                                   config,
+                                                   is_tls,
+                                                   401,
+                                                   "not_authenticated",
+                                                   "invalid credentials");
     }
 
     // Success: the raw token goes ONLY into the Set-Cookie header, never the
     // body (ADR 0004 §2). The body carries the identity + derived CSRF token.
-    const std::string csrf = deriveCsrfToken(admin_.csrf_key, outcome.session_id);
+    const std::string csrf =
+        deriveCsrfToken(admin_.csrf_key, outcome.session_id);
     http::BeastResponse res = url_shortener::makeResponse(
-        req, config, is_tls, 200,
+        req,
+        config,
+        is_tls,
+        200,
         identity_json(outcome.username, outcome.role, csrf),
         "application/json");
-    res.set(bhttp::field::set_cookie,
-            set_cookie_value(outcome.raw_token, admin_, is_tls, /*clear=*/false));
+    res.set(
+        bhttp::field::set_cookie,
+        set_cookie_value(outcome.raw_token, admin_, is_tls, /*clear=*/false));
     res.set("X-Content-Type-Options", "nosniff");
     return res;
 }
@@ -301,7 +319,8 @@ http::BeastResponse AdminAuthEndpoints::logout(
     // The middleware already validated the session + CSRF (logout is a mutating
     // method) and handed us the raw token and the session caller. The service
     // records the `logout` audit event with a hashed peer (ADR 0004 §8).
-    auth_.logout(decision.raw_token, peer_label(peer), decision.caller.principal);
+    auth_.logout(
+        decision.raw_token, peer_label(peer), decision.caller.principal);
     http::BeastResponse res =
         url_shortener::makeResponse(req, config, is_tls, 204, "", "");
     res.set(bhttp::field::set_cookie,
@@ -331,9 +350,9 @@ http::BeastResponse AdminAuthEndpoints::me(
     }
 
     // Augment the object result with the derived CSRF token the SPA needs. The
-    // result_json is a trusted `{...}` object from the auth.me handler, but it is
-    // reconstructed brace-aware (never spliced by a raw `}` search) so a nested
-    // object or a string value containing `}` cannot corrupt the body.
+    // result_json is a trusted `{...}` object from the auth.me handler, but it
+    // is reconstructed brace-aware (never spliced by a raw `}` search) so a
+    // nested object or a string value containing `}` cannot corrupt the body.
     const std::optional<std::string> injected =
         injectCsrfToken(response.result_json, decision.csrf_token);
     std::string body = injected.has_value()

@@ -1,5 +1,3 @@
-#include "url_shortener/http/admin_http_server.hpp"
-
 #include <chrono>
 #include <exception>
 #include <memory>
@@ -7,6 +5,8 @@
 #include <string_view>
 #include <thread>
 #include <utility>
+
+#include "url_shortener/http/admin_http_server.hpp"
 
 #include <boost/assert.hpp>
 #include <boost/beast/core.hpp>
@@ -43,8 +43,7 @@ constexpr const char* k_internal_request_id_header = "X-Internal-Request-Id";
  * borrows the server's `ServerConfig` and `AdminRouter` by reference, both of
  * which outlive every session.
  */
-class AdminPlainSession
-    : public std::enable_shared_from_this<AdminPlainSession>
+class AdminPlainSession : public std::enable_shared_from_this<AdminPlainSession>
 {
 public:
     AdminPlainSession(tcp::socket socket,
@@ -60,15 +59,16 @@ public:
     {
         stream_.expires_after(k_admin_request_timeout);
         // Bound the body WHILE reading (request-hardening T-140/R12): install a
-        // parser body_limit equal to the largest body the admin listener accepts
-        // (the listener-wide request-hardening cap). An over-cap body — including
-        // a pre-authentication login POST on loopback — is refused with 413
-        // during the read (Beast checks a declared Content-Length at header
-        // completion and a chunked body incrementally), so the process never
-        // buffers an arbitrarily large body before answering. The tighter
+        // parser body_limit equal to the largest body the admin listener
+        // accepts (the listener-wide request-hardening cap). An over-cap body —
+        // including a pre-authentication login POST on loopback — is refused
+        // with 413 during the read (Beast checks a declared Content-Length at
+        // header completion and a chunked body incrementally), so the process
+        // never buffers an arbitrarily large body before answering. The tighter
         // per-command caps are still enforced in the command layer; the Beast
         // default header_limit (8 KB) bounds the request line/target at read
-        // time, with the tighter max_request_target_length refusal applied below.
+        // time, with the tighter max_request_target_length refusal applied
+        // below.
         parser_.body_limit(config_.max_request_body_bytes);
         bhttp::async_read(stream_,
                           buffer_,
@@ -81,18 +81,23 @@ private:
     void onRead(const beast::error_code& ec, std::size_t)
     {
         if (ec == bhttp::error::body_limit) {
-            // Over-cap body refused WHILE reading, never fully buffered. Answer a
-            // fixed 413 built from the parsed header (the header completed before
-            // the body limit tripped), decorated like every admin response.
+            // Over-cap body refused WHILE reading, never fully buffered. Answer
+            // a fixed 413 built from the parsed header (the header completed
+            // before the body limit tripped), decorated like every admin
+            // response.
             req_ = parser_.get();
             req_.set(k_internal_request_id_header,
                      resolveRequestId(req_, config_));
-            res_ = makeApiErrorResponse(req_, config_, false, 413,
+            res_ = makeApiErrorResponse(req_,
+                                        config_,
+                                        false,
+                                        413,
                                         "payload_too_large",
                                         "request body too large");
             admin::decorateAdminApiResponse(res_);
             bhttp::async_write(
-                stream_, res_,
+                stream_,
+                res_,
                 beast::bind_front_handler(&AdminPlainSession::onWrite,
                                           shared_from_this()));
             return;
@@ -102,19 +107,22 @@ private:
         }
         req_ = parser_.release();
 
-        req_.set(k_internal_request_id_header,
-                 resolveRequestId(req_, config_));
+        req_.set(k_internal_request_id_header, resolveRequestId(req_, config_));
 
         // These error responses are built OUTSIDE AdminRouter::dispatch (the
         // request-hardening 414/413 caps run before dispatch, the 503 in the
-        // catch below runs after it threw), so they bypass dispatch's own header
-        // choke point. Decorate each with the base admin security headers
-        // (nosniff/Referrer-Policy/X-Frame-Options/no-store) so every admin
-        // response — including these — is uniform (close-review R2-N1). The
-        // decoration is applied per-branch and never to a static-asset response,
-        // which only dispatch can produce and which carries its own headers.
+        // catch below runs after it threw), so they bypass dispatch's own
+        // header choke point. Decorate each with the base admin security
+        // headers (nosniff/Referrer-Policy/X-Frame-Options/no-store) so every
+        // admin response — including these — is uniform (close-review R2-N1).
+        // The decoration is applied per-branch and never to a static-asset
+        // response, which only dispatch can produce and which carries its own
+        // headers.
         if (req_.target().size() > config_.max_request_target_length) {
-            res_ = makeApiErrorResponse(req_, config_, false, 414,
+            res_ = makeApiErrorResponse(req_,
+                                        config_,
+                                        false,
+                                        414,
                                         "target_too_large",
                                         "request target too large");
             admin::decorateAdminApiResponse(res_);
@@ -122,9 +130,12 @@ private:
         else if (req_.body().size() > config_.max_request_body_bytes) {
             // Defense in depth: the parser body_limit (set in run()) already
             // refuses an over-cap body at read time with 413, so on success the
-            // body is within the cap and this branch is normally unreachable; it
-            // stays as a belt-and-braces guard.
-            res_ = makeApiErrorResponse(req_, config_, false, 413,
+            // body is within the cap and this branch is normally unreachable;
+            // it stays as a belt-and-braces guard.
+            res_ = makeApiErrorResponse(req_,
+                                        config_,
+                                        false,
+                                        413,
                                         "payload_too_large",
                                         "request body too large");
             admin::decorateAdminApiResponse(res_);
@@ -132,8 +143,7 @@ private:
         else {
             std::optional<net::ip::address> peer;
             beast::error_code peer_ec;
-            const auto endpoint =
-                stream_.socket().remote_endpoint(peer_ec);
+            const auto endpoint = stream_.socket().remote_endpoint(peer_ec);
             if (!peer_ec) {
                 peer = endpoint.address();
             }
@@ -150,28 +160,32 @@ private:
             // validation FAILS CLOSED (an unauthenticated 503, never treated as
             // authenticated). The SOCI `what()` is deliberately NOT logged or
             // surfaced: it can echo the DB path/DSN (T-211). The `busy` code is
-            // the existing 503 vocabulary (CommandErrorCode::busy) and matches a
-            // lock-contention condition.
+            // the existing 503 vocabulary (CommandErrorCode::busy) and matches
+            // a lock-contention condition.
             try {
                 res_ = router_.dispatch(req_, config_, false, peer);
-            }
-            catch (const std::exception&) {
+            } catch (const std::exception&) {
                 observability::LoggerFactory::Component("admin").error(
                     "admin_request_unhandled_exception", {});
-                res_ = makeApiErrorResponse(req_, config_, false, 503, "busy",
+                res_ = makeApiErrorResponse(req_,
+                                            config_,
+                                            false,
+                                            503,
+                                            "busy",
                                             "service temporarily unavailable");
                 // The exception escaped dispatch, so this 503 never passed
                 // through dispatch's header choke point: decorate it here so it
-                // carries the same nosniff/no-store/frame headers as every other
-                // admin response (close-review R2-N1).
+                // carries the same nosniff/no-store/frame headers as every
+                // other admin response (close-review R2-N1).
                 admin::decorateAdminApiResponse(res_);
             }
         }
 
-        bhttp::async_write(stream_,
-                           res_,
-                           beast::bind_front_handler(&AdminPlainSession::onWrite,
-                                                     shared_from_this()));
+        bhttp::async_write(
+            stream_,
+            res_,
+            beast::bind_front_handler(&AdminPlainSession::onWrite,
+                                      shared_from_this()));
     }
 
     void onWrite(const beast::error_code&, std::size_t)
@@ -213,9 +227,9 @@ void AdminHttpServer::run()
         return;  // already running
     }
     // Support start -> stop -> start again: stop() reset the work guard and let
-    // the loop drain, leaving the io_context runnable only after restart(). Both
-    // are no-ops on the very first run (a fresh io_context), so this is always
-    // safe here.
+    // the loop drain, leaving the io_context runnable only after restart().
+    // Both are no-ops on the very first run (a fresh io_context), so this is
+    // always safe here.
     io_context_.restart();
     work_guard_.emplace(net::make_work_guard(io_context_));
     beast::error_code ec;
@@ -246,38 +260,39 @@ void AdminHttpServer::run()
     // listener's io thread (threat model IMPL-3).
     //
     // Resilient run loop (close-review H1, defense in depth): the per-request
-    // boundary in AdminPlainSession::onRead already contains handler throws, but
-    // should an exception ever escape a completion handler it must not terminate
-    // the admin thread (and with it the whole process). Catch it, log once
-    // without secrets, and resume run() so the admin plane keeps serving; a
-    // normal return (work exhausted on stop()) breaks the loop.
+    // boundary in AdminPlainSession::onRead already contains handler throws,
+    // but should an exception ever escape a completion handler it must not
+    // terminate the admin thread (and with it the whole process). Catch it, log
+    // once without secrets, and resume run() so the admin plane keeps serving;
+    // a normal return (work exhausted on stop()) breaks the loop.
     //
     // Bounded backoff (close-review R2-N2): a persistently-throwing condition
     // (e.g. sustained allocation failure) must not re-enter run() in a tight
     // spin and peg a core. After each escaping throw, sleep a geometric backoff
     // (doubling from a few ms to a ~1 s cap); a run() that executed for a quiet
-    // period before throwing resets the backoff. The policy is the pure function
-    // nextAdminIoBackoff (unit-tested in admin__90).
-    thread_ = std::thread([this]() {
-        const AdminIoBackoffConfig backoff_cfg;
-        std::chrono::milliseconds backoff {0};
-        for (;;) {
-            const auto started = std::chrono::steady_clock::now();
-            try {
-                io_context_.run();
-                break;
+    // period before throwing resets the backoff. The policy is the pure
+    // function nextAdminIoBackoff (unit-tested in admin__90).
+    thread_ = std::thread(
+        [this]()
+        {
+            const AdminIoBackoffConfig backoff_cfg;
+            std::chrono::milliseconds backoff {0};
+            for (;;) {
+                const auto started = std::chrono::steady_clock::now();
+                try {
+                    io_context_.run();
+                    break;
+                } catch (const std::exception&) {
+                    observability::LoggerFactory::Component("admin").error(
+                        "admin_io_unhandled_exception", {});
+                }
+                const auto ran =
+                    std::chrono::duration_cast<std::chrono::milliseconds>(
+                        std::chrono::steady_clock::now() - started);
+                backoff = nextAdminIoBackoff(backoff, ran, backoff_cfg);
+                std::this_thread::sleep_for(backoff);
             }
-            catch (const std::exception&) {
-                observability::LoggerFactory::Component("admin").error(
-                    "admin_io_unhandled_exception", {});
-            }
-            const auto ran =
-                std::chrono::duration_cast<std::chrono::milliseconds>(
-                    std::chrono::steady_clock::now() - started);
-            backoff = nextAdminIoBackoff(backoff, ran, backoff_cfg);
-            std::this_thread::sleep_for(backoff);
-        }
-    });
+        });
 }
 
 void AdminHttpServer::stop()
@@ -288,21 +303,24 @@ void AdminHttpServer::stop()
         return;
     }
     // Deterministic shutdown with no reliance on handler/destructor ordering:
-    // post a single handler that runs ON THE ADMIN IO THREAD, cancels+closes the
-    // acceptor (so the pending async_accept completes with operation_aborted and
-    // doAccept does not re-arm), and only THEN releases the work guard. Because
-    // the cancel and the guard-reset happen in the same handler, the cancel is
-    // guaranteed to have executed before the loop is allowed to drain. We do NOT
-    // call io_context_.stop(): letting run() return once work is exhausted lets
-    // in-flight sessions finish (or hit their 30s request timeout) cleanly.
-    net::post(io_context_, [this]() {
-        if (acceptor_) {
-            beast::error_code ignored;
-            acceptor_->cancel(ignored);
-            acceptor_->close(ignored);
-        }
-        work_guard_.reset();
-    });
+    // post a single handler that runs ON THE ADMIN IO THREAD, cancels+closes
+    // the acceptor (so the pending async_accept completes with
+    // operation_aborted and doAccept does not re-arm), and only THEN releases
+    // the work guard. Because the cancel and the guard-reset happen in the same
+    // handler, the cancel is guaranteed to have executed before the loop is
+    // allowed to drain. We do NOT call io_context_.stop(): letting run() return
+    // once work is exhausted lets in-flight sessions finish (or hit their 30s
+    // request timeout) cleanly.
+    net::post(io_context_,
+              [this]()
+              {
+                  if (acceptor_) {
+                      beast::error_code ignored;
+                      acceptor_->cancel(ignored);
+                      acceptor_->close(ignored);
+                  }
+                  work_guard_.reset();
+              });
     // stop() MUST be called from a thread other than the admin io thread:
     // joining the admin thread from within itself would deadlock. The doc
     // contract says the caller is the main/signal/destructor thread; assert it

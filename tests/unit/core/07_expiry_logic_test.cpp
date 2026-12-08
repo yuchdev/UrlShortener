@@ -23,7 +23,7 @@ using namespace url_shortener;
 BOOST_AUTO_TEST_CASE(expiry_evaluation_logic)
 {
     BOOST_TEST(!isExpired(std::nullopt));
-    BOOST_TEST(isExpired(std::optional<std::string>{"2000-01-01T00:00:00Z"}));
+    BOOST_TEST(isExpired(std::optional<std::string> {"2000-01-01T00:00:00Z"}));
 }
 
 /**
@@ -76,7 +76,8 @@ BOOST_AUTO_TEST_CASE(parse_rfc3339_zulu_strict_grammar)
     BOOST_TEST(parseRfc3339Zulu("2026-01-02T03:04:05.5Z").has_value());
     BOOST_TEST(parseRfc3339Zulu("2026-01-02T03:04:05.123456789Z").has_value());
     // Too many fractional digits, or a lone dot, are rejected.
-    BOOST_TEST(!parseRfc3339Zulu("2026-01-02T03:04:05.1234567890Z").has_value());
+    BOOST_TEST(
+        !parseRfc3339Zulu("2026-01-02T03:04:05.1234567890Z").has_value());
     BOOST_TEST(!parseRfc3339Zulu("2026-01-02T03:04:05.Z").has_value());
 
     // Lowercase separators are rejected.

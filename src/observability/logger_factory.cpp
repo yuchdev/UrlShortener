@@ -1,6 +1,6 @@
-#include "url_shortener/observability/logger_factory.hpp"
-
 #include <memory>
+
+#include "url_shortener/observability/logger_factory.hpp"
 
 #include "url_shortener/observability/file_sink.hpp"
 

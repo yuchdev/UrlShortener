@@ -2,9 +2,8 @@
 #include <memory>
 #include <utility>
 
-#include "url_shortener/composition/command_runtime.hpp"
-
 #include "url_shortener/app/link_backend.hpp"
+#include "url_shortener/composition/command_runtime.hpp"
 
 namespace url_shortener
 {

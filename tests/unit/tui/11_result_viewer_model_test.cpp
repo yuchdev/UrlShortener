@@ -4,7 +4,6 @@
 #include <vector>
 
 #include <boost/test/unit_test.hpp>
-
 #include <url_shortener/tui/result_viewer_model.hpp>
 #include <url_shortener/tui/text_fit.hpp>
 
@@ -110,8 +109,9 @@ BOOST_AUTO_TEST_CASE(ten_thousand_lines_handled_lazily)
 // ---------------------------------------------------------------------------
 BOOST_AUTO_TEST_CASE(eight_mib_result_stays_bounded)
 {
-    // A deep then wide payload: 16 nested arrays around a wide array of numbers,
-    // padded past 8 MiB. Pretty-printing this would amplify to gigabytes.
+    // A deep then wide payload: 16 nested arrays around a wide array of
+    // numbers, padded past 8 MiB. Pretty-printing this would amplify to
+    // gigabytes.
     std::string wide = "[";
     while (wide.size() < 8u * 1024u * 1024u) {
         wide += "1,";

@@ -30,15 +30,15 @@ using url_shortener::commands::to_string;
 namespace
 {
 
-// Compile-time guarantee (threat model T-109 / CWE-400): a JobSummary must never
-// carry the heavy result_json payload, while the full JobRecord still does.
-// A member-detection idiom turns "the summary grew a result field" into a build
-// failure rather than a silent re-introduction of the copy cost.
-template <typename T, typename = void>
+// Compile-time guarantee (threat model T-109 / CWE-400): a JobSummary must
+// never carry the heavy result_json payload, while the full JobRecord still
+// does. A member-detection idiom turns "the summary grew a result field" into a
+// build failure rather than a silent re-introduction of the copy cost.
+template<typename T, typename = void>
 struct has_result_json : std::false_type
 {
 };
-template <typename T>
+template<typename T>
 struct has_result_json<T, std::void_t<decltype(std::declval<T&>().result_json)>>
     : std::true_type
 {
@@ -52,7 +52,7 @@ static_assert(has_result_json<JobRecord>::value,
 // each timestamp is read from the injected IClock, not from the wall clock.
 ManualClock make_clock()
 {
-    return ManualClock(std::chrono::system_clock::time_point{});
+    return ManualClock(std::chrono::system_clock::time_point {});
 }
 
 }  // namespace
@@ -101,8 +101,10 @@ BOOST_AUTO_TEST_CASE(legal_path_queued_running_succeeded_timestamps)
 
     clock.advance(std::chrono::seconds(5));
     const auto t2 = clock.now();
-    BOOST_TEST(store.finish(created.id, JobState::succeeded,
-                            std::string("{\"ok\":true}"), std::nullopt));
+    BOOST_TEST(store.finish(created.id,
+                            JobState::succeeded,
+                            std::string("{\"ok\":true}"),
+                            std::nullopt));
 
     std::optional<JobRecord> got = store.get(created.id);
     BOOST_REQUIRE(got.has_value());
@@ -130,8 +132,8 @@ BOOST_AUTO_TEST_CASE(queued_to_cancelled_directly)
     JobRecord created = store.create("link.import", "digest");
     clock.advance(std::chrono::seconds(5));
 
-    BOOST_TEST(store.finish(created.id, JobState::cancelled, std::nullopt,
-                            std::nullopt));
+    BOOST_TEST(store.finish(
+        created.id, JobState::cancelled, std::nullopt, std::nullopt));
 
     std::optional<JobRecord> got = store.get(created.id);
     BOOST_REQUIRE(got.has_value());
@@ -165,9 +167,9 @@ BOOST_AUTO_TEST_CASE(illegal_transitions_rejected_and_record_untouched)
 
     // terminal -> anything is a no-op returning false.
     BOOST_TEST(!store.mark_running(job.id));
-    BOOST_TEST(!store.update_progress(job.id, JobProgress{1, 10}));
-    BOOST_TEST(!store.finish(job.id, JobState::failed, std::nullopt,
-                             std::nullopt));
+    BOOST_TEST(!store.update_progress(job.id, JobProgress {1, 10}));
+    BOOST_TEST(
+        !store.finish(job.id, JobState::failed, std::nullopt, std::nullopt));
 
     std::optional<JobRecord> after = store.get(job.id);
     BOOST_REQUIRE(after.has_value());
@@ -187,9 +189,9 @@ BOOST_AUTO_TEST_CASE(unknown_id_returns_false_or_nullopt)
     JobStore store(clock, 256);
 
     BOOST_TEST(!store.mark_running("j-999"));
-    BOOST_TEST(!store.update_progress("j-999", JobProgress{1, 10}));
-    BOOST_TEST(!store.finish("j-999", JobState::succeeded, std::nullopt,
-                             std::nullopt));
+    BOOST_TEST(!store.update_progress("j-999", JobProgress {1, 10}));
+    BOOST_TEST(!store.finish(
+        "j-999", JobState::succeeded, std::nullopt, std::nullopt));
     BOOST_TEST(!store.get("j-999").has_value());
     BOOST_TEST(store.active_count() == 0u);
 }
@@ -208,12 +210,13 @@ BOOST_AUTO_TEST_CASE(progress_rejects_decrease_and_non_running)
     JobRecord job = store.create("link.import", "digest");
 
     // queued: not running yet.
-    BOOST_TEST(!store.update_progress(job.id, JobProgress{1, 10}));
+    BOOST_TEST(!store.update_progress(job.id, JobProgress {1, 10}));
 
     BOOST_TEST(store.mark_running(job.id));
-    BOOST_TEST(store.update_progress(job.id, JobProgress{3, 10}));
-    BOOST_TEST(store.update_progress(job.id, JobProgress{3, 10}));  // equal ok
-    BOOST_TEST(!store.update_progress(job.id, JobProgress{2, 10}));  // decrease
+    BOOST_TEST(store.update_progress(job.id, JobProgress {3, 10}));
+    BOOST_TEST(store.update_progress(job.id, JobProgress {3, 10}));  // equal ok
+    BOOST_TEST(
+        !store.update_progress(job.id, JobProgress {2, 10}));  // decrease
 
     std::optional<JobRecord> got = store.get(job.id);
     BOOST_REQUIRE(got.has_value());
@@ -222,7 +225,7 @@ BOOST_AUTO_TEST_CASE(progress_rejects_decrease_and_non_running)
 
     store.finish(job.id, JobState::succeeded, std::nullopt, std::nullopt);
     // terminal: progress rejected.
-    BOOST_TEST(!store.update_progress(job.id, JobProgress{4, 10}));
+    BOOST_TEST(!store.update_progress(job.id, JobProgress {4, 10}));
 }
 
 // Type: unit (resource bound, threat model T-86 / T-109).
@@ -237,8 +240,7 @@ BOOST_AUTO_TEST_CASE(retention_evicts_oldest_terminal_only)
     JobStore store(clock, 3);
 
     std::vector<std::string> ids;
-    for (int i = 0; i < 5; ++i)
-    {
+    for (int i = 0; i < 5; ++i) {
         JobRecord job = store.create("link.import", "digest");
         ids.push_back(job.id);
         store.finish(job.id, JobState::succeeded, std::nullopt, std::nullopt);
@@ -258,8 +260,7 @@ BOOST_AUTO_TEST_CASE(retention_evicts_oldest_terminal_only)
     // table at 5 (> cap 3) because none are terminal and therefore eligible.
     JobStore store2(clock, 3);
     std::vector<std::string> active;
-    for (int i = 0; i < 5; ++i)
-    {
+    for (int i = 0; i < 5; ++i) {
         active.push_back(store2.create("link.import", "digest").id);
         store2.mark_running(active.back());
     }
@@ -340,9 +341,10 @@ BOOST_AUTO_TEST_CASE(list_filter_order_and_offset_limit_boundaries)
 // timestamps and failure codes as list(), across the all-states view, a state
 // filter and an offset/limit window -- but each summary is a metadata-only
 // projection (no result_json, enforced at compile time above).
-// Boundaries: all-states, a running-only filter, and an offset=1/limit=1 window.
-// On failure first check: did the two loops drift (one filters/orders/windows
-// differently), or did summarize() drop/duplicate a metadata field?
+// Boundaries: all-states, a running-only filter, and an offset=1/limit=1
+// window. On failure first check: did the two loops drift (one
+// filters/orders/windows differently), or did summarize() drop/duplicate a
+// metadata field?
 BOOST_AUTO_TEST_CASE(list_summaries_matches_list_metadata_and_order)
 {
     ManualClock clock = make_clock();
@@ -352,8 +354,8 @@ BOOST_AUTO_TEST_CASE(list_summaries_matches_list_metadata_and_order)
     JobRecord a = store.create("link.import", "diga");  // j-1
     store.mark_running(a.id);
     clock.advance(std::chrono::seconds(1));
-    store.finish(a.id, JobState::succeeded, std::string("{\"rows\":9}"),
-                 std::nullopt);
+    store.finish(
+        a.id, JobState::succeeded, std::string("{\"rows\":9}"), std::nullopt);
 
     JobRecord b = store.create("link.export", "digb");  // j-2
     store.mark_running(b.id);
@@ -361,13 +363,17 @@ BOOST_AUTO_TEST_CASE(list_summaries_matches_list_metadata_and_order)
     JobRecord c = store.create("link.import", "digc");  // j-3
     store.mark_running(c.id);
     clock.advance(std::chrono::seconds(1));
-    store.finish(c.id, JobState::failed, std::nullopt,
-                 JobFailure{"invalid_field", "row 7 rejected"});
+    store.finish(c.id,
+                 JobState::failed,
+                 std::nullopt,
+                 JobFailure {"invalid_field", "row 7 rejected"});
 
     // Asserts list() and list_summaries() agree item-for-item on every metadata
     // field for one set of arguments.
     const auto same = [&store](std::optional<JobState> filter,
-                               std::size_t offset, std::size_t limit) {
+                               std::size_t offset,
+                               std::size_t limit)
+    {
         const JobPage full = store.list(filter, offset, limit);
         const JobSummaryPage summ = store.list_summaries(filter, offset, limit);
 
@@ -392,20 +398,20 @@ BOOST_AUTO_TEST_CASE(list_summaries_matches_list_metadata_and_order)
         }
     };
 
-    same(std::nullopt, 0, 100);         // all states, newest first
-    same(JobState::running, 0, 100);    // state filter
-    same(std::nullopt, 1, 1);           // offset/limit window
+    same(std::nullopt, 0, 100);  // all states, newest first
+    same(JobState::running, 0, 100);  // state filter
+    same(std::nullopt, 1, 1);  // offset/limit window
 }
 
 // Type: unit (resource safety, threat model T-109 / CWE-400).
 // Scenario: a store holding records with ~1 MiB result_json each still yields
 // summaries with the right ids/states and the correct total; the summary type
-// has no result field (compile-time, see has_result_json above), so this listing
-// never copies the payloads under the store mutex.
-// Boundaries: large inline result bodies; the summary is a fixed-shape metadata
-// struct regardless of payload size.
-// On failure first check: did JobSummary gain a payload field (static_assert),
-// or did summarize() stop populating the metadata it must carry?
+// has no result field (compile-time, see has_result_json above), so this
+// listing never copies the payloads under the store mutex. Boundaries: large
+// inline result bodies; the summary is a fixed-shape metadata struct regardless
+// of payload size. On failure first check: did JobSummary gain a payload field
+// (static_assert), or did summarize() stop populating the metadata it must
+// carry?
 BOOST_AUTO_TEST_CASE(list_summaries_omits_large_result_payload)
 {
     ManualClock clock = make_clock();
@@ -417,8 +423,10 @@ BOOST_AUTO_TEST_CASE(list_summaries_omits_large_result_payload)
         JobRecord job = store.create("link.export", "digest");
         ids.push_back(job.id);
         store.mark_running(job.id);
-        store.finish(job.id, JobState::succeeded,
-                     std::string("{\"blob\":\"") + big + "\"}", std::nullopt);
+        store.finish(job.id,
+                     JobState::succeeded,
+                     std::string("{\"blob\":\"") + big + "\"}",
+                     std::nullopt);
     }
 
     const JobSummaryPage page = store.list_summaries(std::nullopt, 0, 100);
@@ -453,8 +461,8 @@ BOOST_AUTO_TEST_CASE(state_helpers_names_terminal_and_parse)
     BOOST_TEST(is_terminal(JobState::failed));
     BOOST_TEST(is_terminal(JobState::cancelled));
 
-    BOOST_TEST((parse_job_state("running") == std::optional<JobState>(
-                                                  JobState::running)));
+    BOOST_TEST((parse_job_state("running")
+                == std::optional<JobState>(JobState::running)));
     BOOST_TEST(!parse_job_state("bogus").has_value());
     BOOST_TEST(!parse_job_state("").has_value());
 }
@@ -500,33 +508,30 @@ BOOST_AUTO_TEST_CASE(concurrent_create_yields_unique_ids)
     std::vector<std::thread> workers;
     std::vector<std::vector<std::string>> ids(kThreads);
     workers.reserve(kThreads);
-    for (int t = 0; t < kThreads; ++t)
-    {
-        workers.emplace_back([&store, &ids, t]() {
-            for (int i = 0; i < kPerThread; ++i)
+    for (int t = 0; t < kThreads; ++t) {
+        workers.emplace_back(
+            [&store, &ids, t]()
             {
-                ids[t].push_back(store.create("link.import", "d").id);
-            }
-        });
+                for (int i = 0; i < kPerThread; ++i) {
+                    ids[t].push_back(store.create("link.import", "d").id);
+                }
+            });
     }
-    for (auto& worker : workers)
-    {
+    for (auto& worker : workers) {
         worker.join();
     }
 
     std::set<std::string> unique;
-    for (const auto& per_thread : ids)
-    {
-        for (const auto& id : per_thread)
-        {
+    for (const auto& per_thread : ids) {
+        for (const auto& id : per_thread) {
             unique.insert(id);
         }
     }
 
-    BOOST_TEST(unique.size() ==
-               static_cast<std::size_t>(kThreads * kPerThread));
-    BOOST_TEST(store.active_count() ==
-               static_cast<std::size_t>(kThreads * kPerThread));
+    BOOST_TEST(unique.size()
+               == static_cast<std::size_t>(kThreads * kPerThread));
+    BOOST_TEST(store.active_count()
+               == static_cast<std::size_t>(kThreads * kPerThread));
 }
 
 // Type: unit (invalid input / constructor contract).

@@ -1,11 +1,10 @@
 #define BOOST_TEST_MODULE admin_url_pairs_detail_update_test
-#include <boost/test/unit_test.hpp>
-
 #include <chrono>
 #include <optional>
 #include <string>
 
 #include <boost/beast/http.hpp>
+#include <boost/test/unit_test.hpp>
 #include <soci/soci.h>
 #include <soci/sqlite3/soci-sqlite3.h>
 
@@ -39,12 +38,11 @@
 // read-only session; a missing CSRF token is 403; an unknown field and
 // target_url are 400 invalid_request with no mutation; the registry writes one
 // admin_audit_log row per attempt (success, not_authorized, not_found,
-// validation) with NO argument values; a failing audit repository still lets the
-// mutation succeed while incrementing failure_count; last-write-wins preserves
-// unrelated fields.
-// Boundaries: Admin vs read-only; CSRF present/absent; {} no-op; unknown slug;
-// sentinel tag/campaign never in an audit row.
-// On failure first check: AdminCommandEndpoints::runMutationRoute,
+// validation) with NO argument values; a failing audit repository still lets
+// the mutation succeed while incrementing failure_count; last-write-wins
+// preserves unrelated fields. Boundaries: Admin vs read-only; CSRF
+// present/absent; {} no-op; unknown slug; sentinel tag/campaign never in an
+// audit row. On failure first check: AdminCommandEndpoints::runMutationRoute,
 // command_registry emit_audit, PersistentAuditSink::appendRow.
 
 namespace bhttp = boost::beast::http;
@@ -89,7 +87,8 @@ public:
         }
         return false;
     }
-    bool query(const storage::AdminAuditQuery&, storage::AdminAuditPage*,
+    bool query(const storage::AdminAuditQuery&,
+               storage::AdminAuditPage*,
                std::string* error) override
     {
         if (error != nullptr) {
@@ -97,7 +96,9 @@ public:
         }
         return false;
     }
-    bool deleteOlderThan(std::int64_t, std::size_t, std::size_t*,
+    bool deleteOlderThan(std::int64_t,
+                         std::size_t,
+                         std::size_t*,
                          std::string* error) override
     {
         if (error != nullptr) {
@@ -142,10 +143,10 @@ struct Harness
     explicit Harness(storage::IAdminAuditRepository* audit_override = nullptr)
     {
         createSchema(db);
-        users.createUser("admin", hasher.hashPassword("secret"),
-                         ControlSet::Admin);
-        users.createUser("viewer", hasher.hashPassword("viewpw"),
-                         ControlSet::User);
+        users.createUser(
+            "admin", hasher.hashPassword("secret"), ControlSet::Admin);
+        users.createUser(
+            "viewer", hasher.hashPassword("viewpw"), ControlSet::User);
         config.admin.csrf_key = k_key;
         config.admin.port = 9000;
         config.admin.bind_address = "127.0.0.1";
@@ -206,7 +207,8 @@ struct Harness
     {
         auto r = req(bhttp::verb::post, "/admin/api/v1/auth/login");
         r.set(bhttp::field::content_type, "application/json");
-        r.body() = "{\"username\":\"" + user + "\",\"password\":\"" + pw + "\"}";
+        r.body() =
+            "{\"username\":\"" + user + "\",\"password\":\"" + pw + "\"}";
         r.prepare_payload();
         const auto res = dispatch(r);
         BOOST_REQUIRE_EQUAL(res.result_int(), 200);
@@ -223,7 +225,7 @@ struct Harness
     }
 
     bhttp::response<bhttp::string_body> getDetail(const Session& ses,
-                                                 const std::string& slug)
+                                                  const std::string& slug)
     {
         auto r = req(bhttp::verb::get, "/admin/api/v1/url-pairs/" + slug);
         r.set(bhttp::field::cookie, "admin_session=" + ses.cookie);
@@ -232,9 +234,9 @@ struct Harness
 
     // PATCH with CSRF (default) or without (with_csrf=false).
     bhttp::response<bhttp::string_body> patch(const Session& ses,
-                                             const std::string& slug,
-                                             const std::string& body,
-                                             bool with_csrf = true)
+                                              const std::string& slug,
+                                              const std::string& body,
+                                              bool with_csrf = true)
     {
         auto r = req(bhttp::verb::patch, "/admin/api/v1/url-pairs/" + slug);
         r.set(bhttp::field::cookie, "admin_session=" + ses.cookie);
@@ -289,7 +291,8 @@ BOOST_AUTO_TEST_CASE(patch_disable_then_enable_round_trips)
     BOOST_REQUIRE_EQUAL(off.result_int(), 200);
     BOOST_TEST(off.body().find("\"status\":\"disabled\"") != std::string::npos);
 
-    const auto on = h.patch(ses, "mut-1", "{\"enabled\":true,\"tags\":[\"a\"]}");
+    const auto on =
+        h.patch(ses, "mut-1", "{\"enabled\":true,\"tags\":[\"a\"]}");
     BOOST_REQUIRE_EQUAL(on.result_int(), 200);
     BOOST_TEST(on.body().find("\"status\":\"active\"") != std::string::npos);
 }
@@ -301,7 +304,8 @@ BOOST_AUTO_TEST_CASE(patch_without_csrf_is_403)
     const auto ses = h.login("admin", "secret");
     const auto res = h.patch(ses, "csrf-1", "{\"enabled\":false}", false);
     BOOST_REQUIRE_EQUAL(res.result_int(), 403);
-    BOOST_TEST(res.body().find("\"code\":\"csrf_failed\"") != std::string::npos);
+    BOOST_TEST(res.body().find("\"code\":\"csrf_failed\"")
+               != std::string::npos);
 }
 
 BOOST_AUTO_TEST_CASE(readonly_session_patch_is_not_authorized_no_side_effect)
@@ -316,7 +320,8 @@ BOOST_AUTO_TEST_CASE(readonly_session_patch_is_not_authorized_no_side_effect)
     // No side effect: the link is still active when read by an admin.
     const auto admin = h.login("admin", "secret");
     const auto detail = h.getDetail(admin, "ro-1");
-    BOOST_TEST(detail.body().find("\"status\":\"active\"") != std::string::npos);
+    BOOST_TEST(detail.body().find("\"status\":\"active\"")
+               != std::string::npos);
 }
 
 BOOST_AUTO_TEST_CASE(unknown_field_and_target_url_are_400_no_mutation)
@@ -337,7 +342,8 @@ BOOST_AUTO_TEST_CASE(unknown_field_and_target_url_are_400_no_mutation)
                != std::string::npos);
     // The target never changed.
     const auto detail = h.getDetail(ses, "imm-1");
-    BOOST_TEST(detail.body().find("https://example.com/1") != std::string::npos);
+    BOOST_TEST(detail.body().find("https://example.com/1")
+               != std::string::npos);
 }
 
 BOOST_AUTO_TEST_CASE(empty_body_is_a_noop_200)
@@ -350,26 +356,27 @@ BOOST_AUTO_TEST_CASE(empty_body_is_a_noop_200)
     BOOST_TEST(res.body().find("\"slug\":\"noop-1\"") != std::string::npos);
 }
 
-// T-166: last-write-wins; a tags update does not clear a previously-set campaign.
+// T-166: last-write-wins; a tags update does not clear a previously-set
+// campaign.
 BOOST_AUTO_TEST_CASE(partial_update_preserves_unrelated_fields)
 {
     Harness h;
     h.createLink("lww-1", "https://example.com/1");
     const auto ses = h.login("admin", "secret");
 
-    const auto c = h.patch(ses, "lww-1",
-                           "{\"campaign\":{\"name\":\"camp1\"}}");
+    const auto c = h.patch(ses, "lww-1", "{\"campaign\":{\"name\":\"camp1\"}}");
     BOOST_REQUIRE_EQUAL(c.result_int(), 200);
     const auto t = h.patch(ses, "lww-1", "{\"tags\":[\"keep\"]}");
     BOOST_REQUIRE_EQUAL(t.result_int(), 200);
 
     const auto detail = h.getDetail(ses, "lww-1");
-    BOOST_TEST(detail.body().find("camp1") != std::string::npos);  // not cleared
+    BOOST_TEST(detail.body().find("camp1")
+               != std::string::npos);  // not cleared
     BOOST_TEST(detail.body().find("keep") != std::string::npos);
 }
 
-// T-163: one audit row per mutating attempt (success, not_authorized, not_found,
-// validation) with NO argument values.
+// T-163: one audit row per mutating attempt (success, not_authorized,
+// not_found, validation) with NO argument values.
 BOOST_AUTO_TEST_CASE(audit_one_row_per_attempt_without_values)
 {
     Harness h;
@@ -378,12 +385,12 @@ BOOST_AUTO_TEST_CASE(audit_one_row_per_attempt_without_values)
     const auto viewer = h.login("viewer", "viewpw");
 
     // success (with a sentinel tag + campaign value that must NOT be audited)
-    BOOST_REQUIRE_EQUAL(
-        h.patch(admin, "aud-1",
-                "{\"tags\":[\"SENTINELTAG\"],"
-                "\"campaign\":{\"name\":\"SENTINELCAMP\"}}")
-            .result_int(),
-        200);
+    BOOST_REQUIRE_EQUAL(h.patch(admin,
+                                "aud-1",
+                                "{\"tags\":[\"SENTINELTAG\"],"
+                                "\"campaign\":{\"name\":\"SENTINELCAMP\"}}")
+                            .result_int(),
+                        200);
     // not_authorized (read-only)
     BOOST_REQUIRE_EQUAL(
         h.patch(viewer, "aud-1", "{\"enabled\":false}").result_int(), 403);
@@ -391,16 +398,16 @@ BOOST_AUTO_TEST_CASE(audit_one_row_per_attempt_without_values)
     BOOST_REQUIRE_EQUAL(
         h.patch(admin, "nope-xyz", "{\"enabled\":false}").result_int(), 404);
     // validation failure (unknown field) still audits one row
-    BOOST_REQUIRE_EQUAL(
-        h.patch(admin, "aud-1", "{\"bogus\":1}").result_int(), 400);
+    BOOST_REQUIRE_EQUAL(h.patch(admin, "aud-1", "{\"bogus\":1}").result_int(),
+                        400);
 
     const auto page = h.allRows();
     // Four link.update attempts -> four rows (plus possibly login rows, which
     // this trail is not wired for here).
     std::size_t link_update_rows = 0;
     // Field NAMES (never values) distinguish the attempts (finding 1 / ruling
-    // a): the tag+campaign edit, the enabled toggle, and the bogus-field attempt
-    // each carry their own sorted name set in metadata_json.
+    // a): the tag+campaign edit, the enabled toggle, and the bogus-field
+    // attempt each carry their own sorted name set in metadata_json.
     bool saw_tags_campaign = false;
     bool saw_enabled = false;
     bool saw_bogus = false;
@@ -450,7 +457,8 @@ BOOST_AUTO_TEST_CASE(wrong_method_405_and_unknown_path_404)
     h.createLink("m-1", "https://example.com/1");
     const auto ses = h.login("admin", "secret");
 
-    auto del = Harness::req(bhttp::verb::delete_, "/admin/api/v1/url-pairs/m-1");
+    auto del =
+        Harness::req(bhttp::verb::delete_, "/admin/api/v1/url-pairs/m-1");
     del.set(bhttp::field::cookie, "admin_session=" + ses.cookie);
     del.set(bhttp::field::content_type, "application/json");
     del.set("X-CSRF-Token", ses.csrf);
@@ -461,8 +469,7 @@ BOOST_AUTO_TEST_CASE(wrong_method_405_and_unknown_path_404)
     BOOST_TEST(allow_s.find("GET") != std::string::npos);
     BOOST_TEST(allow_s.find("PATCH") != std::string::npos);
 
-    auto unknown =
-        Harness::req(bhttp::verb::get, "/admin/api/v1/not-a-route");
+    auto unknown = Harness::req(bhttp::verb::get, "/admin/api/v1/not-a-route");
     unknown.set(bhttp::field::cookie, "admin_session=" + ses.cookie);
     BOOST_REQUIRE_EQUAL(h.dispatch(unknown).result_int(), 404);
 }

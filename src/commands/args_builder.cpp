@@ -1,7 +1,7 @@
-#include "url_shortener/commands/args_builder.hpp"
-
 #include <stdexcept>
 #include <string>
+
+#include "url_shortener/commands/args_builder.hpp"
 
 #include "url_shortener/core/utils.hpp"
 
@@ -30,8 +30,8 @@ bool is_valid_name(std::string_view name)
     }
     for (std::size_t i = 1; i < name.size(); ++i) {
         const char c = name[i];
-        const bool ok = (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9')
-            || c == '_';
+        const bool ok =
+            (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_';
         if (!ok) {
             return false;
         }

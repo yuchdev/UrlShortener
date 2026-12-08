@@ -43,9 +43,9 @@ namespace url_shortener::tui
  */
 enum class ToastKind
 {
-    info,     ///< Neutral notice; auto-expires after the queue TTL.
+    info,  ///< Neutral notice; auto-expires after the queue TTL.
     success,  ///< A command succeeded; auto-expires after the queue TTL.
-    error,    ///< A command failed; persists until explicitly dismissed.
+    error,  ///< A command failed; persists until explicitly dismissed.
 };
 
 /**

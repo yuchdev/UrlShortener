@@ -15,8 +15,8 @@ namespace sql
 {
 
 /**
- * @brief SQL @ref IVisitorProfileRepository over the `007_admin_identity` tables
- * (ADR 0004 §12, Task 05.0).
+ * @brief SQL @ref IVisitorProfileRepository over the `007_admin_identity`
+ * tables (ADR 0004 §12, Task 05.0).
  *
  * Opens its own SOCI session to the identity store (a second/Nth connection to
  * the admin SQLite file, or the PostgreSQL connection) and serializes every
@@ -30,8 +30,8 @@ namespace sql
  * text), satisfying T-170. Reads return only surrogate ids and coarse display
  * fields — never a `*_hash` (T-168).
  *
- * Thread-safety: the owned session is used only under @ref mutex_, so concurrent
- * calls are serialized and safe.
+ * Thread-safety: the owned session is used only under @ref mutex_, so
+ * concurrent calls are serialized and safe.
  */
 class SqlVisitorProfileRepository final : public IVisitorProfileRepository
 {

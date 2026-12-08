@@ -1,6 +1,6 @@
-#include "url_shortener/admin/http/admin_list_route.hpp"
-
 #include <ostream>  // Beast's verb.hpp operator<< needs a complete std::ostream.
+
+#include "url_shortener/admin/http/admin_list_route.hpp"
 
 #include "url_shortener/admin/query/sort_spec.hpp"
 
@@ -239,7 +239,9 @@ AdminListRoute visitorProfilesListRoute()
     route.method = boost::beast::http::verb::get;
     route.path = "/admin/api/v1/visitor-profiles";
     route.command = "visitor.list";
-    route.sort_allowlist = {"last_seen_at", "first_seen_at", "redirect_count",
+    route.sort_allowlist = {"last_seen_at",
+                            "first_seen_at",
+                            "redirect_count",
                             "current_risk_score"};
     route.filters = {
         {"risk_level", "risk_level", false},
@@ -270,8 +272,8 @@ std::vector<AdminListRoute> visitorProfileRelatedRoutes()
     for (const char* relation : {"events", "fingerprints", "ips"}) {
         AdminListRoute route;
         route.method = boost::beast::http::verb::get;
-        route.path = std::string("/admin/api/v1/visitor-profiles/{id}/")
-            + relation;
+        route.path =
+            std::string("/admin/api/v1/visitor-profiles/{id}/") + relation;
         route.path_param_arg = "id";
         route.command = "visitor.related";
         route.sort_allowlist = {};
@@ -281,7 +283,8 @@ std::vector<AdminListRoute> visitorProfileRelatedRoutes()
         route.identity_target_type = "visitor";
         // The relation is a constant per declared route, never a captured
         // variable (ADR 0004 §7): an unknown relation matches no route → 404.
-        route.constant_args = {{"relation", std::string("\"") + relation + "\""}};
+        route.constant_args = {
+            {"relation", std::string("\"") + relation + "\""}};
         routes.push_back(std::move(route));
     }
     return routes;
@@ -293,8 +296,11 @@ AdminListRoute fingerprintsListRoute()
     route.method = boost::beast::http::verb::get;
     route.path = "/admin/api/v1/fingerprints";
     route.command = "fingerprint.list";
-    route.sort_allowlist = {"last_seen_at", "first_seen_at", "redirect_count",
-                            "current_risk_score", "confidence"};
+    route.sort_allowlist = {"last_seen_at",
+                            "first_seen_at",
+                            "redirect_count",
+                            "current_risk_score",
+                            "confidence"};
     route.filters = {
         {"provider", "provider", false},
         {"risk_level", "risk_level", false},
@@ -333,7 +339,8 @@ std::vector<AdminListRoute> fingerprintRelatedRoutes()
         route.accepts_time_range = false;
         route.identity = true;
         route.identity_target_type = "fingerprint";
-        route.constant_args = {{"relation", std::string("\"") + relation + "\""}};
+        route.constant_args = {
+            {"relation", std::string("\"") + relation + "\""}};
         routes.push_back(std::move(route));
     }
     return routes;
@@ -345,7 +352,9 @@ AdminListRoute ipsListRoute()
     route.method = boost::beast::http::verb::get;
     route.path = "/admin/api/v1/ips";
     route.command = "ip.list";
-    route.sort_allowlist = {"last_seen_at", "first_seen_at", "redirect_count",
+    route.sort_allowlist = {"last_seen_at",
+                            "first_seen_at",
+                            "redirect_count",
                             "current_risk_score"};
     route.filters = {
         {"risk_level", "risk_level", false},
@@ -384,7 +393,8 @@ std::vector<AdminListRoute> ipRelatedRoutes()
         route.accepts_time_range = false;
         route.identity = true;
         route.identity_target_type = "ip";
-        route.constant_args = {{"relation", std::string("\"") + relation + "\""}};
+        route.constant_args = {
+            {"relation", std::string("\"") + relation + "\""}};
         routes.push_back(std::move(route));
     }
     return routes;
@@ -417,7 +427,8 @@ AdminJobRoute exportRedirectEventsJobRoute()
     route.path = "/admin/api/v1/exports/redirect-events";
     route.command = "export.events";
     // Raw-event results are Admin-only end to end: the retrieval re-check (D3)
-    // requires `write`, matching the command's `permission_for` raise on create.
+    // requires `write`, matching the command's `permission_for` raise on
+    // create.
     route.required_permission = commands::Permission::write;
     return route;
 }

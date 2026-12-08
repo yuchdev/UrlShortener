@@ -15,9 +15,9 @@ namespace testing
  * @brief A fixture-backed @ref IFingerprintProClient fake (test-only; never
  * compiled into `url_shortener_common`).
  *
- * Drives the Fingerprint Pro verification seam entirely from local JSON fixtures
- * under `tests/fixtures/fingerprints/` — **no outbound socket or HTTP client is
- * constructed** (T-216 / standing requirement 15). @ref verify maps a
+ * Drives the Fingerprint Pro verification seam entirely from local JSON
+ * fixtures under `tests/fixtures/fingerprints/` — **no outbound socket or HTTP
+ * client is constructed** (T-216 / standing requirement 15). @ref verify maps a
  * `request_id` to the fixture file `pro_verification_<request_id>.json`; a
  * missing file is reported as a transport error (`false`).
  */

@@ -1,11 +1,11 @@
 #define BOOST_TEST_MODULE admin_auth_api_test
-#include <boost/test/unit_test.hpp>
-
 #include <chrono>
 #include <filesystem>
 #include <fstream>
 #include <optional>
 #include <string>
+
+#include <boost/test/unit_test.hpp>
 
 #if defined(__unix__) || defined(__APPLE__)
 #    include <unistd.h>
@@ -103,8 +103,8 @@ struct Harness
     Harness()
     {
         createSchema(db);
-        users.createUser("admin", hasher.hashPassword("secret"),
-                         ControlSet::Admin);
+        users.createUser(
+            "admin", hasher.hashPassword("secret"), ControlSet::Admin);
         config.admin.csrf_key = k_key;
         config.admin.port = 9000;
         config.admin.bind_address = "127.0.0.1";
@@ -123,7 +123,8 @@ struct Harness
     }
 
     static bhttp::request<bhttp::string_body> req(
-        bhttp::verb method, const std::string& target,
+        bhttp::verb method,
+        const std::string& target,
         const std::string& host = "127.0.0.1:9000")
     {
         bhttp::request<bhttp::string_body> r {method, target, 11};
@@ -190,13 +191,15 @@ BOOST_AUTO_TEST_CASE(login_failure_is_not_authenticated)
 // "invalid credentials", and unknown-user / inactive-user / wrong-password all
 // produce BYTE-IDENTICAL bodies (apart from request_id, pinned here via a fixed
 // X-Internal-Request-Id), so the endpoint is no credential-enumeration oracle.
-BOOST_AUTO_TEST_CASE(credential_failures_are_indistinguishable_invalid_credentials)
+BOOST_AUTO_TEST_CASE(
+    credential_failures_are_indistinguishable_invalid_credentials)
 {
     Harness h;
     h.users.createUser("frozen", h.hasher.hashPassword("pw"), ControlSet::User);
     h.db << "UPDATE app_users SET is_active = 0 WHERE username = 'frozen'";
 
-    const auto body_for = [&](const std::string& user, const std::string& pass) {
+    const auto body_for = [&](const std::string& user, const std::string& pass)
+    {
         auto req = Harness::req(bhttp::verb::post, "/admin/api/v1/auth/login");
         req.set(bhttp::field::content_type, "application/json");
         req.set("X-Internal-Request-Id", "fixed-req-id");
@@ -206,9 +209,9 @@ BOOST_AUTO_TEST_CASE(credential_failures_are_indistinguishable_invalid_credentia
         return h.dispatch(req);
     };
 
-    const auto unknown = body_for("ghost", "whatever");   // unknown user
-    const auto inactive = body_for("frozen", "pw");        // disabled user
-    const auto wrong_pw = body_for("admin", "nope");       // wrong password
+    const auto unknown = body_for("ghost", "whatever");  // unknown user
+    const auto inactive = body_for("frozen", "pw");  // disabled user
+    const auto wrong_pw = body_for("admin", "nope");  // wrong password
 
     BOOST_TEST(unknown.result_int() == 401);
     BOOST_TEST(inactive.result_int() == 401);
@@ -220,8 +223,8 @@ BOOST_AUTO_TEST_CASE(credential_failures_are_indistinguishable_invalid_credentia
 }
 
 // ADR 0004 §2 / review item: auth.me augments the command result with
-// csrf_token brace-aware. injectCsrfToken must not corrupt a result that holds a
-// nested object and a string value containing `}`.
+// csrf_token brace-aware. injectCsrfToken must not corrupt a result that holds
+// a nested object and a string value containing `}`.
 BOOST_AUTO_TEST_CASE(inject_csrf_token_is_brace_aware)
 {
     namespace cmd = url_shortener::commands;
@@ -250,8 +253,8 @@ BOOST_AUTO_TEST_CASE(inject_csrf_token_is_brace_aware)
 }
 
 // 01.0 review leftover: a result that ALREADY carries a csrf_token must end up
-// with exactly ONE csrf_token member, carrying the transport-authoritative value
-// (the pre-existing one is dropped, defence in depth).
+// with exactly ONE csrf_token member, carrying the transport-authoritative
+// value (the pre-existing one is dropped, defence in depth).
 BOOST_AUTO_TEST_CASE(inject_csrf_token_replaces_existing_key)
 {
     namespace cmd = url_shortener::commands;
@@ -267,8 +270,8 @@ BOOST_AUTO_TEST_CASE(inject_csrf_token_replaces_existing_key)
     BOOST_TEST(csrf->raw == "\"fresh\"");
 
     // Exactly one csrf_token member survives (scan_object rejects duplicate
-    // top-level keys, so a well-formed scan already proves uniqueness; also count
-    // raw occurrences as belt-and-braces).
+    // top-level keys, so a well-formed scan already proves uniqueness; also
+    // count raw occurrences as belt-and-braces).
     std::size_t count = 0;
     std::size_t pos = out->find("\"csrf_token\"");
     while (pos != std::string::npos) {
@@ -368,8 +371,8 @@ BOOST_AUTO_TEST_CASE(dns_rebinding_host_is_refused)
     login.prepare_payload();
     const std::string token = cookie_token(h.dispatch(login));
 
-    auto req = Harness::req(bhttp::verb::get, "/admin/api/v1/auth/me",
-                            "evil.example:9000");
+    auto req = Harness::req(
+        bhttp::verb::get, "/admin/api/v1/auth/me", "evil.example:9000");
     req.set(bhttp::field::cookie, "admin_session=" + token);
     BOOST_TEST(h.dispatch(req).result_int() == 401);
 }
@@ -386,8 +389,7 @@ BOOST_AUTO_TEST_CASE(unimplemented_admin_command_route_is_404_when_authed)
     // Authenticated request to a not-yet-built command adapter -> 404 (not the
     // URI store); anonymous would be 401 (session gate first). `url-pairs` is
     // now wired (02.0), so use an unregistered admin API path for the 404.
-    auto authed =
-        Harness::req(bhttp::verb::get, "/admin/api/v1/not-built-yet");
+    auto authed = Harness::req(bhttp::verb::get, "/admin/api/v1/not-built-yet");
     authed.set(bhttp::field::cookie, "admin_session=" + token);
     BOOST_TEST(h.dispatch(authed).result_int() == 404);
 
@@ -396,8 +398,9 @@ BOOST_AUTO_TEST_CASE(unimplemented_admin_command_route_is_404_when_authed)
 }
 
 // Review item 6: idle and absolute session expiry are driven through the FULL
-// router (not just the middleware in isolation) with an injected ManualClock, so
-// the clock is threaded all the way from buildAdminRouter into the middleware.
+// router (not just the middleware in isolation) with an injected ManualClock,
+// so the clock is threaded all the way from buildAdminRouter into the
+// middleware.
 BOOST_AUTO_TEST_CASE(router_enforces_idle_and_absolute_expiry_with_manual_clock)
 {
     Harness h;
@@ -413,7 +416,8 @@ BOOST_AUTO_TEST_CASE(router_enforces_idle_and_absolute_expiry_with_manual_clock)
     const long long t0 = 5'000'000;
 
     // Dispatch auth.me through a router whose middleware reads @p now_epoch.
-    const auto me_at = [&](long long now_epoch) {
+    const auto me_at = [&](long long now_epoch)
+    {
         const std::chrono::seconds secs(now_epoch);
         const std::chrono::system_clock::time_point now_tp(secs);
         ManualClock clock(now_tp);
@@ -428,13 +432,13 @@ BOOST_AUTO_TEST_CASE(router_enforces_idle_and_absolute_expiry_with_manual_clock)
     h.db << "UPDATE auth_sessions SET created_at = :c, last_used_at = :u "
             "WHERE id = :id",
         soci::use(t0), soci::use(t0), soci::use(sid);
-    BOOST_TEST(me_at(t0 + 100) == 200);    // within the idle window -> ok
-    // Idle expiry (one second past the window). Re-baseline because the OK above
-    // bumped last_used_at.
+    BOOST_TEST(me_at(t0 + 100) == 200);  // within the idle window -> ok
+    // Idle expiry (one second past the window). Re-baseline because the OK
+    // above bumped last_used_at.
     h.db << "UPDATE auth_sessions SET created_at = :c, last_used_at = :u "
             "WHERE id = :id",
         soci::use(t0), soci::use(t0), soci::use(sid);
-    BOOST_TEST(me_at(t0 + 1801) == 401);   // idle-expired
+    BOOST_TEST(me_at(t0 + 1801) == 401);  // idle-expired
 
     // Absolute expiry: recently active (not idle) but created long ago -> 401.
     const long long recent = t0 + 28'750;
@@ -447,8 +451,7 @@ BOOST_AUTO_TEST_CASE(router_enforces_idle_and_absolute_expiry_with_manual_clock)
 BOOST_AUTO_TEST_CASE(read_only_user_role_is_mapped_to_read_only)
 {
     Harness h;
-    h.users.createUser("viewer", h.hasher.hashPassword("pw"),
-                       ControlSet::User);
+    h.users.createUser("viewer", h.hasher.hashPassword("pw"), ControlSet::User);
     auto req = Harness::req(bhttp::verb::post, "/admin/api/v1/auth/login");
     req.set(bhttp::field::content_type, "application/json");
     req.body() = "{\"username\":\"viewer\",\"password\":\"pw\"}";
@@ -463,7 +466,8 @@ BOOST_AUTO_TEST_CASE(read_only_user_role_is_mapped_to_read_only)
 BOOST_AUTO_TEST_CASE(error_responses_carry_admin_security_headers)
 {
     Harness h;
-    const auto has_headers = [](const bhttp::response<bhttp::string_body>& r) {
+    const auto has_headers = [](const bhttp::response<bhttp::string_body>& r)
+    {
         return r["X-Content-Type-Options"] == "nosniff"
             && r["X-Frame-Options"] == "DENY"
             && r["Referrer-Policy"] == "no-referrer"
@@ -491,7 +495,8 @@ BOOST_AUTO_TEST_CASE(error_responses_carry_admin_security_headers)
 
     // 404 (unregistered admin command route, authenticated). `url-pairs` is now
     // wired (02.0), so use an unregistered admin API path here.
-    auto missing = Harness::req(bhttp::verb::get, "/admin/api/v1/not-built-yet");
+    auto missing =
+        Harness::req(bhttp::verb::get, "/admin/api/v1/not-built-yet");
     missing.set(bhttp::field::cookie, "admin_session=" + token);
     const auto r404 = h.dispatch(missing);
     BOOST_TEST(r404.result_int() == 404);
@@ -532,8 +537,8 @@ BOOST_AUTO_TEST_CASE(login_throttle_returns_429_without_verifying)
     BOOST_TEST(!refused.ok);
     BOOST_TEST(hasher.verify_calls == calls_after_window);
 
-    // Global per-peer spray cap: a DIFFERENT username from the same peer is also
-    // throttled (the per-peer counter is already exhausted).
+    // Global per-peer spray cap: a DIFFERENT username from the same peer is
+    // also throttled (the per-peer counter is already exhausted).
     const admin::LoginOutcome spray = svc.login("peerA", "someone-else", "x");
     BOOST_TEST(spray.rate_limited);
     BOOST_TEST(hasher.verify_calls == calls_after_window);

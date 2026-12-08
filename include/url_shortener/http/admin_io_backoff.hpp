@@ -25,15 +25,16 @@ struct AdminIoBackoffConfig
     ///< at most one retry per this interval rather than spinning.
     std::chrono::milliseconds max_delay {1000};
 
-    ///< If `run()` executed for at least this long before throwing, the previous
-    ///< fault is treated as resolved and the backoff resets to @ref min_delay, so
-    ///< an isolated throw after a long quiet period does not inherit a large delay
-    ///< from an old burst.
+    ///< If `run()` executed for at least this long before throwing, the
+    ///< previous fault is treated as resolved and the backoff resets to @ref
+    ///< min_delay, so an isolated throw after a long quiet period does not
+    ///< inherit a large delay from an old burst.
     std::chrono::milliseconds reset_after {5000};
 };
 
 /**
- * @brief Computes the next admin io resume-loop backoff delay (a pure function).
+ * @brief Computes the next admin io resume-loop backoff delay (a pure
+ * function).
  *
  * Geometric backoff with a reset-on-recovery rule:
  * - If @p run_duration (how long `run()` ran before this throw) is at least

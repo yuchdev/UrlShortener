@@ -11,7 +11,8 @@ namespace detail
 
 bool is_postgres_dsn(const std::string& dsn)
 {
-    return dsn.rfind("postgresql://", 0) == 0 || dsn.rfind("postgres://", 0) == 0
+    return dsn.rfind("postgresql://", 0) == 0
+        || dsn.rfind("postgres://", 0) == 0
         || dsn.find("host=") != std::string::npos
         || dsn.find("dbname=") != std::string::npos;
 }

@@ -1,11 +1,12 @@
 #define BOOST_TEST_MODULE admin_tracking_distinct_counts
-#include <boost/test/unit_test.hpp>
-
 #include <chrono>
 #include <set>
 #include <string>
 #include <vector>
 
+#include <boost/test/unit_test.hpp>
+
+#include "support/tracking_worker_harness.hpp"
 #include "url_shortener/analytics/identity_hasher.hpp"
 #include "url_shortener/core/clock.hpp"
 #include "url_shortener/fingerprint/fingerprint_normalizer.hpp"
@@ -18,22 +19,21 @@
 #include "url_shortener/tracking/bounded_tracking_queue.hpp"
 #include "url_shortener/tracking/tracking_ingest_worker.hpp"
 
-#include "support/tracking_worker_harness.hpp"
-
 // Test type: unit (the TrackingIngestWorker's per-visitor distinct counters and
 //   signal dedup over the in-memory identity repositories — Task 06.0 defects 2
 //   and 3, plus the write side of defect 1).
 // Scenario: two visitors seen from the SAME network each count that network
 //   (`known_ip_count == 1`, not only the first visitor ever seen from it); a
-//   visitor seen with N distinct fingerprints counts N (`known_fingerprint_count
-//   == N`); a fingerprint seen twice keeps ONE row per signal name (latest wins),
-//   never 2xN; a bot-signalled fingerprint persists `bad_bot_detected` so
-//   `fingerprint.get` can return it.
+//   visitor seen with N distinct fingerprints counts N
+//   (`known_fingerprint_count
+//   == N`); a fingerprint seen twice keeps ONE row per signal name (latest
+//   wins), never 2xN; a bot-signalled fingerprint persists `bad_bot_detected`
+//   so `fingerprint.get` can return it.
 // Boundaries: first vs repeat sighting of a (visitor, network) / (visitor,
 //   fingerprint) pair; a signal re-posted by a second event.
 // On failure first check: the delta block + reason persistence in
-//   TrackingIngestWorker::process_one and AppendSignal upsert in the fingerprint
-//   repositories.
+//   TrackingIngestWorker::process_one and AppendSignal upsert in the
+//   fingerprint repositories.
 
 using namespace url_shortener;
 using url_shortener::tracking_test::FakeLinkStore;
@@ -64,21 +64,29 @@ struct Rig
 
     void drain()
     {
-        // A short-lived worker drains the whole backlog (batch_size 64) in accept
-        // order via one synchronous flush; its destructor does a final drain of
-        // anything left (none here).
-        tracking::TrackingIngestWorker worker {
-            queue,       visitors, fingerprints,
-            ips,         events,   hasher,
-            normalizer,  analyzer, links,
-            clock,       64,       std::chrono::milliseconds(5)};
+        // A short-lived worker drains the whole backlog (batch_size 64) in
+        // accept order via one synchronous flush; its destructor does a final
+        // drain of anything left (none here).
+        tracking::TrackingIngestWorker worker {queue,
+                                               visitors,
+                                               fingerprints,
+                                               ips,
+                                               events,
+                                               hasher,
+                                               normalizer,
+                                               analyzer,
+                                               links,
+                                               clock,
+                                               64,
+                                               std::chrono::milliseconds(5)};
         worker.flush_once();
     }
 };
 
 }  // namespace
 
-// Scenario: two visitors from one network each count it (defect 2: known_ip_count
+// Scenario: two visitors from one network each count it (defect 2:
+// known_ip_count
 //   is "networks THIS visitor was seen from", not "networks new to the table").
 BOOST_AUTO_TEST_CASE(each_visitor_counts_its_network)
 {
@@ -118,18 +126,20 @@ BOOST_AUTO_TEST_CASE(visitor_counts_distinct_fingerprints_once_each)
     BOOST_REQUIRE(page.total == 1u);
     BOOST_TEST(page.items[0].known_fingerprint_count == 3u);
     BOOST_TEST(page.items[0].known_ip_count == 1u);
-    // fp-2 and fp-3 are regenerations of a known visitor (>=1 prior fingerprint).
+    // fp-2 and fp-3 are regenerations of a known visitor (>=1 prior
+    // fingerprint).
     BOOST_TEST(page.items[0].regeneration_attempt_count == 2u);
 }
 
-// Scenario: a fingerprint seen twice lists each signal once (defect 3: the writer
+// Scenario: a fingerprint seen twice lists each signal once (defect 3: the
+// writer
 //   previously appended the full set per event).
 BOOST_AUTO_TEST_CASE(repeat_sighting_does_not_duplicate_signals)
 {
     Rig rig;
     const std::string ip = "203.0.113.9";
-    const std::string payload = makePayload("vis-x", "fp-x",
-                                            "\"browser_family\":\"Chrome\"");
+    const std::string payload =
+        makePayload("vis-x", "fp-x", "\"browser_family\":\"Chrome\"");
     rig.queue.try_enqueue(makeItem("s", "thumbmark", payload, ip));
     rig.drain();
 
@@ -177,9 +187,11 @@ BOOST_AUTO_TEST_CASE(repeat_sighting_does_not_duplicate_signals)
 BOOST_AUTO_TEST_CASE(bot_signal_persists_reason_codes)
 {
     Rig rig;
-    rig.queue.try_enqueue(makeItem(
-        "s", "thumbmark",
-        makePayload("vis-bot", "fp-bot", "\"bot\":true"), "203.0.113.11"));
+    rig.queue.try_enqueue(
+        makeItem("s",
+                 "thumbmark",
+                 makePayload("vis-bot", "fp-bot", "\"bot\":true"),
+                 "203.0.113.11"));
     rig.drain();
 
     std::string err;
@@ -189,7 +201,8 @@ BOOST_AUTO_TEST_CASE(bot_signal_persists_reason_codes)
     BOOST_REQUIRE(page.total == 1u);
     storage::FingerprintRecord rec;
     bool found = false;
-    BOOST_REQUIRE(rig.fingerprints.GetById(page.items[0].id, &rec, &found, &err));
+    BOOST_REQUIRE(
+        rig.fingerprints.GetById(page.items[0].id, &rec, &found, &err));
     BOOST_REQUIRE(found);
     bool has_bot = false;
     for (const std::string& r : rec.risk_reasons) {

@@ -66,9 +66,9 @@ struct AdminAuthDecision
     std::string raw_token;
 
     ///< The authenticated session id (the broker's stable session identifier,
-    ///< distinct from the raw token). Used only as the per-session rate-limit key
-    ///< for the list adapter (security review T-150); never logged, never placed
-    ///< in a command. Populated only when @ref authorized.
+    ///< distinct from the raw token). Used only as the per-session rate-limit
+    ///< key for the list adapter (security review T-150); never logged, never
+    ///< placed in a command. Populated only when @ref authorized.
     std::string session_id;
 };
 
@@ -83,8 +83,8 @@ struct AdminAuthDecision
  * `last_used_at` (T-130/R1); and, on a mutating method (`POST`/`PATCH`/`PUT`/
  * `DELETE`), `Content-Type: application/json` (T-133b/R5), an `Origin`/
  * `Referer` check (R3), and a constant-time `X-CSRF-Token` recompute (T-133/R4,
- * miss -> `403 csrf_failed`). The resolved `control_set` comes **only** from the
- * session, never the peer, and `X-Forwarded-For` is never read (T-143/R15).
+ * miss -> `403 csrf_failed`). The resolved `control_set` comes **only** from
+ * the session, never the peer, and `X-Forwarded-For` is never read (T-143/R15).
  *
  * Lifetime: borrows @ref AdminAuthService by reference for its whole lifetime;
  * it must outlive this object. Holds copies of the small config values it needs
@@ -140,10 +140,10 @@ public:
      * @param is_tls `true` when the admin connection is TLS.
      * @return An @ref AdminAuthDecision.
      */
-    AdminAuthDecision authorize(const http::BeastRequest& req,
-                                const std::optional<boost::asio::ip::address>&
-                                    peer,
-                                bool is_tls) const;
+    AdminAuthDecision authorize(
+        const http::BeastRequest& req,
+        const std::optional<boost::asio::ip::address>& peer,
+        bool is_tls) const;
 
     /**
      * @brief Extracts the `admin_session` cookie value from a request.

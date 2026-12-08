@@ -48,7 +48,8 @@ class JobRunner;
  * @p runner.
  *
  * @param registry The registry the three descriptors are added to; must be free
- * of these three names (a duplicate name makes @ref CommandRegistry::add throw).
+ * of these three names (a duplicate name makes @ref CommandRegistry::add
+ * throw).
  * @param runner The process-wide job runner the handlers inspect; must outlive
  * @p registry.
  */
@@ -129,17 +130,19 @@ std::string serialize_job_json(const JobRecord& record,
  *
  * Emits byte-for-byte the same object the record overload produces at
  * @ref JobDetail::summary -- `{"id","command","state","progress":{...}`
- * `[,"error":{...}],"created_at"[,"started_at"][,"finished_at"]}` -- but takes a
+ * `[,"error":{...}],"created_at"[,"started_at"][,"finished_at"]}` -- but takes
+ * a
  * @ref JobSummary, which structurally has no `result_json`. This is the listing
- * path used by `job.list` (and mirrored by the `jobs` `db.*` table): it lets the
- * store copy only the small metadata fields under its lock, so a page of up to
- * the retained-job cap can never copy or amplify one ~1 MiB result per row
+ * path used by `job.list` (and mirrored by the `jobs` `db.*` table): it lets
+ * the store copy only the small metadata fields under its lock, so a page of up
+ * to the retained-job cap can never copy or amplify one ~1 MiB result per row
  * (CWE-400 / CWE-770, threat model T-109). `job.get`/`job.cancel` keep the
  * single-record @ref JobRecord overload at @ref JobDetail::full.
  *
  * Security (contract C6, threat model T-93/T-94): no argument value is emitted
  * and every string is escaped through `url_shortener::jsonString`; a
- * @ref JobSummary carries neither `args_digest` nor `result_json` to begin with.
+ * @ref JobSummary carries neither `args_digest` nor `result_json` to begin
+ * with.
  *
  * @param summary The job summary to serialize; read, not retained.
  * @return One well-formed JSON object as text, identical to the record

@@ -11,7 +11,6 @@
 #include <vector>
 
 #include <boost/test/unit_test.hpp>
-
 #include <url_shortener/commands/envelope.hpp>
 #include <url_shortener/tui/async_caller.hpp>
 #include <url_shortener/tui/command_client.hpp>
@@ -36,8 +35,7 @@ class LifecyclePoster final : public IUiPoster
 public:
     void post(std::function<void()> task) override
     {
-        if (m_dead_.load(std::memory_order_acquire))
-        {
+        if (m_dead_.load(std::memory_order_acquire)) {
             m_posted_after_death_.store(true, std::memory_order_release);
         }
         {
@@ -126,17 +124,18 @@ BOOST_AUTO_TEST_CASE(in_flight_call_at_shutdown_neither_hangs_nor_posts_to_dead)
     caller->submit(request, [](const CommandResponse&) {});
 
     // Wait until the worker is genuinely inside call() (the call is in flight).
-    while (!client.entered())
-    {
+    while (!client.entered()) {
         std::this_thread::yield();
     }
 
     // Release the blocked call shortly after we start tearing the caller down,
     // so the join has a real in-flight call to wait on.
-    std::thread releaser([&] {
-        std::this_thread::sleep_for(std::chrono::milliseconds(20));
-        client.release();
-    });
+    std::thread releaser(
+        [&]
+        {
+            std::this_thread::sleep_for(std::chrono::milliseconds(20));
+            client.release();
+        });
 
     // Destroying the caller joins the worker; it must return (no hang).
     caller.reset();

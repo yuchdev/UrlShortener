@@ -8,11 +8,11 @@
 // with Content-Length and chunked/without Content-Length) is refused with 413
 // while streaming - before the body is fully buffered and before the handler
 // runs - and nothing is enqueued; a non-tracking body between the tracking cap
-// (16 KB) and max_request_body_bytes (64 KB) is still accepted (not 413) while a
-// body over 64 KB is still refused with the generic 413 exactly as before; two
-// sequential requests are each served. Boundaries: the session reads the header
-// first, chooses the cap by a cheap prefix test, then streams the body under the
-// parser body_limit; the tracking 413 carries the handler's fixed
+// (16 KB) and max_request_body_bytes (64 KB) is still accepted (not 413) while
+// a body over 64 KB is still refused with the generic 413 exactly as before;
+// two sequential requests are each served. Boundaries: the session reads the
+// header first, chooses the cap by a cheap prefix test, then streams the body
+// under the parser body_limit; the tracking 413 carries the handler's fixed
 // "invalid tracking request" envelope, the generic 413 the "request body too
 // large" one. On failure first check: http_session.cpp onReadHeader/onRead and
 // chooseBodyLimit; whether global_tracking_ingest_service() is installed.
@@ -31,7 +31,6 @@
 #include <boost/beast/core.hpp>
 #include <boost/beast/http.hpp>
 #include <boost/test/unit_test.hpp>
-
 #include <url_shortener/core/config.hpp>
 #include <url_shortener/http/http_server.hpp>
 #include <url_shortener/tracking/bounded_tracking_queue.hpp>
@@ -60,7 +59,8 @@ struct Exchange
 ///
 /// The request bytes are written on a dedicated thread (and any write error is
 /// ignored) because the server legitimately refuses an over-limit body and
-/// closes the connection mid-upload; the response is read on the calling thread.
+/// closes the connection mid-upload; the response is read on the calling
+/// thread.
 ///
 /// @param endpoint The server's loopback endpoint.
 /// @param raw_request The exact request bytes to send (headers + body).
@@ -103,7 +103,8 @@ Exchange send_raw(const tcp::endpoint& endpoint, const std::string& raw_request)
 ///        bytes of JSON-ish filler.
 std::string content_length_post(const std::string& target, std::size_t size)
 {
-    std::string body = "{\"slug\":\"abc123\",\"provider\":\"thumbmark\",\"x\":\"";
+    std::string body =
+        "{\"slug\":\"abc123\",\"provider\":\"thumbmark\",\"x\":\"";
     body.append(size, 'a');
     body += "\"}";
     std::string req = "POST " + target + " HTTP/1.1\r\n";
@@ -119,7 +120,8 @@ std::string content_length_post(const std::string& target, std::size_t size)
 ///        @p size bytes of filler.
 std::string chunked_post(const std::string& target, std::size_t size)
 {
-    std::string body = "{\"slug\":\"abc123\",\"provider\":\"thumbmark\",\"x\":\"";
+    std::string body =
+        "{\"slug\":\"abc123\",\"provider\":\"thumbmark\",\"x\":\"";
     body.append(size, 'a');
     body += "\"}";
     char hex[32];
@@ -135,7 +137,8 @@ std::string chunked_post(const std::string& target, std::size_t size)
     return req;
 }
 
-/// @brief Suite-wide server with a live tracking ingest service, started once so
+/// @brief Suite-wide server with a live tracking ingest service, started once
+/// so
 ///        the process-wide ingest service and the lazily-built public router
 ///        stay stable across every case (avoiding a dangling global).
 struct ServerState
@@ -222,27 +225,27 @@ BOOST_AUTO_TEST_CASE(oversize_tracking_post_is_refused_413_and_not_enqueued)
 }
 
 // (b) A non-tracking body between the tracking cap (16 KB) and the request cap
-// (64 KB) is accepted (not 413); a non-tracking body over 64 KB is still refused
-// with the generic 413 envelope, exactly as before this change.
+// (64 KB) is accepted (not 413); a non-tracking body over 64 KB is still
+// refused with the generic 413 envelope, exactly as before this change.
 BOOST_AUTO_TEST_CASE(non_tracking_body_cap_is_unchanged)
 {
     // 32 KB to the URI-store fallback: above the tracking cap but below the
     // request cap, so the session streams the whole body and dispatches (any
     // non-413 response proves acceptance).
-    const Exchange accepted =
-        send_raw(g_state->endpoint, content_length_post("/store-fallback-a",
-                                                        32 * 1024));
+    const Exchange accepted = send_raw(
+        g_state->endpoint, content_length_post("/store-fallback-a", 32 * 1024));
     BOOST_TEST(accepted.status != 0);
     BOOST_TEST(accepted.status != 413);
 
     // 100 KB (> 64 KB, < Beast's old 1 MB default): refused with the generic
     // 413 payload_too_large, the same envelope the post-read check produced.
     const Exchange refused =
-        send_raw(g_state->endpoint, content_length_post("/store-fallback-b",
-                                                        100 * 1024));
+        send_raw(g_state->endpoint,
+                 content_length_post("/store-fallback-b", 100 * 1024));
     BOOST_TEST(refused.status == 413);
     BOOST_TEST(refused.body.find("payload_too_large") != std::string::npos);
-    BOOST_TEST(refused.body.find("request body too large") != std::string::npos);
+    BOOST_TEST(refused.body.find("request body too large")
+               != std::string::npos);
 }
 
 // (c) Keep-alive / sequential service: two sequential requests are each served

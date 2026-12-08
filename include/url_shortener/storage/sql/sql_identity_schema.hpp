@@ -20,10 +20,11 @@ namespace sql
  * SQLite has no file-based migration runner (the admin auth/audit stores
  * self-bootstrap), so the whole `007` schema is applied by this one owner,
  * invoked **once** before any identity repository serves traffic — the four
- * identity repositories do **not** each bootstrap. The DDL mirrors the normative
- * `src/storage/sql/migrations/007_admin_identity.sql` reference file (which must
- * stay in sync) and the PostgreSQL `007_admin_identity.up.sql` runner migration,
- * exactly as `SqlAdminAuditRepository::Bootstrap` mirrors `006_admin_audit_log`.
+ * identity repositories do **not** each bootstrap. The DDL mirrors the
+ * normative `src/storage/sql/migrations/007_admin_identity.sql` reference file
+ * (which must stay in sync) and the PostgreSQL `007_admin_identity.up.sql`
+ * runner migration, exactly as `SqlAdminAuditRepository::Bootstrap` mirrors
+ * `006_admin_audit_log`.
  *
  * All DDL is idempotent (`CREATE TABLE/INDEX IF NOT EXISTS`) so a re-run is a
  * no-op, and it is applied **atomically** in a single transaction so a partial
@@ -41,9 +42,9 @@ public:
      * `BIGINT` on PostgreSQL) so the stored timestamps match the `std::int64_t`
      * the records carry. Wraps every statement in one `soci::transaction`: on a
      * mid-DDL failure the transaction is rolled back and the exception
-     * propagates, so the caller (admin composition, a startup path where throwing
-     * on an unrecoverable wiring failure is the convention) fails fast with no
-     * partial schema.
+     * propagates, so the caller (admin composition, a startup path where
+     * throwing on an unrecoverable wiring failure is the convention) fails fast
+     * with no partial schema.
      *
      * @param session An open SOCI session to the identity store (the admin
      * SQLite file, or the PostgreSQL connection). Borrowed for the call only.

@@ -21,8 +21,9 @@ namespace http
  * `RouteContext::peer` (the resolved TCP peer address), **never** a request
  * header; a peerless request falls into a fixed shared bucket (`peer:unknown`)
  * rather than bypassing the throttle (fail-closed). The limit/window come from
- * `ServerConfig::fingerprint` (`tracking_rate_limit` / `tracking_rate_window_seconds`).
- * A limiter failure fails open (Redis-down convention) and never blocks a POST.
+ * `ServerConfig::fingerprint` (`tracking_rate_limit` /
+ * `tracking_rate_window_seconds`). A limiter failure fails open (Redis-down
+ * convention) and never blocks a POST.
  *
  * @param req The incoming request (used only to mirror version/keep-alive in
  * the 429 envelope; no request field is reflected).
@@ -33,10 +34,11 @@ namespace http
  * peer is over its limit; `std::nullopt` when the POST may proceed (within
  * limit, throttle disabled, no limiter wired, or a fail-open limiter error).
  */
-std::optional<BeastResponse> apply_tracking_throttle(const BeastRequest& req,
-                                                     const ::ServerConfig& config,
-                                                     bool is_tls,
-                                                     const RouteContext& context);
+std::optional<BeastResponse> apply_tracking_throttle(
+    const BeastRequest& req,
+    const ::ServerConfig& config,
+    bool is_tls,
+    const RouteContext& context);
 
 }  // namespace http
 }  // namespace url_shortener

@@ -1,6 +1,4 @@
 #define BOOST_TEST_MODULE admin_audit_retention_job
-#include <boost/test/unit_test.hpp>
-
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
@@ -10,6 +8,7 @@
 #include <string>
 #include <thread>
 
+#include <boost/test/unit_test.hpp>
 #include <soci/soci.h>
 #include <soci/sqlite3/soci-sqlite3.h>
 
@@ -23,11 +22,12 @@
 
 // Test type: unit (the time-only, bounded audit retention job, T-194).
 // Scenario: with an injected clock, rows older than now-retention_days are
-//   deleted in bounded batches from BOTH trails and newer rows kept; exactly one
-//   count-only summary row per trail is emitted, and ONLY when that trail
+//   deleted in bounded batches from BOTH trails and newer rows kept; exactly
+//   one count-only summary row per trail is emitted, and ONLY when that trail
 //   deleted something; a disabled (<=0) window is a no-op; a failing repository
 //   neither crashes nor spins.
-// Boundaries: a row exactly at the cutoff (retained), an idle system (no summary
+// Boundaries: a row exactly at the cutoff (retained), an idle system (no
+// summary
 //   row), days==0, a repository whose deleteOlderThan always fails.
 // On failure first check: AdminAuditRetentionJob::Run / drainTrail in
 //   admin_audit_retention_job.cpp.
@@ -47,7 +47,8 @@ namespace
 constexpr std::int64_t k_now = 1'000'000'000;
 constexpr std::int64_t k_day = 86400;
 
-AdminAuditRecord adminRow(std::int64_t ts, const std::string& action = "user.create")
+AdminAuditRecord adminRow(std::int64_t ts,
+                          const std::string& action = "user.create")
 {
     AdminAuditRecord r;
     r.occurred_at = ts;
@@ -116,9 +117,9 @@ BOOST_AUTO_TEST_CASE(deletes_old_rows_in_batches_keeps_newer_and_summarizes)
     for (int i = 0; i < 4; ++i) {
         admin_repo.append(adminRow(cutoff - 100 - i), &error);
     }
-    admin_repo.append(adminRow(cutoff), &error);       // retained (not < cutoff)
-    admin_repo.append(adminRow(cutoff + 500), &error); // retained
-    admin_repo.append(adminRow(cutoff + 900), &error); // retained
+    admin_repo.append(adminRow(cutoff), &error);  // retained (not < cutoff)
+    admin_repo.append(adminRow(cutoff + 500), &error);  // retained
+    admin_repo.append(adminRow(cutoff + 900), &error);  // retained
     // 3 old auth rows, 2 newer.
     seedAuthRow(auth_db, "a1", cutoff - 50);
     seedAuthRow(auth_db, "a2", cutoff - 40);
@@ -128,8 +129,8 @@ BOOST_AUTO_TEST_CASE(deletes_old_rows_in_batches_keeps_newer_and_summarizes)
 
     // Small batch (2) exercises the bounded multi-pass drain.
     std::int64_t now = k_now;
-    AdminAuditRetentionJob job(admin_repo, auth_repo, sink, 30, 2,
-                               [&now] { return now; });
+    AdminAuditRetentionJob job(
+        admin_repo, auth_repo, sink, 30, 2, [&now] { return now; });
     const AdminAuditRetentionResult result = job.Run();
 
     BOOST_TEST(result.enabled);
@@ -161,8 +162,8 @@ BOOST_AUTO_TEST_CASE(idle_system_emits_no_summary_row)
     seedAuthRow(auth_db, "a1", k_now - 10);
 
     std::int64_t now = k_now;
-    AdminAuditRetentionJob job(admin_repo, auth_repo, sink, 30, 100,
-                               [&now] { return now; });
+    AdminAuditRetentionJob job(
+        admin_repo, auth_repo, sink, 30, 100, [&now] { return now; });
     const AdminAuditRetentionResult result = job.Run();
 
     BOOST_TEST(result.admin_deleted == 0U);
@@ -186,8 +187,8 @@ BOOST_AUTO_TEST_CASE(non_positive_window_is_disabled_no_op)
     seedAuthRow(auth_db, "a1", 1);
 
     std::int64_t now = k_now;
-    AdminAuditRetentionJob job(admin_repo, auth_repo, sink, 0, 100,
-                               [&now] { return now; });
+    AdminAuditRetentionJob job(
+        admin_repo, auth_repo, sink, 0, 100, [&now] { return now; });
     const AdminAuditRetentionResult result = job.Run();
 
     BOOST_TEST(!result.enabled);
@@ -205,15 +206,18 @@ class FailingAdminRepo : public IAdminAuditRepository
 {
 public:
     bool append(const AdminAuditRecord&, std::string*) override { return true; }
-    bool query(const AdminAuditQuery&, AdminAuditPage* out,
+    bool query(const AdminAuditQuery&,
+               AdminAuditPage* out,
                std::string*) override
     {
         if (out != nullptr) {
-            *out = AdminAuditPage{};
+            *out = AdminAuditPage {};
         }
         return true;
     }
-    bool deleteOlderThan(std::int64_t, std::size_t, std::size_t* deleted,
+    bool deleteOlderThan(std::int64_t,
+                         std::size_t,
+                         std::size_t* deleted,
                          std::string* error) override
     {
         if (deleted != nullptr) {
@@ -238,8 +242,8 @@ BOOST_AUTO_TEST_CASE(failing_repository_does_not_crash_or_spin)
                              url_shortener::observability::Logger("test"));
 
     std::int64_t now = k_now;
-    AdminAuditRetentionJob job(admin_repo, auth_repo, sink, 30, 2,
-                               [&now] { return now; });
+    AdminAuditRetentionJob job(
+        admin_repo, auth_repo, sink, 30, 2, [&now] { return now; });
     // Returns promptly (no infinite retry on a failing batch) and reports the
     // error without throwing.
     const AdminAuditRetentionResult result = job.Run();
@@ -259,7 +263,8 @@ class BlockingAdminRepo : public IAdminAuditRepository
 {
 public:
     bool append(const AdminAuditRecord&, std::string*) override { return true; }
-    bool query(const AdminAuditQuery&, AdminAuditPage* out,
+    bool query(const AdminAuditQuery&,
+               AdminAuditPage* out,
                std::string*) override
     {
         if (out != nullptr) {
@@ -267,7 +272,9 @@ public:
         }
         return true;
     }
-    bool deleteOlderThan(std::int64_t, std::size_t limit, std::size_t* deleted,
+    bool deleteOlderThan(std::int64_t,
+                         std::size_t limit,
+                         std::size_t* deleted,
                          std::string*) override
     {
         std::unique_lock<std::mutex> lock(mutex_);
@@ -330,8 +337,8 @@ BOOST_AUTO_TEST_CASE(stop_during_multi_batch_drain_joins_cleanly)
                              url_shortener::observability::Logger("test"));
 
     std::int64_t now = k_now;
-    AdminAuditRetentionJob job(admin_repo, auth_repo, sink, 30, 2,
-                               [&now] { return now; });
+    AdminAuditRetentionJob job(
+        admin_repo, auth_repo, sink, 30, 2, [&now] { return now; });
     job.start(std::chrono::seconds(1));
 
     // Block here until the background drain has entered its first batch.
@@ -343,9 +350,10 @@ BOOST_AUTO_TEST_CASE(stop_during_multi_batch_drain_joins_cleanly)
     std::thread stopper([&job] { job.stop(); });
     admin_repo.release();
     stopper.join();
-    const auto elapsed_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
-                                std::chrono::steady_clock::now() - t0)
-                                .count();
+    const auto elapsed_ms =
+        std::chrono::duration_cast<std::chrono::milliseconds>(
+            std::chrono::steady_clock::now() - t0)
+            .count();
 
     // The join completed well within a generous bound (it did not spin for
     // another full period or deadlock on the parked batch).

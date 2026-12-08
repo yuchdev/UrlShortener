@@ -58,8 +58,8 @@ http::BeastResponse invalid(const http::BeastRequest& req,
  * non-negative integer parser reused by pagination, the analytics time range,
  * and the trusted-result `total` guard (review follow-up items 4 and 7).
  * @param value The decoded parameter value.
- * @return The parsed value on success; `std::nullopt` when @p value is not 1..18
- * ASCII digits.
+ * @return The parsed value on success; `std::nullopt` when @p value is
+ * not 1..18 ASCII digits.
  */
 std::optional<long long> parse_nonneg_int(const std::string& value);
 

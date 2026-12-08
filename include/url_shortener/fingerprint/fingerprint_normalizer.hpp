@@ -19,10 +19,10 @@ namespace fingerprint
  * @ref ClientFingerprintEnvelope shape. It is the **only** code that parses a
  * provider payload (using `commands/json_scan.hpp` + `core/utils.hpp` — no JSON
  * library). Hardening, all applied here so no later stage trusts raw input:
- * - the fixed 18-name `signal_name` allowlist (ADR 0004 §12) — any other name is
- *   dropped, never persisted;
- * - every numeric signal clamped to its domain (`confidence` / `anomaly_score` /
- *   `tampering_confidence` ∈ `[0,1]`); booleans strictly `true`/`false`;
+ * - the fixed 18-name `signal_name` allowlist (ADR 0004 §12) — any other name
+ * is dropped, never persisted;
+ * - every numeric signal clamped to its domain (`confidence` / `anomaly_score`
+ * / `tampering_confidence` ∈ `[0,1]`); booleans strictly `true`/`false`;
  * - every persisted `signal_value` `StripControl`-ed and capped to
  *   @ref k_max_signal_value_bytes bytes;
  * - at most @ref k_max_signals persisted signals per payload;

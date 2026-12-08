@@ -7,13 +7,12 @@
  * @c UriMapSingleton / `uri.txt`. It therefore includes nothing under
  * `url_shortener/http/` and no `boost/asio` headers.
  */
-#include <url_shortener/cli/command_runtime_acquire.hpp>
-
 #include <exception>
 #include <functional>
 #include <memory>
 #include <utility>
 
+#include <url_shortener/cli/command_runtime_acquire.hpp>
 #include <url_shortener/composition/command_runtime.hpp>
 #include <url_shortener/composition/link_backend_bootstrap.hpp>
 #include <url_shortener/core/config.hpp>
@@ -65,8 +64,7 @@ std::shared_ptr<composition::CommandRuntime> acquire_command_runtime(
         return std::make_shared<composition::CommandRuntime>(
             composition::build_command_runtime(
                 config, app::LinkBackendHandle {}, options));
-    }
-    catch (const std::exception&) {
+    } catch (const std::exception&) {
         return nullptr;
     }
 }

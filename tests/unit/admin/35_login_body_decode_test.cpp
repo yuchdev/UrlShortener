@@ -1,9 +1,9 @@
 #define BOOST_TEST_MODULE login_body_decode_test
-#include <boost/test/unit_test.hpp>
-
 #include <optional>
 #include <string>
 #include <vector>
+
+#include <boost/test/unit_test.hpp>
 
 #include "url_shortener/admin/http/admin_auth_endpoints.hpp"
 #include "url_shortener/commands/arg_spec.hpp"
@@ -14,9 +14,9 @@
 // Scenario: the admin login endpoint must decode `{username,password}` byte for
 //   byte the way the command layer decodes string arguments
 //   (commands::ArgsView::get_string -> decode_json_string), so a credential
-//   that user.create / user.reset_password / admin-create-first-admin accept can
-//   log in. The previous extractJsonStringField path left JSON escapes undecoded
-//   and could never match the stored hash.
+//   that user.create / user.reset_password / admin-create-first-admin accept
+//   can log in. The previous extractJsonStringField path left JSON escapes
+//   undecoded and could never match the stored hash.
 // Boundaries: every JSON escape class - tab, newline, U+0001, an escape of an
 //   ordinary char (\u0041 == 'A'), quote, backslash, a non-ASCII \uXXXX, and a
 //   surrogate pair; a duplicate top-level key; a hostile escaped username whose
@@ -74,7 +74,7 @@ BOOST_AUTO_TEST_CASE(login_password_decodes_like_command_layer)
     struct Case
     {
         const char* name;
-        std::string escaped;   // the bytes between the JSON quotes
+        std::string escaped;  // the bytes between the JSON quotes
         std::string expected;  // the decoded plaintext
     };
     const std::vector<Case> cases = {
@@ -89,8 +89,7 @@ BOOST_AUTO_TEST_CASE(login_password_decodes_like_command_layer)
         // Raw (already UTF-8) non-ASCII bytes pass through unchanged.
         {"non_ascii_raw", std::string("\xC3\xA9"), std::string("\xC3\xA9")},
         // Surrogate pair for U+1F600 (GRINNING FACE) -> UTF-8 F0 9F 98 80.
-        {"surrogate_pair", "\\ud83d\\ude00",
-         std::string("\xF0\x9F\x98\x80")}};
+        {"surrogate_pair", "\\ud83d\\ude00", std::string("\xF0\x9F\x98\x80")}};
 
     for (const Case& c : cases) {
         const std::string body = loginBody(c.escaped);
@@ -124,9 +123,9 @@ BOOST_AUTO_TEST_CASE(login_decode_rejects_missing_wrong_type_and_duplicates)
     BOOST_TEST(!decodeLoginStringField("{\"password\":\"\\x\"}", "password"));
 }
 
-// A hostile escaped username (`a\u0000c\nd`) decodes to bytes a NUL c LF d; once
-// stored it must become sanitised/bounded text (`acd`), never the raw escape
-// text `au0000cnd` the old extractJsonStringField path produced.
+// A hostile escaped username (`a\u0000c\nd`) decodes to bytes a NUL c LF d;
+// once stored it must become sanitised/bounded text (`acd`), never the raw
+// escape text `au0000cnd` the old extractJsonStringField path produced.
 BOOST_AUTO_TEST_CASE(hostile_username_decodes_then_sanitises_to_bounded_text)
 {
     const std::string body =

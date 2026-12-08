@@ -377,8 +377,8 @@ void set_start_flusher_hook_for_testing(std::function<void()> hook);
 
 /**
  * @brief Pure selection rule behind `LinkBackendHandle::createRateLimiter`
- * (threat model T-75), exposed so the Redis-vs-in-memory choice is unit-testable
- * with stub limiters without standing up a real Redis backend.
+ * (threat model T-75), exposed so the Redis-vs-in-memory choice is
+ * unit-testable with stub limiters without standing up a real Redis backend.
  *
  * Returns @p configured_rate_limiter when the storage config selects a Redis
  * rate limiter (`config.rate_limit.enabled && config.rate_limit.backend ==

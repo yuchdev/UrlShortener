@@ -55,10 +55,9 @@ fp::ClientFingerprintEnvelope normalize_thumbmark(const std::string& fixture)
 
 bool has_reason(const fp::SuspicionResult& result, fp::RiskReason reason)
 {
-    return std::find(result.risk_reasons.begin(),
-                     result.risk_reasons.end(),
-                     reason)
-           != result.risk_reasons.end();
+    return std::find(
+               result.risk_reasons.begin(), result.risk_reasons.end(), reason)
+        != result.risk_reasons.end();
 }
 
 fp::RiskThresholds default_thresholds()
@@ -192,7 +191,8 @@ BOOST_AUTO_TEST_CASE(unverified_identity_capped_without_server_signal)
     fp::SuspicionContext ctx;
     ctx.envelope = env;
     const fp::SuspicionResult capped = analyzer.evaluate(ctx);
-    // Score saturates to 100 but the level is clamped to high (no corroboration).
+    // Score saturates to 100 but the level is clamped to high (no
+    // corroboration).
     BOOST_CHECK_EQUAL(capped.risk_score, 100u);
     BOOST_CHECK(capped.risk_level == fp::RiskLevel::high);
 
@@ -212,10 +212,9 @@ BOOST_AUTO_TEST_CASE(verified_pro_reaches_critical)
 {
     fp::ProviderOutcome outcome;
     outcome.provider = fp::FingerprintProvider::fingerprint_pro;
-    outcome.raw_payload =
-        R"({"visitor_id":"v","fingerprint":"f","bot":true,)"
-        R"("anti_detect_browser":true,"tampering":true,)"
-        R"("tampering_confidence":0.9,"anomaly_score":0.95})";
+    outcome.raw_payload = R"({"visitor_id":"v","fingerprint":"f","bot":true,)"
+                          R"("anti_detect_browser":true,"tampering":true,)"
+                          R"("tampering_confidence":0.9,"anomaly_score":0.95})";
     outcome.pro_verified = true;
     outcome.confidence_ceiling = fp::k_pro_verified_confidence_ceiling;
     outcome.verified_confidence = 0.97;
@@ -234,10 +233,10 @@ BOOST_AUTO_TEST_CASE(verified_pro_reaches_critical)
 
 /**
  * [Unit][Fingerprint][invalid] Close-review H2: a client-asserted
- * `fingerprint_pro` (verification keyed, NOT the label) with every strong client
- * signal but no server verification carries `pro_verified == false` and is capped
- * at `high` — it cannot reach `critical` on client signals alone, exactly like
- * thumbmark/noop. This is the bypass the fix closes.
+ * `fingerprint_pro` (verification keyed, NOT the label) with every strong
+ * client signal but no server verification carries `pro_verified == false` and
+ * is capped at `high` — it cannot reach `critical` on client signals alone,
+ * exactly like thumbmark/noop. This is the bypass the fix closes.
  */
 BOOST_AUTO_TEST_CASE(unverified_pro_label_capped_without_server_signal)
 {

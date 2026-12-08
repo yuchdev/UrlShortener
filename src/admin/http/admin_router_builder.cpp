@@ -1,9 +1,9 @@
-#include "url_shortener/admin/http/admin_router_builder.hpp"
-
 #include <cctype>
 #include <string>
 #include <string_view>
 #include <utility>
+
+#include "url_shortener/admin/http/admin_router_builder.hpp"
 
 #include "url_shortener/http/request_handlers.hpp"
 
@@ -49,11 +49,13 @@ http::BeastResponse AdminRouter::dispatch(
     // One choke point: every API/error/terminal response is decorated with the
     // base security headers before it leaves the listener (IMPL-2). Static
     // responses carry their own header set and are returned directly.
-    const auto api = [&](http::BeastResponse res) {
+    const auto api = [&](http::BeastResponse res)
+    {
         decorateAdminApiResponse(res);
         return res;
     };
-    const auto not_found = [&]() {
+    const auto not_found = [&]()
+    {
         return api(url_shortener::makeApiErrorResponse(
             req, config, is_tls, 404, "not_found", "Route not found"));
     };
@@ -75,9 +77,12 @@ http::BeastResponse AdminRouter::dispatch(
         const AdminAuthDecision decision =
             middleware_.authorize(req, peer, is_tls);
         if (!decision.authorized) {
-            return api(url_shortener::makeApiErrorResponse(
-                req, config, is_tls, decision.status, decision.error_code,
-                decision.message));
+            return api(url_shortener::makeApiErrorResponse(req,
+                                                           config,
+                                                           is_tls,
+                                                           decision.status,
+                                                           decision.error_code,
+                                                           decision.message));
         }
 
         if (req.method() == bhttp::verb::post
@@ -85,8 +90,7 @@ http::BeastResponse AdminRouter::dispatch(
         {
             return api(endpoints_.logout(req, config, is_tls, decision, peer));
         }
-        if (req.method() == bhttp::verb::get
-            && path == "/admin/api/v1/auth/me")
+        if (req.method() == bhttp::verb::get && path == "/admin/api/v1/auth/me")
         {
             return api(endpoints_.me(req, config, is_tls, decision));
         }
@@ -95,9 +99,12 @@ http::BeastResponse AdminRouter::dispatch(
         // falls through to the terminal 404 (never the URI store — this is a
         // separate acceptor/router, threat model T-141).
         if (std::optional<http::BeastResponse> handled =
-                command_endpoints_.dispatch(req, config, is_tls,
+                command_endpoints_.dispatch(req,
+                                            config,
+                                            is_tls,
                                             decision.caller,
-                                            decision.session_id, peer))
+                                            decision.session_id,
+                                            peer))
         {
             return api(std::move(*handled));
         }
@@ -105,13 +112,11 @@ http::BeastResponse AdminRouter::dispatch(
     }
 
     // Static SPA under /admin (and the history fallback). No session required;
-    // the login page must load unauthenticated. The Host allowlist still applies
-    // (defense in depth, IMPL-5): a DNS-rebound origin cannot even load the
-    // bundle.
+    // the login page must load unauthenticated. The Host allowlist still
+    // applies (defense in depth, IMPL-5): a DNS-rebound origin cannot even load
+    // the bundle.
     static constexpr std::string_view k_admin = "/admin";
-    if (path == k_admin
-        || path.substr(0, k_admin.size() + 1) == "/admin/")
-    {
+    if (path == k_admin || path.substr(0, k_admin.size() + 1) == "/admin/") {
         const auto host_hdr = req[bhttp::field::host];
         std::string host(host_hdr.data(), host_hdr.size());
         for (char& c : host) {
@@ -138,12 +143,12 @@ AdminRouter AdminRouterBuilder::buildAdminRouter(
     if (audit_sink != nullptr) {
         middleware.setAuditTrail(*audit_sink, ip_hash_salt);
     }
-    return AdminRouter(std::move(middleware),
-                       AdminAuthEndpoints(auth, registry, admin),
-                       AdminCommandEndpoints(registry, admin, clock, audit_sink,
-                                             ip_hash_salt),
-                       AdminStaticAssetsHandler(admin.assets_dir),
-                       admin);
+    return AdminRouter(
+        std::move(middleware),
+        AdminAuthEndpoints(auth, registry, admin),
+        AdminCommandEndpoints(registry, admin, clock, audit_sink, ip_hash_salt),
+        AdminStaticAssetsHandler(admin.assets_dir),
+        admin);
 }
 
 }  // namespace admin

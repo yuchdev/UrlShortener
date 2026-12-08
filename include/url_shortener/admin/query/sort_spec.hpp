@@ -10,11 +10,12 @@ namespace admin
 {
 
 /**
- * @brief A parsed-and-shaped `sort_by` + `sort_direction` directive for an admin
- * list route (ADR 0004 §6/§7, plan C3 wire format).
+ * @brief A parsed-and-shaped `sort_by` + `sort_direction` directive for an
+ * admin list route (ADR 0004 §6/§7, plan C3 wire format).
  *
  * The ruled wire format requires `sort_by` and `sort_direction` to be supplied
- * **both or neither**; @ref present records which of those two states holds. The
+ * **both or neither**; @ref present records which of those two states holds.
+ * The
  * @ref field token is **not** yet checked against a per-list allowlist here — a
  * list route declares its own allowlist and the query translator validates
  * @ref field against it (so an identical `SortSpec` can be reused by every list
@@ -50,8 +51,8 @@ const std::vector<std::string>& linkListSortFields();
  * @brief Whether @p field is a member of @p allowlist.
  *
  * Case-sensitive exact match, mirroring the command layer's enumeration
- * `ArgSpec` comparison, so a value the admin layer accepts is always a value the
- * command accepts.
+ * `ArgSpec` comparison, so a value the admin layer accepts is always a value
+ * the command accepts.
  * @param allowlist The per-list set of accepted sort fields.
  * @param field The candidate sort field token.
  * @return `true` when @p field equals one of @p allowlist's entries; `false`

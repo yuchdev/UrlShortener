@@ -4,12 +4,13 @@
 // Type: unit (worker over the in-memory identity repositories; injected
 // ManualClock; a fake public link store). Scenario: flush_once turns a queued
 // TrackingIngestItem into the expected identity + tracking_event rows; a slug
-// that does not resolve (missing / disabled / deleted) is dropped and creates no
-// identity row; current_risk_* comes only from the analyzer; counters accumulate
-// additively; the stored referrer is origin-only; the peer IP is coarsened before
-// hashing and never stored raw. Boundaries: live vs. unresolved slug; first vs.
-// repeat sighting; benign vs. bot payload. On failure first check:
-// TrackingIngestWorker::process_one in src/tracking/tracking_ingest_worker.cpp.
+// that does not resolve (missing / disabled / deleted) is dropped and creates
+// no identity row; current_risk_* comes only from the analyzer; counters
+// accumulate additively; the stored referrer is origin-only; the peer IP is
+// coarsened before hashing and never stored raw. Boundaries: live vs.
+// unresolved slug; first vs. repeat sighting; benign vs. bot payload. On
+// failure first check: TrackingIngestWorker::process_one in
+// src/tracking/tracking_ingest_worker.cpp.
 
 #define BOOST_TEST_MODULE TrackingIngestWorker
 #include <chrono>
@@ -17,7 +18,6 @@
 #include <string>
 
 #include <boost/test/unit_test.hpp>
-
 #include <url_shortener/analytics/identity_hasher.hpp>
 #include <url_shortener/core/clock.hpp>
 #include <url_shortener/fingerprint/fingerprint_normalizer.hpp>
@@ -58,8 +58,17 @@ struct Fixture
     std::unique_ptr<tracking::TrackingIngestWorker> makeWorker()
     {
         return std::make_unique<tracking::TrackingIngestWorker>(
-            queue, visitors, fingerprints, ips, events, hasher, normalizer,
-            analyzer, links, clock, /*batch_size=*/16,
+            queue,
+            visitors,
+            fingerprints,
+            ips,
+            events,
+            hasher,
+            normalizer,
+            analyzer,
+            links,
+            clock,
+            /*batch_size=*/16,
             std::chrono::milliseconds(5));
     }
 
@@ -98,9 +107,12 @@ BOOST_AUTO_TEST_CASE(live_slug_produces_identity_and_event_rows)
     fx.clock.set(std::chrono::system_clock::from_time_t(1700000000));
     fx.links.addLive("live", "link-1");
 
-    fx.queue.try_enqueue(makeItem(
-        "live", "thumbmark", makePayload("fp-vis-1", "fp-print-1"),
-        "203.0.113.5", "https://ref.example.com/secret/path?token=abc"));
+    fx.queue.try_enqueue(
+        makeItem("live",
+                 "thumbmark",
+                 makePayload("fp-vis-1", "fp-print-1"),
+                 "203.0.113.5",
+                 "https://ref.example.com/secret/path?token=abc"));
     auto worker = fx.makeWorker();
     worker->flush_once();
 
@@ -139,13 +151,16 @@ BOOST_AUTO_TEST_CASE(unresolved_slug_is_dropped_no_identity_rows)
     fx.links.addDisabled("disabled", "link-2");
     fx.links.addDeleted("deleted", "link-3");
 
-    fx.queue.try_enqueue(makeItem("missing", "thumbmark",
+    fx.queue.try_enqueue(makeItem("missing",
+                                  "thumbmark",
                                   makePayload("fp-vis-x", "fp-print-x"),
                                   "203.0.113.9"));
-    fx.queue.try_enqueue(makeItem("disabled", "thumbmark",
+    fx.queue.try_enqueue(makeItem("disabled",
+                                  "thumbmark",
                                   makePayload("fp-vis-y", "fp-print-y"),
                                   "203.0.113.9"));
-    fx.queue.try_enqueue(makeItem("deleted", "thumbmark",
+    fx.queue.try_enqueue(makeItem("deleted",
+                                  "thumbmark",
                                   makePayload("fp-vis-z", "fp-print-z"),
                                   "203.0.113.9"));
     auto worker = fx.makeWorker();
@@ -166,7 +181,8 @@ BOOST_AUTO_TEST_CASE(repeat_sighting_accumulates_counters_on_one_row)
     fx.links.addLive("live", "link-1");
 
     for (int i = 0; i < 3; ++i) {
-        fx.queue.try_enqueue(makeItem("live", "thumbmark",
+        fx.queue.try_enqueue(makeItem("live",
+                                      "thumbmark",
                                       makePayload("fp-vis-1", "fp-print-1"),
                                       "203.0.113.5"));
     }
@@ -199,10 +215,10 @@ BOOST_AUTO_TEST_CASE(bot_payload_raises_risk_level_from_analyzer)
     // bot + anti_detect_browser are scored by the analyzer; a client cannot set
     // the risk directly (no risk field exists) - the level is derived.
     const std::string payload = makePayload(
-        "fp-vis-bot", "fp-print-bot",
+        "fp-vis-bot",
+        "fp-print-bot",
         "\"bot\":true,\"anti_detect_browser\":true,\"anomaly_score\":0.95");
-    fx.queue.try_enqueue(
-        makeItem("live", "thumbmark", payload, "203.0.113.7"));
+    fx.queue.try_enqueue(makeItem("live", "thumbmark", payload, "203.0.113.7"));
     auto worker = fx.makeWorker();
     worker->flush_once();
 
@@ -214,17 +230,19 @@ BOOST_AUTO_TEST_CASE(bot_payload_raises_risk_level_from_analyzer)
 
 // Close-review H2: a forged POST that claims provider "fingerprint_pro" and
 // asserts every strong client signal must NOT produce a critical profile. With
-// no server verification this run (pro_verified == false), the worker treats the
-// client-asserted Pro label as unverified identity and the analyzer caps the
-// level below critical — closing the client-choosable-provider cap bypass.
-BOOST_AUTO_TEST_CASE(client_asserted_pro_cannot_reach_critical_from_client_signals)
+// no server verification this run (pro_verified == false), the worker treats
+// the client-asserted Pro label as unverified identity and the analyzer caps
+// the level below critical — closing the client-choosable-provider cap bypass.
+BOOST_AUTO_TEST_CASE(
+    client_asserted_pro_cannot_reach_critical_from_client_signals)
 {
     Fixture fx;
     fx.clock.set(std::chrono::system_clock::from_time_t(1700000000));
     fx.links.addLive("live", "link-1");
 
     const std::string payload = makePayload(
-        "fp-vis-forge", "fp-print-forge",
+        "fp-vis-forge",
+        "fp-print-forge",
         "\"bot\":true,\"anti_detect_browser\":true,\"tampering\":true,"
         "\"tampering_confidence\":0.9,\"anomaly_score\":0.99,"
         "\"virtual_machine\":true");

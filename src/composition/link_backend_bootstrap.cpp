@@ -326,7 +326,8 @@ LinkBackendHandle InitLinkBackend(const ServerConfig& config)
     // once, after validation and before any command runtime/transport is built
     // (the probe and store construction below never read it). make_system_info
     // copies only allowlisted backend names and the non-secret ServerConfig
-    // subset, never a DSN/path/salt/TLS; the snapshot is never logged (T-53/C6).
+    // subset, never a DSN/path/salt/TLS; the snapshot is never logged
+    // (T-53/C6).
     set_process_system_info(make_system_info(cfg, config));
 
     const bool persistent = cfg.metadata.backend != "inmemory";

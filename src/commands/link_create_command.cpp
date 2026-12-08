@@ -1,5 +1,3 @@
-#include <url_shortener/commands/link_commands.hpp>
-
 #include <cstddef>
 #include <map>
 #include <optional>
@@ -13,6 +11,7 @@
 #include <url_shortener/commands/command_descriptor.hpp>
 #include <url_shortener/commands/error_codes.hpp>
 #include <url_shortener/commands/link_command_codec.hpp>
+#include <url_shortener/commands/link_commands.hpp>
 #include <url_shortener/core/types.hpp>
 #include <url_shortener/core/utils.hpp>
 
@@ -68,9 +67,9 @@ ArgSpec make_campaign_field(std::string name)
 /**
  * @brief Builds the nullable `campaign` object @ref ArgSpec.
  *
- * Declares the six optional UTM string members; `nullable = true` so an explicit
- * JSON `null` is accepted and distinguished from an absent argument (JSON `null`
- * means "no campaign" for a create).
+ * Declares the six optional UTM string members; `nullable = true` so an
+ * explicit JSON `null` is accepted and distinguished from an absent argument
+ * (JSON `null` means "no campaign" for a create).
  *
  * @return The `campaign` object @ref ArgSpec.
  */
@@ -153,9 +152,9 @@ std::vector<ArgSpec> make_link_create_args_impl()
  * @ref decode_campaign. Under `context.dry_run` the call routes to
  * `ValidateCreateLink` (validates, never writes); otherwise to `CreateLink`.
  * The outcome is projected through @ref link_view_result, which supplies the
- * audit target (the created view's slug on success, the caller-addressed slug on
- * failure). No URL/slug check is performed here: all domain validation stays in
- * the service (contract C6, SSRF indistinguishability).
+ * audit target (the created view's slug on success, the caller-addressed slug
+ * on failure). No URL/slug check is performed here: all domain validation stays
+ * in the service (contract C6, SSRF indistinguishability).
  *
  * @param service The service the create is delegated to.
  * @param context The per-invocation context; only `dry_run` is read here.
@@ -179,9 +178,9 @@ CommandResult handle_link_create(app::LinkCommandService& service,
         return result;
     }
 
-    const app::Result<app::LinkView> result =
-        context.dry_run ? service.ValidateCreateLink(command)
-                        : service.CreateLink(command);
+    const app::Result<app::LinkView> result = context.dry_run
+        ? service.ValidateCreateLink(command)
+        : service.CreateLink(command);
 
     return link_view_result(result, command.slug.value_or(""));
 }
@@ -210,14 +209,16 @@ bool decode_create_link_command(const ArgsView& args,
     command.slug = args.get_string("slug");
 
     if (const std::optional<std::string> redirect_type =
-            args.get_string("redirect_type")) {
+            args.get_string("redirect_type"))
+    {
         // The enum ArgSpec already restricted the value to temporary/permanent,
         // so this parse always yields a value.
         command.redirect_type = parseRedirectType(*redirect_type);
     }
 
     if (const std::optional<std::string> expires_at =
-            args.get_string("expires_at")) {
+            args.get_string("expires_at"))
+    {
         // Passed through verbatim; the service re-validates and may return
         // invalid_field (the timestamp ArgSpec has already checked the shape).
         command.expires_at = *expires_at;
@@ -228,12 +229,14 @@ bool decode_create_link_command(const ArgsView& args,
     }
 
     if (std::optional<std::vector<std::string>> tags =
-            args.get_string_list("tags")) {
+            args.get_string_list("tags"))
+    {
         command.tags = std::move(*tags);
     }
 
     if (const std::optional<std::map<std::string, std::string>> metadata =
-            args.get_string_map("metadata")) {
+            args.get_string_map("metadata"))
+    {
         command.metadata.insert(metadata->begin(), metadata->end());
     }
 
@@ -263,9 +266,7 @@ CommandDescriptor make_link_create_descriptor(app::LinkCommandService& service)
     descriptor.maps_to = {"POST /api/v1/links", "link create"};
     descriptor.handler =
         [&service](CommandContext& context, const ArgsView& args)
-    {
-        return handle_link_create(service, context, args);
-    };
+    { return handle_link_create(service, context, args); };
     return descriptor;
 }
 

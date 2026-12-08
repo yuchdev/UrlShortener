@@ -1,11 +1,10 @@
 #define BOOST_TEST_MODULE admin_username_token_test
-#include <boost/test/unit_test.hpp>
-
 #include <chrono>
 #include <optional>
 #include <string>
 
 #include <boost/beast/http.hpp>
+#include <boost/test/unit_test.hpp>
 #include <soci/soci.h>
 #include <soci/sqlite3/soci-sqlite3.h>
 
@@ -46,11 +45,13 @@ void createSchema(soci::session& db)
     db << "CREATE TABLE app_users (id TEXT PRIMARY KEY, username TEXT NOT NULL "
           "UNIQUE, password_hash TEXT NOT NULL, control_set TEXT NOT NULL "
           "CHECK(control_set IN('admin','user')), is_active INTEGER NOT NULL "
-          "DEFAULT 1, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, "
+          "DEFAULT 1, created_at INTEGER NOT NULL, updated_at INTEGER NOT "
+          "NULL, "
           "last_login_at INTEGER NULL)";
     db << "CREATE TABLE auth_audit_log (id TEXT PRIMARY KEY, client_id TEXT "
           "NULL, username TEXT NULL, user_id TEXT NULL, action TEXT NOT NULL, "
-          "result TEXT NOT NULL, reason TEXT NULL, created_at INTEGER NOT NULL)";
+          "result TEXT NOT NULL, reason TEXT NULL, created_at INTEGER NOT "
+          "NULL)";
     db << "CREATE TABLE auth_sessions (id TEXT PRIMARY KEY, user_id TEXT NOT "
           "NULL, token_hash TEXT NOT NULL, client_id TEXT NULL, created_at "
           "INTEGER NOT NULL, last_used_at INTEGER NULL, expires_at INTEGER "
@@ -115,11 +116,11 @@ struct Fixture
 BOOST_AUTO_TEST_CASE(username_token_accepts_canonical)
 {
     std::string out;
-    BOOST_TEST(AdminCommandEndpoints::decodeTokenSegment("username", "alice",
-                                                         &out));
+    BOOST_TEST(
+        AdminCommandEndpoints::decodeTokenSegment("username", "alice", &out));
     BOOST_TEST(out == "alice");
-    BOOST_TEST(AdminCommandEndpoints::decodeTokenSegment("username", "a.b_c-9",
-                                                         &out));
+    BOOST_TEST(
+        AdminCommandEndpoints::decodeTokenSegment("username", "a.b_c-9", &out));
     BOOST_TEST(out == "a.b_c-9");
 }
 
@@ -127,25 +128,25 @@ BOOST_AUTO_TEST_CASE(username_token_rejects_uppercase_and_reserved)
 {
     std::string out;
     // NOT case-folded in the path: an upper-case segment is rejected (400).
-    BOOST_TEST(!AdminCommandEndpoints::decodeTokenSegment("username", "Alice",
-                                                          &out));
+    BOOST_TEST(
+        !AdminCommandEndpoints::decodeTokenSegment("username", "Alice", &out));
     // Reserved routing words.
-    BOOST_TEST(!AdminCommandEndpoints::decodeTokenSegment("username", "enable",
-                                                          &out));
-    BOOST_TEST(!AdminCommandEndpoints::decodeTokenSegment("username", "disable",
-                                                          &out));
+    BOOST_TEST(
+        !AdminCommandEndpoints::decodeTokenSegment("username", "enable", &out));
+    BOOST_TEST(!AdminCommandEndpoints::decodeTokenSegment(
+        "username", "disable", &out));
     BOOST_TEST(!AdminCommandEndpoints::decodeTokenSegment(
         "username", "reset-password", &out));
     // Grammar: too short, leading punctuation.
-    BOOST_TEST(!AdminCommandEndpoints::decodeTokenSegment("username", "ab",
-                                                          &out));
-    BOOST_TEST(!AdminCommandEndpoints::decodeTokenSegment("username", "-bad",
-                                                          &out));
+    BOOST_TEST(
+        !AdminCommandEndpoints::decodeTokenSegment("username", "ab", &out));
+    BOOST_TEST(
+        !AdminCommandEndpoints::decodeTokenSegment("username", "-bad", &out));
     // Shared hostile-segment rejection (as for {slug}).
-    BOOST_TEST(!AdminCommandEndpoints::decodeTokenSegment("username", "a%2fb",
-                                                          &out));
-    BOOST_TEST(!AdminCommandEndpoints::decodeTokenSegment("username", "a%00b",
-                                                          &out));
+    BOOST_TEST(
+        !AdminCommandEndpoints::decodeTokenSegment("username", "a%2fb", &out));
+    BOOST_TEST(
+        !AdminCommandEndpoints::decodeTokenSegment("username", "a%00b", &out));
 }
 
 BOOST_AUTO_TEST_CASE(slug_token_unchanged_and_unknown_kind_rejected)
@@ -172,20 +173,21 @@ BOOST_AUTO_TEST_CASE(disable_route_with_literal_tail_dispatches)
     AccessGuard guard(ControlSet::Admin);
     f.svc.createUser(guard, "viewer1", "long enough pw1", ControlSet::User);
 
-    auto r = f.req(bhttp::verb::post,
-                   "/admin/api/v1/console-users/viewer1/disable", "{}");
+    auto r = f.req(
+        bhttp::verb::post, "/admin/api/v1/console-users/viewer1/disable", "{}");
     const auto res = ep.dispatch(r, f.config, false, f.admin(), "s1");
     BOOST_REQUIRE(res.has_value());
     BOOST_REQUIRE_EQUAL(res->result_int(), 200);
-    BOOST_TEST(res->body().find("\"status\":\"disabled\"") != std::string::npos);
+    BOOST_TEST(res->body().find("\"status\":\"disabled\"")
+               != std::string::npos);
 }
 
 BOOST_AUTO_TEST_CASE(uppercase_username_path_is_400_before_command)
 {
     Fixture f;
     auto ep = f.build();
-    auto r = f.req(bhttp::verb::post,
-                   "/admin/api/v1/console-users/Viewer1/disable", "{}");
+    auto r = f.req(
+        bhttp::verb::post, "/admin/api/v1/console-users/Viewer1/disable", "{}");
     const auto res = ep.dispatch(r, f.config, false, f.admin(), "s1");
     BOOST_REQUIRE(res.has_value());
     BOOST_REQUIRE_EQUAL(res->result_int(), 400);
@@ -200,7 +202,8 @@ BOOST_AUTO_TEST_CASE(set_role_patch_template_dispatches)
     AccessGuard guard(ControlSet::Admin);
     f.svc.createUser(guard, "viewer1", "long enough pw1", ControlSet::User);
 
-    auto r = f.req(bhttp::verb::patch, "/admin/api/v1/console-users/viewer1",
+    auto r = f.req(bhttp::verb::patch,
+                   "/admin/api/v1/console-users/viewer1",
                    "{\"role\":\"admin\"}");
     const auto res = ep.dispatch(r, f.config, false, f.admin(), "s1");
     BOOST_REQUIRE(res.has_value());
@@ -213,7 +216,8 @@ BOOST_AUTO_TEST_CASE(collection_create_route_is_distinct_from_templates)
     Fixture f;
     auto ep = f.build();
     auto r = f.req(
-        bhttp::verb::post, "/admin/api/v1/console-users",
+        bhttp::verb::post,
+        "/admin/api/v1/console-users",
         "{\"username\":\"viewer9\",\"password\":\"long enough pw1\",\"role\":"
         "\"read-only\"}");
     const auto res = ep.dispatch(r, f.config, false, f.admin(), "s1");

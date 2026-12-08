@@ -1,7 +1,7 @@
-#include "url_shortener/storage/inmemory/in_memory_fingerprint_repository.hpp"
-
 #include <algorithm>
 #include <utility>
+
+#include "url_shortener/storage/inmemory/in_memory_fingerprint_repository.hpp"
 
 namespace url_shortener
 {
@@ -102,7 +102,8 @@ bool InMemoryFingerprintRepository::List(const FingerprintListQuery& query,
         matched.push_back(std::move(view));
     }
 
-    std::stable_sort(matched.begin(), matched.end(),
+    std::stable_sort(matched.begin(),
+                     matched.end(),
                      [&](const FingerprintRecord& a, const FingerprintRecord& b)
                      {
                          const bool less = lessBy(a, b, query.sort_by);
@@ -116,7 +117,8 @@ bool InMemoryFingerprintRepository::List(const FingerprintListQuery& query,
     out->items.clear();
     out->total = static_cast<std::uint64_t>(matched.size());
     for (std::size_t i = query.offset;
-         i < matched.size() && out->items.size() < query.limit; ++i)
+         i < matched.size() && out->items.size() < query.limit;
+         ++i)
     {
         out->items.push_back(matched[i]);
     }
@@ -161,7 +163,8 @@ bool InMemoryFingerprintRepository::ListSignals(
     }
     // Stable order by signal name, matching the SQL adapter's `ORDER BY
     // signal_name` (Task 06.0 defect 3).
-    std::stable_sort(out->begin(), out->end(),
+    std::stable_sort(out->begin(),
+                     out->end(),
                      [](const FingerprintSignal& a, const FingerprintSignal& b)
                      { return a.name < b.name; });
     return true;
@@ -191,7 +194,8 @@ bool InMemoryFingerprintRepository::ListRelated(const std::string& id,
             }
             out->total = static_cast<std::uint64_t>(it->second.size());
             for (std::size_t i = offset;
-                 i < it->second.size() && out->events.size() < limit; ++i)
+                 i < it->second.size() && out->events.size() < limit;
+                 ++i)
             {
                 out->events.push_back(it->second[i]);
             }
@@ -204,7 +208,8 @@ bool InMemoryFingerprintRepository::ListRelated(const std::string& id,
             }
             out->total = static_cast<std::uint64_t>(it->second.size());
             for (std::size_t i = offset;
-                 i < it->second.size() && out->ips.size() < limit; ++i)
+                 i < it->second.size() && out->ips.size() < limit;
+                 ++i)
             {
                 out->ips.push_back(it->second[i]);
             }
@@ -217,7 +222,8 @@ bool InMemoryFingerprintRepository::ListRelated(const std::string& id,
             }
             out->total = static_cast<std::uint64_t>(it->second.size());
             for (std::size_t i = offset;
-                 i < it->second.size() && out->regenerations.size() < limit; ++i)
+                 i < it->second.size() && out->regenerations.size() < limit;
+                 ++i)
             {
                 out->regenerations.push_back(it->second[i]);
             }
@@ -304,8 +310,8 @@ bool InMemoryFingerprintRepository::GetByFingerprintHash(
     std::scoped_lock lock(m_mutex_);
     for (const FingerprintRecord& row : m_fingerprints_) {
         if (row.fingerprint_hash == fingerprint_hash) {
-            // Write-path lookup: return the row verbatim (join keys included) so
-            // the worker reuses the stable surrogate id and counters.
+            // Write-path lookup: return the row verbatim (join keys included)
+            // so the worker reuses the stable surrogate id and counters.
             *out = row;
             *found = true;
             return true;

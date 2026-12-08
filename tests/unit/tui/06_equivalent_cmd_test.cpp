@@ -3,7 +3,6 @@
 #include <string>
 
 #include <boost/test/unit_test.hpp>
-
 #include <url_shortener/commands/envelope.hpp>
 #include <url_shortener/tui/equivalent_cmd.hpp>
 
@@ -91,8 +90,8 @@ BOOST_AUTO_TEST_CASE(envelope_carries_version_and_args)
 
     BOOST_TEST(env.find("\"v\":1") != std::string::npos);
     BOOST_TEST(env.find("\"command\":\"link.create\"") != std::string::npos);
-    BOOST_TEST(env.find("\"target_url\":\"https://e.co\"") !=
-               std::string::npos);
+    BOOST_TEST(env.find("\"target_url\":\"https://e.co\"")
+               != std::string::npos);
 }
 
 // ---------------------------------------------------------------------------
@@ -102,8 +101,8 @@ BOOST_AUTO_TEST_CASE(envelope_carries_version_and_args)
 // ---------------------------------------------------------------------------
 BOOST_AUTO_TEST_CASE(redact_worthy_value_never_echoed)
 {
-    const cmd::CommandRequest r = request(
-        "x.y", "{\"password\":\"s3cret\",\"slug\":\"docs\"}");
+    const cmd::CommandRequest r =
+        request("x.y", "{\"password\":\"s3cret\",\"slug\":\"docs\"}");
 
     const std::string line = equivalent_cli(r);
     BOOST_TEST(line.find("s3cret") == std::string::npos);
@@ -153,8 +152,7 @@ BOOST_AUTO_TEST_CASE(redaction_recurses_into_array_of_objects)
 // ---------------------------------------------------------------------------
 BOOST_AUTO_TEST_CASE(redaction_is_case_insensitive)
 {
-    const cmd::CommandRequest r =
-        request("x.y", "{\"API_KEY\":\"XSECRET\"}");
+    const cmd::CommandRequest r = request("x.y", "{\"API_KEY\":\"XSECRET\"}");
     BOOST_TEST(equivalent_cli(r).find("XSECRET") == std::string::npos);
     BOOST_TEST(equivalent_cli(r).find("\"***\"") != std::string::npos);
 }
@@ -167,8 +165,7 @@ BOOST_AUTO_TEST_CASE(deep_nesting_fails_closed)
 {
     // Build ~40 levels of {"a":{"a":{...{"api_key":"DEEPSECRET"}...}}}.
     std::string json = "{\"api_key\":\"DEEPSECRET\"}";
-    for (int i = 0; i < 40; ++i)
-    {
+    for (int i = 0; i < 40; ++i) {
         json = "{\"a\":" + json + "}";
     }
     const cmd::CommandRequest r = request("x.y", json);

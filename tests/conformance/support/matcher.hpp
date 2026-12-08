@@ -105,8 +105,8 @@ public:
     /**
      * @brief Structurally matches @p expected against @p actual.
      *
-     * Realizes N2 (object key order ignored), N3 (numbers by value, a boolean is
-     * never a number) and N6 (strings compared after NFC normalization, no
+     * Realizes N2 (object key order ignored), N3 (numbers by value, a boolean
+     * is never a number) and N6 (strings compared after NFC normalization, no
      * trimming), plus the matcher tokens.
      *
      * @param expected The `expect` value (may contain matcher tokens / `${var}`
@@ -126,13 +126,16 @@ public:
      * @brief Returns why @p pattern is outside the shared regex dialect.
      *
      * Rejects dialect mismatches (lookbehind, named groups / backreferences,
-     * possessive quantifiers) and catastrophic-backtracking shapes (a quantified
-     * group whose body itself contains a quantifier or an alternation:
-     * `(a+)+`, `(a*)*`, `(.*a){20}`, `(a|a)+`). The check is purely syntactic and
-     * never executes the pattern, so a ReDoS pattern cannot hang the matcher.
+     * possessive quantifiers) and catastrophic-backtracking shapes (a
+     * quantified group whose body itself contains a quantifier or an
+     * alternation:
+     * `(a+)+`, `(a*)*`, `(.*a){20}`, `(a|a)+`). The check is purely syntactic
+     * and never executes the pattern, so a ReDoS pattern cannot hang the
+     * matcher.
      *
      * @param pattern The regex text (the part after `<regex:`).
-     * @return A short reason when @p pattern is disallowed, else `std::nullopt`.
+     * @return A short reason when @p pattern is disallowed, else
+     * `std::nullopt`.
      */
     static std::optional<std::string> forbidden_regex_reason(
         const std::string& pattern);

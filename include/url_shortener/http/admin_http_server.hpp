@@ -92,13 +92,14 @@ public:
      * the thread.
      *
      * Deterministic: a single handler posted to the admin io thread cancels and
-     * closes the acceptor and only then releases the work guard, so the cancel is
-     * guaranteed to run before the loop drains — there is no reliance on handler
-     * or destructor ordering and `io_context::stop()` is never called, so
-     * in-flight sessions complete (or hit their request timeout) rather than
+     * closes the acceptor and only then releases the work guard, so the cancel
+     * is guaranteed to run before the loop drains — there is no reliance on
+     * handler or destructor ordering and `io_context::stop()` is never called,
+     * so in-flight sessions complete (or hit their request timeout) rather than
      * being aborted mid-write. Idempotent and safe to call when the server was
-     * never started (a no-op). Must be called from a thread other than the admin
-     * thread (typically the main thread's signal handler or the destructor).
+     * never started (a no-op). Must be called from a thread other than the
+     * admin thread (typically the main thread's signal handler or the
+     * destructor).
      */
     void stop();
 
@@ -120,8 +121,8 @@ private:
     ///< closed) so `run()` drains and returns, and re-engaged by @ref run on a
     ///< restart. Held in an `optional` because `executor_work_guard` is not
     ///< assignable, so re-arming it uses `emplace`/`reset`.
-    std::optional<
-        boost::asio::executor_work_guard<boost::asio::io_context::executor_type>>
+    std::optional<boost::asio::executor_work_guard<
+        boost::asio::io_context::executor_type>>
         work_guard_;
 
     ///< Runtime configuration; borrowed by reference, must outlive this object.

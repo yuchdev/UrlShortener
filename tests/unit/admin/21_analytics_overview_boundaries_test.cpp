@@ -1,10 +1,10 @@
 #define BOOST_TEST_MODULE admin_analytics_overview_boundaries_test
-#include <boost/test/unit_test.hpp>
-
 #include <chrono>
 #include <cstdint>
 #include <string>
 #include <vector>
+
+#include <boost/test/unit_test.hpp>
 
 #include "url_shortener/admin/service/admin_analytics_service.hpp"
 #include "url_shortener/analytics/aggregate_query.hpp"
@@ -46,7 +46,8 @@ std::chrono::system_clock::time_point tp(long long epoch)
     return std::chrono::system_clock::time_point {std::chrono::seconds(epoch)};
 }
 
-analytics::ClickEvent event(long long at, const std::string& slug,
+analytics::ClickEvent event(long long at,
+                            const std::string& slug,
                             std::uint16_t status,
                             const std::string& link_id = "lid")
 {
@@ -111,15 +112,15 @@ struct Env
 BOOST_AUTO_TEST_CASE(events_at_range_and_bucket_boundaries)
 {
     Env env;
-    const long long from = k_day;        // 86400, inclusive
-    const long long to = 3 * k_day;      // 259200, inclusive -> 3 day buckets
+    const long long from = k_day;  // 86400, inclusive
+    const long long to = 3 * k_day;  // 259200, inclusive -> 3 day buckets
     env.clicks.InsertBatch({
-        event(from, "a", 302),            // at `from` -> included, bucket 86400
-        event(from - 1, "a", 302),        // one second before `from` -> excluded
-        event(to, "a", 302),              // at `to` (inclusive) -> bucket 259200
-        event(to + 1, "a", 302),          // one second after `to` -> excluded
-        event(2 * k_day, "a", 302),       // exactly a bucket start -> bucket 172800
-        event(2 * k_day - 1, "a", 302),   // bucket start - 1 -> previous bucket
+        event(from, "a", 302),  // at `from` -> included, bucket 86400
+        event(from - 1, "a", 302),  // one second before `from` -> excluded
+        event(to, "a", 302),  // at `to` (inclusive) -> bucket 259200
+        event(to + 1, "a", 302),  // one second after `to` -> excluded
+        event(2 * k_day, "a", 302),  // exactly a bucket start -> bucket 172800
+        event(2 * k_day - 1, "a", 302),  // bucket start - 1 -> previous bucket
     });
 
     auto svc = env.service();
@@ -148,14 +149,16 @@ BOOST_AUTO_TEST_CASE(events_at_range_and_bucket_boundaries)
 BOOST_AUTO_TEST_CASE(hour_day_week_buckets_align_to_utc_epoch)
 {
     Env env;
-    // A Wednesday 12:34:56 UTC (2024-01-03T12:34:56Z) so no component is already
-    // aligned; the service must snap each bucket start back to UTC epoch-0.
+    // A Wednesday 12:34:56 UTC (2024-01-03T12:34:56Z) so no component is
+    // already aligned; the service must snap each bucket start back to UTC
+    // epoch-0.
     const long long from = 1704285296LL;
     const long long to = from + 20 * k_day;
 
     auto svc = env.service();
     for (AggregateBucket bucket :
-         {AggregateBucket::hour, AggregateBucket::day, AggregateBucket::week}) {
+         {AggregateBucket::hour, AggregateBucket::day, AggregateBucket::week})
+    {
         admin::AnalyticsOverviewQuery q;
         q.from = from;
         q.to = to;
@@ -185,14 +188,17 @@ BOOST_AUTO_TEST_CASE(hour_day_week_buckets_align_to_utc_epoch)
     }
 }
 
-BOOST_AUTO_TEST_CASE(day_buckets_are_fixed_width_across_leap_and_year_boundaries)
+BOOST_AUTO_TEST_CASE(
+    day_buckets_are_fixed_width_across_leap_and_year_boundaries)
 {
     Env env;
-    // Leap window: 2024-02-28, 2024-02-29 (leap day), 2024-03-01 (UTC midnights).
+    // Leap window: 2024-02-28, 2024-02-29 (leap day), 2024-03-01 (UTC
+    // midnights).
     const long long feb28 = 1709078400LL;
     const long long feb29 = feb28 + k_day;
     const long long mar01 = feb29 + k_day;
-    env.clicks.InsertBatch({event(feb28, "a", 302), event(feb29, "a", 302),
+    env.clicks.InsertBatch({event(feb28, "a", 302),
+                            event(feb29, "a", 302),
                             event(mar01, "a", 302)});
 
     auto svc = env.service();
@@ -212,7 +218,8 @@ BOOST_AUTO_TEST_CASE(day_buckets_are_fixed_width_across_leap_and_year_boundaries
         BOOST_TEST(point.count == 1u);
     }
 
-    // Year boundary: 2024-12-31 -> 2025-01-01 is just two adjacent 86400 buckets.
+    // Year boundary: 2024-12-31 -> 2025-01-01 is just two adjacent 86400
+    // buckets.
     Env year;
     const long long dec31 = 1735603200LL;
     const long long jan01 = dec31 + k_day;
@@ -257,10 +264,12 @@ BOOST_AUTO_TEST_CASE(exact_366_day_span_accepted_one_second_more_rejected)
     Env env;
     auto svc = env.service();
     for (AggregateBucket bucket :
-         {AggregateBucket::hour, AggregateBucket::day, AggregateBucket::week}) {
+         {AggregateBucket::hour, AggregateBucket::day, AggregateBucket::week})
+    {
         admin::AnalyticsOverviewQuery ok_q;
         ok_q.from = 0;
-        ok_q.to = admin::AdminAnalyticsService::k_max_span_seconds;  // exactly 366d
+        ok_q.to =
+            admin::AdminAnalyticsService::k_max_span_seconds;  // exactly 366d
         ok_q.bucket = bucket;
         admin::AnalyticsOverviewResult ok_r;
         std::string err;
@@ -280,9 +289,12 @@ BOOST_AUTO_TEST_CASE(status_mix_successful_plus_failed_equals_redirects)
     Env env;
     const long long base = k_day;
     env.clicks.InsertBatch({
-        event(base + 1, "a", 301), event(base + 2, "a", 302),
-        event(base + 3, "a", 307), event(base + 4, "a", 308),  // four 3xx success
-        event(base + 5, "a", 404), event(base + 6, "a", 410),  // two failures
+        event(base + 1, "a", 301),
+        event(base + 2, "a", 302),
+        event(base + 3, "a", 307),
+        event(base + 4, "a", 308),  // four 3xx success
+        event(base + 5, "a", 404),
+        event(base + 6, "a", 410),  // two failures
     });
     auto svc = env.service();
     admin::AnalyticsOverviewQuery q;
@@ -305,14 +317,17 @@ BOOST_AUTO_TEST_CASE(slug_and_link_id_filters_narrow_totals_and_series)
     Env env;
     const long long base = k_day;
     env.clicks.InsertBatch({
-        event(base + 1, "a", 302, "lid-a"), event(base + 2, "a", 302, "lid-a"),
-        event(base + 3, "b", 302, "lid-b"), event(base + 4, "b", 302, "lid-b"),
+        event(base + 1, "a", 302, "lid-a"),
+        event(base + 2, "a", 302, "lid-a"),
+        event(base + 3, "b", 302, "lid-b"),
+        event(base + 4, "b", 302, "lid-b"),
         event(base + 5, "b", 302, "lid-b"),
     });
     auto svc = env.service();
 
     auto run = [&](const std::string& slug,
-                   const std::string& link_id) -> std::uint64_t {
+                   const std::string& link_id) -> std::uint64_t
+    {
         admin::AnalyticsOverviewQuery q;
         q.from = base;
         q.to = base + k_day;
@@ -327,10 +342,10 @@ BOOST_AUTO_TEST_CASE(slug_and_link_id_filters_narrow_totals_and_series)
         return r.redirects;
     };
 
-    BOOST_TEST(run("", "") == 5u);        // unfiltered
-    BOOST_TEST(run("a", "") == 2u);       // slug narrows
-    BOOST_TEST(run("b", "") == 3u);       // slug narrows
-    BOOST_TEST(run("", "lid-b") == 3u);   // link_id narrows
+    BOOST_TEST(run("", "") == 5u);  // unfiltered
+    BOOST_TEST(run("a", "") == 2u);  // slug narrows
+    BOOST_TEST(run("b", "") == 3u);  // slug narrows
+    BOOST_TEST(run("", "lid-b") == 3u);  // link_id narrows
     BOOST_TEST(run("a", "lid-b") == 0u);  // both constraints -> none match
 }
 
@@ -341,7 +356,8 @@ BOOST_AUTO_TEST_CASE(active_url_pairs_is_not_range_scoped)
 
     auto svc = env.service();
 
-    auto active_for = [&](long long from, long long to) -> std::uint64_t {
+    auto active_for = [&](long long from, long long to) -> std::uint64_t
+    {
         admin::AnalyticsOverviewQuery q;
         q.from = from;
         q.to = to;

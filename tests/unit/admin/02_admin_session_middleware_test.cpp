@@ -1,11 +1,10 @@
 #define BOOST_TEST_MODULE admin_session_middleware_test
-#include <boost/test/unit_test.hpp>
-
 #include <chrono>
 #include <optional>
 #include <string>
 
 #include <boost/beast/http.hpp>
+#include <boost/test/unit_test.hpp>
 #include <soci/soci.h>
 #include <soci/sqlite3/soci-sqlite3.h>
 
@@ -118,8 +117,8 @@ BOOST_AUTO_TEST_CASE(authenticated_get_is_authorized_with_role)
     const std::string token = env.login();
     AdminSessionMiddleware mw(env.svc, env.admin);
 
-    auto req = makeReq(bhttp::verb::get, "/admin/api/v1/auth/me",
-                       "127.0.0.1:9000");
+    auto req =
+        makeReq(bhttp::verb::get, "/admin/api/v1/auth/me", "127.0.0.1:9000");
     req.set(bhttp::field::cookie, "admin_session=" + token);
     const AdminAuthDecision d = mw.authorize(req, std::nullopt, false);
     BOOST_TEST(d.authorized);
@@ -133,8 +132,8 @@ BOOST_AUTO_TEST_CASE(anonymous_is_not_authenticated)
 {
     Env env;
     AdminSessionMiddleware mw(env.svc, env.admin);
-    auto req = makeReq(bhttp::verb::get, "/admin/api/v1/auth/me",
-                       "127.0.0.1:9000");
+    auto req =
+        makeReq(bhttp::verb::get, "/admin/api/v1/auth/me", "127.0.0.1:9000");
     const AdminAuthDecision d = mw.authorize(req, std::nullopt, false);
     BOOST_TEST(!d.authorized);
     BOOST_TEST(d.status == 401U);
@@ -146,8 +145,8 @@ BOOST_AUTO_TEST_CASE(bad_host_is_refused_dns_rebinding)
     Env env;
     const std::string token = env.login();
     AdminSessionMiddleware mw(env.svc, env.admin);
-    auto req = makeReq(bhttp::verb::get, "/admin/api/v1/auth/me",
-                       "evil.example:9000");
+    auto req =
+        makeReq(bhttp::verb::get, "/admin/api/v1/auth/me", "evil.example:9000");
     req.set(bhttp::field::cookie, "admin_session=" + token);
     const AdminAuthDecision d = mw.authorize(req, std::nullopt, false);
     BOOST_TEST(!d.authorized);
@@ -192,8 +191,8 @@ BOOST_AUTO_TEST_CASE(idle_boundary_is_inclusive_then_expires)
     // Exactly at the limit (delta == window): authorized.
     ManualClock clock_at_limit(tp(t0 + 1800));
     AdminSessionMiddleware mw_ok(env.svc, env.admin, clock_at_limit);
-    auto req = makeReq(bhttp::verb::get, "/admin/api/v1/auth/me",
-                       "127.0.0.1:9000");
+    auto req =
+        makeReq(bhttp::verb::get, "/admin/api/v1/auth/me", "127.0.0.1:9000");
     req.set(bhttp::field::cookie, "admin_session=" + token);
     BOOST_TEST(mw_ok.authorize(req, std::nullopt, false).authorized);
 
@@ -221,8 +220,8 @@ BOOST_AUTO_TEST_CASE(absolute_expiry_is_enforced_with_manual_clock)
 
     ManualClock clock(tp(t0 + 28'801));  // one past the absolute window
     AdminSessionMiddleware mw(env.svc, env.admin, clock);
-    auto req = makeReq(bhttp::verb::get, "/admin/api/v1/auth/me",
-                       "127.0.0.1:9000");
+    auto req =
+        makeReq(bhttp::verb::get, "/admin/api/v1/auth/me", "127.0.0.1:9000");
     req.set(bhttp::field::cookie, "admin_session=" + token);
     const AdminAuthDecision d = mw.authorize(req, std::nullopt, false);
     BOOST_TEST(!d.authorized);
@@ -242,8 +241,8 @@ BOOST_AUTO_TEST_CASE(authorized_bumps_last_used_rejected_does_not)
     set_last_used(env, sid, t0);
     ManualClock clock_ok(tp(t0 + 10));
     AdminSessionMiddleware mw_ok(env.svc, env.admin, clock_ok);
-    auto req = makeReq(bhttp::verb::get, "/admin/api/v1/auth/me",
-                       "127.0.0.1:9000");
+    auto req =
+        makeReq(bhttp::verb::get, "/admin/api/v1/auth/me", "127.0.0.1:9000");
     req.set(bhttp::field::cookie, "admin_session=" + token);
     BOOST_REQUIRE(mw_ok.authorize(req, std::nullopt, false).authorized);
     BOOST_TEST(last_used_of(env, token) != t0);  // bumped
@@ -261,8 +260,8 @@ BOOST_AUTO_TEST_CASE(mutating_without_csrf_is_csrf_failed)
     Env env;
     const std::string token = env.login();
     AdminSessionMiddleware mw(env.svc, env.admin);
-    auto req = makeReq(bhttp::verb::post, "/admin/api/v1/auth/logout",
-                       "127.0.0.1:9000");
+    auto req = makeReq(
+        bhttp::verb::post, "/admin/api/v1/auth/logout", "127.0.0.1:9000");
     req.set(bhttp::field::cookie, "admin_session=" + token);
     req.set(bhttp::field::content_type, "application/json");
     const AdminAuthDecision d = mw.authorize(req, std::nullopt, false);
@@ -276,11 +275,10 @@ BOOST_AUTO_TEST_CASE(mutating_with_valid_csrf_is_authorized)
     Env env;
     const std::string token = env.login();
     const std::string sid = env.sessionIdFor(token);
-    const std::string csrf =
-        url_shortener::admin::deriveCsrfToken(k_key, sid);
+    const std::string csrf = url_shortener::admin::deriveCsrfToken(k_key, sid);
     AdminSessionMiddleware mw(env.svc, env.admin);
-    auto req = makeReq(bhttp::verb::post, "/admin/api/v1/auth/logout",
-                       "127.0.0.1:9000");
+    auto req = makeReq(
+        bhttp::verb::post, "/admin/api/v1/auth/logout", "127.0.0.1:9000");
     req.set(bhttp::field::cookie, "admin_session=" + token);
     req.set(bhttp::field::content_type, "application/json");
     req.set("X-CSRF-Token", csrf);
@@ -294,8 +292,8 @@ BOOST_AUTO_TEST_CASE(mutating_wrong_content_type_is_rejected)
     Env env;
     const std::string token = env.login();
     AdminSessionMiddleware mw(env.svc, env.admin);
-    auto req = makeReq(bhttp::verb::post, "/admin/api/v1/auth/logout",
-                       "127.0.0.1:9000");
+    auto req = makeReq(
+        bhttp::verb::post, "/admin/api/v1/auth/logout", "127.0.0.1:9000");
     req.set(bhttp::field::cookie, "admin_session=" + token);
     req.set(bhttp::field::content_type, "text/plain");
     const AdminAuthDecision d = mw.authorize(req, std::nullopt, false);
@@ -314,10 +312,9 @@ BOOST_AUTO_TEST_CASE(login_is_exempt_from_session_gate)
     config.admin = env.admin;
     url_shortener::app::LinkBackendHandle backend;
     url_shortener::composition::CommandRuntimeOptions opts;
-    opts.admin =
-        url_shortener::admin::AdminRuntimeServices {&env.broker};
-    auto runtime =
-        url_shortener::composition::build_command_runtime(config, backend, opts);
+    opts.admin = url_shortener::admin::AdminRuntimeServices {&env.broker};
+    auto runtime = url_shortener::composition::build_command_runtime(
+        config, backend, opts);
     url_shortener::admin::AdminRouter router =
         url_shortener::admin::AdminRouterBuilder::buildAdminRouter(
             env.svc, *runtime.registry, env.admin);

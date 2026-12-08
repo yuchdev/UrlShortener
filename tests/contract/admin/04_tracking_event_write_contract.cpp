@@ -1,17 +1,19 @@
 // admin__04 (contract) - the tracking write path persists identically on every
 // identity backend (Task 06.0 subtask 06; ADR 0004 §12).
 //
-// Type: contract (the TrackingIngestWorker write path - ITrackingEventRepository
-// ::Insert + identity Upsert/BumpCounters/AppendSignal - run end to end over the
-// in-memory and SQL (SQLite; Postgres when a DSN is set) identity adapters).
-// Scenario: one well-formed ingest item for a live slug produces, on EVERY
-// backend: exactly one visitor / fingerprint / ip / tracking_event row; the
-// tracking_event carries the fields the explorer related-lists read (slug,
+// Type: contract (the TrackingIngestWorker write path -
+// ITrackingEventRepository
+// ::Insert + identity Upsert/BumpCounters/AppendSignal - run end to end over
+// the in-memory and SQL (SQLite; Postgres when a DSN is set) identity
+// adapters). Scenario: one well-formed ingest item for a live slug produces, on
+// EVERY backend: exactly one visitor / fingerprint / ip / tracking_event row;
+// the tracking_event carries the fields the explorer related-lists read (slug,
 // occurred_at, risk_level, origin-only referrer) and the three surrogate links;
-// the same event is reachable by traversing visitor->events, fingerprint->events,
-// and ip->events. Boundaries: first sighting; origin-only referrer; surrogate ids
-// (never a hash) on the join row. On failure first check: the per-item persist in
-// TrackingIngestWorker::process_one and the ListRelated(events) implementations.
+// the same event is reachable by traversing visitor->events,
+// fingerprint->events, and ip->events. Boundaries: first sighting; origin-only
+// referrer; surrogate ids (never a hash) on the join row. On failure first
+// check: the per-item persist in TrackingIngestWorker::process_one and the
+// ListRelated(events) implementations.
 
 #define BOOST_TEST_MODULE tracking_event_write_contract
 #include <chrono>
@@ -24,10 +26,10 @@
 #include <vector>
 
 #include <boost/test/unit_test.hpp>
-
 #include <soci/soci.h>
 #include <soci/sqlite3/soci-sqlite3.h>
 
+#include "../../unit/admin/support/tracking_worker_harness.hpp"
 #include "url_shortener/analytics/identity_hasher.hpp"
 #include "url_shortener/core/clock.hpp"
 #include "url_shortener/fingerprint/fingerprint_normalizer.hpp"
@@ -49,8 +51,6 @@
 #include "url_shortener/tracking/bounded_tracking_queue.hpp"
 #include "url_shortener/tracking/tracking_ingest_worker.hpp"
 
-#include "../../unit/admin/support/tracking_worker_harness.hpp"
-
 using namespace url_shortener;
 namespace sql = url_shortener::storage::sql;
 namespace fs = std::filesystem;
@@ -67,15 +67,16 @@ std::string freshSqlitePath()
     const auto draw = (static_cast<unsigned long long>(device()) << 32U)
         ^ static_cast<unsigned long long>(device());
     char buffer[64];
-    std::snprintf(buffer, sizeof(buffer), "us_tracking_write_%llx.sqlite3", draw);
+    std::snprintf(
+        buffer, sizeof(buffer), "us_tracking_write_%llx.sqlite3", draw);
     const std::string path = (fs::temp_directory_path() / buffer).string();
     soci::session s(soci::sqlite3, path);
     sql::SqlIdentitySchema::Bootstrap(s, false);
     return path;
 }
 
-/// @brief The four identity repositories for one backend, kept alive together so
-/// the worker can borrow them by reference.
+/// @brief The four identity repositories for one backend, kept alive together
+/// so the worker can borrow them by reference.
 struct Backend
 {
     std::string name;
@@ -91,8 +92,10 @@ std::vector<Backend> backends()
 
     Backend mem;
     mem.name = "inmemory";
-    mem.visitors = std::make_shared<storage::InMemoryVisitorProfileRepository>();
-    mem.fingerprints = std::make_shared<storage::InMemoryFingerprintRepository>();
+    mem.visitors =
+        std::make_shared<storage::InMemoryVisitorProfileRepository>();
+    mem.fingerprints =
+        std::make_shared<storage::InMemoryFingerprintRepository>();
     mem.ips = std::make_shared<storage::InMemoryIpAddressRepository>();
     mem.events = std::make_shared<storage::InMemoryTrackingEventRepository>();
     out.push_back(std::move(mem));
@@ -111,7 +114,8 @@ std::vector<Backend> backends()
         Backend pg;
         pg.name = "postgres";
         pg.visitors = std::make_shared<sql::SqlVisitorProfileRepository>(value);
-        pg.fingerprints = std::make_shared<sql::SqlFingerprintRepository>(value);
+        pg.fingerprints =
+            std::make_shared<sql::SqlFingerprintRepository>(value);
         pg.ips = std::make_shared<sql::SqlIpAddressRepository>(value);
         pg.events = std::make_shared<sql::SqlTrackingEventRepository>(value);
         out.push_back(std::move(pg));
@@ -124,31 +128,44 @@ std::vector<Backend> backends()
 BOOST_AUTO_TEST_SUITE(tracking_event_write_contract)
 
 // Scenario: one ingest item for a live slug persists one row per identity table
-//   and a tracking_event carrying the explorer-read fields + surrogate links, on
-//   every backend; the event is reachable from all three identity traversals.
+//   and a tracking_event carrying the explorer-read fields + surrogate links,
+//   on every backend; the event is reachable from all three identity
+//   traversals.
 BOOST_AUTO_TEST_CASE(write_path_persists_identically_on_every_backend)
 {
     for (Backend& b : backends()) {
         BOOST_TEST_INFO("adapter=" << b.name);
         analytics::IdentityHasher hasher {"contract-identity-salt"};
         fingerprint::FingerprintNormalizer normalizer;
-        fingerprint::SuspicionAnalyzer analyzer {fingerprint::RiskThresholds {}};
+        fingerprint::SuspicionAnalyzer analyzer {
+            fingerprint::RiskThresholds {}};
         FakeLinkStore links;
         links.addLive("promo", "link-promo");
         ManualClock clock {std::chrono::system_clock::from_time_t(1700000000)};
         tracking::BoundedTrackingQueue queue {16};
 
         queue.try_enqueue(makeItem(
-            "promo", "thumbmark",
-            makePayload("vis-contract", "fp-contract",
-                        "\"browser_family\":\"Chrome\""),
-            "203.0.113.5", "https://ref.example.com/landing?token=abc"));
+            "promo",
+            "thumbmark",
+            makePayload(
+                "vis-contract", "fp-contract", "\"browser_family\":\"Chrome\""),
+            "203.0.113.5",
+            "https://ref.example.com/landing?token=abc"));
 
         {
             tracking::TrackingIngestWorker worker {
-                queue,       *b.visitors,  *b.fingerprints, *b.ips,
-                *b.events,   hasher,       normalizer,      analyzer,
-                links,       clock,        16,              std::chrono::milliseconds(5)};
+                queue,
+                *b.visitors,
+                *b.fingerprints,
+                *b.ips,
+                *b.events,
+                hasher,
+                normalizer,
+                analyzer,
+                links,
+                clock,
+                16,
+                std::chrono::milliseconds(5)};
             worker.flush_once();
             BOOST_TEST(worker.metrics().written.load() == 1u);
         }
@@ -164,8 +181,8 @@ BOOST_AUTO_TEST_CASE(write_path_persists_identically_on_every_backend)
         const std::string visitor_id = vpage.items[0].id;
 
         storage::FingerprintListPage fpage;
-        BOOST_REQUIRE(
-            b.fingerprints->List(storage::FingerprintListQuery {}, &fpage, &err));
+        BOOST_REQUIRE(b.fingerprints->List(
+            storage::FingerprintListQuery {}, &fpage, &err));
         BOOST_TEST(fpage.total == 1u);
         BOOST_REQUIRE(!fpage.items.empty());
         const std::string fingerprint_id = fpage.items[0].id;
@@ -190,8 +207,8 @@ BOOST_AUTO_TEST_CASE(write_path_persists_identically_on_every_backend)
         // IP, zero suspicious (benign payload -> low risk).
         std::map<std::string, storage::SlugIdentityCounts> counts;
         // All-time range (from=0, to=0 → unbounded above).
-        BOOST_REQUIRE(b.events->PerSlugCounts(storage::AnalyticsRange {},
-                                              {"promo"}, &counts, &err));
+        BOOST_REQUIRE(b.events->PerSlugCounts(
+            storage::AnalyticsRange {}, {"promo"}, &counts, &err));
         BOOST_TEST(counts["promo"].total_events == 1u);
         BOOST_TEST(counts["promo"].unique_visitors == 1u);
         BOOST_TEST(counts["promo"].unique_ips == 1u);
@@ -204,9 +221,8 @@ BOOST_AUTO_TEST_CASE(write_path_persists_identically_on_every_backend)
         // read directly there; the SQL adapters share one file, so the same row
         // is read through the visitor/fingerprint/ip -> events join traversals,
         // which also proves the surrogate links resolve.
-        if (auto* mem =
-                dynamic_cast<storage::InMemoryTrackingEventRepository*>(
-                    b.events.get()))
+        if (auto* mem = dynamic_cast<storage::InMemoryTrackingEventRepository*>(
+                b.events.get()))
         {
             const auto rows = mem->events();
             BOOST_REQUIRE(rows.size() == 1u);
@@ -221,9 +237,13 @@ BOOST_AUTO_TEST_CASE(write_path_persists_identically_on_every_backend)
         }
         else {
             storage::VisitorRelatedPage vrel;
-            BOOST_REQUIRE(b.visitors->ListRelated(
-                visitor_id, storage::VisitorRelation::events, 0, 50, &vrel,
-                &err));
+            BOOST_REQUIRE(
+                b.visitors->ListRelated(visitor_id,
+                                        storage::VisitorRelation::events,
+                                        0,
+                                        50,
+                                        &vrel,
+                                        &err));
             BOOST_TEST(vrel.total == 1u);
             BOOST_REQUIRE(vrel.events.size() == 1u);
             BOOST_TEST(vrel.events[0].slug == "promo");
@@ -233,8 +253,12 @@ BOOST_AUTO_TEST_CASE(write_path_persists_identically_on_every_backend)
 
             storage::FingerprintRelatedPage frel;
             BOOST_REQUIRE(b.fingerprints->ListRelated(
-                fingerprint_id, storage::FingerprintRelation::events, 0, 50,
-                &frel, &err));
+                fingerprint_id,
+                storage::FingerprintRelation::events,
+                0,
+                50,
+                &frel,
+                &err));
             BOOST_TEST(frel.total == 1u);
             BOOST_REQUIRE(frel.events.size() == 1u);
             BOOST_TEST(frel.events[0].slug == "promo");

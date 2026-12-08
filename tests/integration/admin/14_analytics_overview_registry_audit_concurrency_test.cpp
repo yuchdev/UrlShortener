@@ -1,6 +1,5 @@
-#define BOOST_TEST_MODULE admin_analytics_overview_registry_audit_concurrency_test
-#include <boost/test/unit_test.hpp>
-
+#define BOOST_TEST_MODULE \
+    admin_analytics_overview_registry_audit_concurrency_test
 #include <atomic>
 #include <chrono>
 #include <cstdint>
@@ -10,6 +9,7 @@
 #include <thread>
 #include <vector>
 
+#include <boost/test/unit_test.hpp>
 #include <soci/soci.h>
 #include <soci/sqlite3/soci-sqlite3.h>
 
@@ -33,17 +33,18 @@
 #include "url_shortener/storage/inmemory/inmemory_admin_audit_repository.hpp"
 #include "url_shortener/storage/memory/in_memory_click_event_repository.hpp"
 
-// Test type: integration (analytics.overview over the one admin command registry).
-// Scenario: the command is registered ONLY into an admin runtime, never a public
-// one (so it is absent from the public registry / command.list / generated
-// catalog); a successful read writes NO admin_audit_log row (a read emits no
-// AuditRecord); active_url_pairs tracks link create/disable/delete/expire and is
-// read from the active-link count; and concurrent overview reads taken while
-// click events are inserted into the mutex-guarded live click store never return
-// a torn result (series sum always equals the totals in the same response), the
-// writer completes, and the reader observes at least two distinct totals.
-// On failure first check: build_command_runtime admin branch in
-// command_runtime.cpp and AdminAnalyticsService::overview.
+// Test type: integration (analytics.overview over the one admin command
+// registry). Scenario: the command is registered ONLY into an admin runtime,
+// never a public one (so it is absent from the public registry / command.list /
+// generated catalog); a successful read writes NO admin_audit_log row (a read
+// emits no AuditRecord); active_url_pairs tracks link
+// create/disable/delete/expire and is read from the active-link count; and
+// concurrent overview reads taken while click events are inserted into the
+// mutex-guarded live click store never return a torn result (series sum always
+// equals the totals in the same response), the writer completes, and the reader
+// observes at least two distinct totals. On failure first check:
+// build_command_runtime admin branch in command_runtime.cpp and
+// AdminAnalyticsService::overview.
 
 using namespace url_shortener;
 
@@ -77,7 +78,8 @@ void createSchema(soci::session& db)
           "reason TEXT NULL, created_at INTEGER NOT NULL)";
 }
 
-analytics::ClickEvent clickAt(long long epoch, const std::string& slug,
+analytics::ClickEvent clickAt(long long epoch,
+                              const std::string& slug,
                               std::uint16_t status)
 {
     analytics::ClickEvent e;
@@ -93,7 +95,8 @@ analytics::ClickEvent clickAt(long long epoch, const std::string& slug,
 }
 
 /// Parses the first integer following `"<key>":` at or after `from` in @p body.
-long long jsonInt(const std::string& body, const std::string& key,
+long long jsonInt(const std::string& body,
+                  const std::string& key,
                   std::size_t from = 0)
 {
     const std::string needle = "\"" + key + "\":";
@@ -200,11 +203,12 @@ BOOST_AUTO_TEST_CASE(overview_absent_from_public_registry_present_in_admin)
     app::LinkBackendHandle public_backend;
     composition::CommandRuntimeOptions public_opts;  // no admin
     composition::CommandRuntime public_runtime =
-        composition::build_command_runtime(public_config, public_backend,
-                                           public_opts);
+        composition::build_command_runtime(
+            public_config, public_backend, public_opts);
     BOOST_TEST(public_runtime.registry->find("analytics.overview") == nullptr);
     bool listed = false;
-    for (const commands::CommandDescriptor* d : public_runtime.registry->list()) {
+    for (const commands::CommandDescriptor* d : public_runtime.registry->list())
+    {
         if (d->name == "analytics.overview") {
             listed = true;
         }
@@ -230,16 +234,19 @@ BOOST_AUTO_TEST_CASE(active_url_pairs_tracks_link_lifecycle)
 {
     AdminRuntimeFixture admin;
 
-    auto active = [&]() -> long long {
+    auto active = [&]() -> long long
+    {
         const std::string body = admin.overviewBody("");
         const auto totals = body.find("\"totals\"");
         return jsonInt(body, "active_url_pairs", totals);
     };
 
-    const long long base = active();  // other suites may share the process store
+    const long long base =
+        active();  // other suites may share the process store
 
-    auto create = [&](const std::string& slug,
-                      const std::optional<std::string>& expires) {
+    auto create =
+        [&](const std::string& slug, const std::optional<std::string>& expires)
+    {
         commands::args_builder a;
         a.add_string("target_url", "https://example.com/" + slug);
         a.add_string("slug", slug);
@@ -285,14 +292,16 @@ BOOST_AUTO_TEST_CASE(concurrent_reads_never_see_a_torn_result)
     BOOST_TEST(jsonInt(before, "redirects", before_totals) == 0);
 
     std::atomic<bool> done {false};
-    std::thread writer([&]() {
-        for (int i = 0; i < k_events; ++i) {
-            analyticsClickRepository().InsertBatch(
-                {clickAt(1'700'000'100 + i, slug, 302)});
-            std::this_thread::yield();
-        }
-        done.store(true);
-    });
+    std::thread writer(
+        [&]()
+        {
+            for (int i = 0; i < k_events; ++i) {
+                analyticsClickRepository().InsertBatch(
+                    {clickAt(1'700'000'100 + i, slug, 302)});
+                std::this_thread::yield();
+            }
+            done.store(true);
+        });
 
     std::set<long long> totals_seen;
     totals_seen.insert(0);  // the pre-writer observation

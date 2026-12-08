@@ -16,14 +16,13 @@
  *      converter, compared against the expected JSON text.
  */
 #define BOOST_TEST_MODULE LinkArgsJson
-#include <boost/test/unit_test.hpp>
-
 #include <set>
 #include <string>
 #include <string_view>
 #include <variant>
 #include <vector>
 
+#include <boost/test/unit_test.hpp>
 #include <url_shortener/app/link_command_service.hpp>
 #include <url_shortener/cli/cli_parser.hpp>
 #include <url_shortener/cli/link_args_json.hpp>
@@ -91,25 +90,28 @@ std::set<std::string> emitted_keys(const std::string& args_json)
 std::string args_json_for(const LinkCliCommand& command)
 {
     switch (command.verb) {
-    case LinkCliVerb::create:
-        return create_args_json(std::get<CreateLinkCommand>(command.payload));
-    case LinkCliVerb::get:
-    case LinkCliVerb::preview:
-        return get_args_json(std::get<GetLinkQuery>(command.payload));
-    case LinkCliVerb::update:
-        return update_args_json(std::get<UpdateLinkCommand>(command.payload));
-    case LinkCliVerb::del:
-        return slug_args_json(
-            std::get<DeleteLinkCommand>(command.payload).slug);
-    case LinkCliVerb::enable:
-    case LinkCliVerb::disable:
-        return slug_args_json(
-            std::get<SetLinkEnabledCommand>(command.payload).slug);
-    case LinkCliVerb::restore:
-        return slug_args_json(
-            std::get<RestoreLinkCommand>(command.payload).slug);
-    case LinkCliVerb::stats:
-        return stats_args_json(std::get<GetLinkStatsQuery>(command.payload));
+        case LinkCliVerb::create:
+            return create_args_json(
+                std::get<CreateLinkCommand>(command.payload));
+        case LinkCliVerb::get:
+        case LinkCliVerb::preview:
+            return get_args_json(std::get<GetLinkQuery>(command.payload));
+        case LinkCliVerb::update:
+            return update_args_json(
+                std::get<UpdateLinkCommand>(command.payload));
+        case LinkCliVerb::del:
+            return slug_args_json(
+                std::get<DeleteLinkCommand>(command.payload).slug);
+        case LinkCliVerb::enable:
+        case LinkCliVerb::disable:
+            return slug_args_json(
+                std::get<SetLinkEnabledCommand>(command.payload).slug);
+        case LinkCliVerb::restore:
+            return slug_args_json(
+                std::get<RestoreLinkCommand>(command.payload).slug);
+        case LinkCliVerb::stats:
+            return stats_args_json(
+                std::get<GetLinkStatsQuery>(command.payload));
     }
     return {};
 }
@@ -143,9 +145,9 @@ UpdateLinkCommand maximal_update()
     command.slug = "abc";
     command.enabled = true;
     command.expires_at = std::optional<std::string>("2025-12-31T23:59:59Z");
-    command.tags = std::vector<std::string>{"t1", "t2"};
+    command.tags = std::vector<std::string> {"t1", "t2"};
     command.metadata =
-        std::unordered_map<std::string, std::string>{{"k1", "v1"}};
+        std::unordered_map<std::string, std::string> {{"k1", "v1"}};
     url_shortener::Link::Campaign campaign;
     campaign.name = "n";
     command.campaign = std::optional<url_shortener::Link::Campaign>(campaign);
@@ -302,15 +304,14 @@ BOOST_AUTO_TEST_CASE(update_tri_state_fields)
     // tags present empty -> []
     UpdateLinkCommand empty_tags;
     empty_tags.slug = "s";
-    empty_tags.tags = std::vector<std::string>{};
+    empty_tags.tags = std::vector<std::string> {};
     BOOST_CHECK_EQUAL(update_args_json(empty_tags),
                       R"({"slug":"s","tags":[]})");
 
     // metadata present empty -> {}
     UpdateLinkCommand empty_metadata;
     empty_metadata.slug = "s";
-    empty_metadata.metadata =
-        std::unordered_map<std::string, std::string>{};
+    empty_metadata.metadata = std::unordered_map<std::string, std::string> {};
     BOOST_CHECK_EQUAL(update_args_json(empty_metadata),
                       R"({"slug":"s","metadata":{}})");
 
@@ -402,8 +403,8 @@ namespace
 struct RegistryFixture
 {
     RegistryFixture()
-        : config(test_fakes::makeTestConfig()),
-          service(store, stats_reader, config)
+        : config(test_fakes::makeTestConfig())
+        , service(store, stats_reader, config)
     {
         url_shortener::commands::register_link_commands(registry, service);
     }
@@ -431,8 +432,8 @@ struct RegistryFixture
         const bool ok = url_shortener::commands::validate_args(
             descriptor->args, args_json, nullptr, &error);
         BOOST_CHECK_MESSAGE(ok,
-                            std::string(command_name) + " validate_args: " +
-                                error.message + " for " + args_json);
+                            std::string(command_name) + " validate_args: "
+                                + error.message + " for " + args_json);
     }
 
     test_fakes::FakeLinkStore store;
@@ -517,7 +518,8 @@ BOOST_FIXTURE_TEST_CASE(coverage_lifecycle, RegistryFixture)
 {
     const std::string json = slug_args_json("abc");
     for (const char* name :
-         {"link.delete", "link.enable", "link.disable", "link.restore"}) {
+         {"link.delete", "link.enable", "link.disable", "link.restore"})
+    {
         check_validates(name, json);
         BOOST_CHECK(emitted_keys(json) == arg_names(name));
     }
@@ -540,14 +542,22 @@ BOOST_AUTO_TEST_CASE(end_to_end_argv_to_args_json)
     };
 
     const std::vector<Case> cases = {
-        {{"url_shortener", "link", "create", "--url",
+        {{"url_shortener",
+          "link",
+          "create",
+          "--url",
           "https://example.com/path"},
          R"({"target_url":"https://example.com/path"})"},
         {{"url_shortener", "link", "get", "--slug", "abc"},
          R"({"slug":"abc"})"},
         {{"url_shortener", "link", "preview", "--id", "xyz"},
          R"({"id":"xyz"})"},
-        {{"url_shortener", "link", "update", "--slug", "abc", "--expires-at",
+        {{"url_shortener",
+          "link",
+          "update",
+          "--slug",
+          "abc",
+          "--expires-at",
           "clear"},
          R"({"slug":"abc","expires_at":null})"},
         {{"url_shortener", "link", "delete", "--slug", "abc"},
@@ -558,8 +568,17 @@ BOOST_AUTO_TEST_CASE(end_to_end_argv_to_args_json)
          R"({"slug":"abc"})"},
         {{"url_shortener", "link", "restore", "--slug", "abc"},
          R"({"slug":"abc"})"},
-        {{"url_shortener", "link", "stats", "--slug", "abc", "--from", "1",
-          "--to", "2", "--bucket", "hour"},
+        {{"url_shortener",
+          "link",
+          "stats",
+          "--slug",
+          "abc",
+          "--from",
+          "1",
+          "--to",
+          "2",
+          "--bucket",
+          "hour"},
          R"({"slug":"abc","from":"1","to":"2","bucket":"hour"})"},
     };
 

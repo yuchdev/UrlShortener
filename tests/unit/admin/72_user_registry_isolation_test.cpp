@@ -1,11 +1,10 @@
 #define BOOST_TEST_MODULE admin_user_registry_isolation_test
-#include <boost/test/unit_test.hpp>
-
 #include <memory>
 #include <stdexcept>
 #include <string>
 #include <vector>
 
+#include <boost/test/unit_test.hpp>
 #include <soci/soci.h>
 #include <soci/sqlite3/soci-sqlite3.h>
 
@@ -25,9 +24,9 @@
 #include "url_shortener/security/user_management_service.hpp"
 
 // Test type: unit (T-190/T-201 registry isolation + T-188 job/async guard).
-// Scenario: `user.*` are registered ONLY when the admin runtime bundle carries a
-// user-management service; otherwise the registry answers unknown_command (the
-// cmd/stdio/tui/public runtimes). The public REST bridge refuses any
+// Scenario: `user.*` are registered ONLY when the admin runtime bundle carries
+// a user-management service; otherwise the registry answers unknown_command
+// (the cmd/stdio/tui/public runtimes). The public REST bridge refuses any
 // manage_users descriptor even for a loopback Admin. A read-only admin session
 // gets not_authorized with no side effect and exactly one audit row. A secret
 // argument on a job descriptor is rejected at registration (T-188 guard rail).
@@ -48,11 +47,13 @@ void createSchema(soci::session& db)
     db << "CREATE TABLE app_users (id TEXT PRIMARY KEY, username TEXT NOT NULL "
           "UNIQUE, password_hash TEXT NOT NULL, control_set TEXT NOT NULL "
           "CHECK(control_set IN('admin','user')), is_active INTEGER NOT NULL "
-          "DEFAULT 1, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, "
+          "DEFAULT 1, created_at INTEGER NOT NULL, updated_at INTEGER NOT "
+          "NULL, "
           "last_login_at INTEGER NULL)";
     db << "CREATE TABLE auth_audit_log (id TEXT PRIMARY KEY, client_id TEXT "
           "NULL, username TEXT NULL, user_id TEXT NULL, action TEXT NOT NULL, "
-          "result TEXT NOT NULL, reason TEXT NULL, created_at INTEGER NOT NULL)";
+          "result TEXT NOT NULL, reason TEXT NULL, created_at INTEGER NOT "
+          "NULL)";
     db << "CREATE TABLE auth_sessions (id TEXT PRIMARY KEY, user_id TEXT NOT "
           "NULL, token_hash TEXT NOT NULL, client_id TEXT NULL, created_at "
           "INTEGER NOT NULL, last_used_at INTEGER NULL, expires_at INTEGER "
@@ -132,12 +133,12 @@ BOOST_AUTO_TEST_CASE(public_rest_bridge_refuses_manage_users_even_for_admin)
     // The public command bridge refuses any manage_users descriptor for every
     // role/peer BEFORE execute, so even if such a descriptor were present it
     // could never run over the public API (T-190 boundary 1).
-    const auto refusal =
-        url_shortener::http::rest_policy_refusal(registry, "user.create", "t-1");
+    const auto refusal = url_shortener::http::rest_policy_refusal(
+        registry, "user.create", "t-1");
     BOOST_REQUIRE(refusal.has_value());
     BOOST_TEST(!refusal->ok);
     BOOST_CHECK(refusal->error.code
-               == commands::CommandErrorCode::not_authorized);
+                == commands::CommandErrorCode::not_authorized);
 }
 
 BOOST_AUTO_TEST_CASE(read_only_admin_session_is_denied_with_one_audit_row)
@@ -187,8 +188,6 @@ BOOST_AUTO_TEST_CASE(secret_arg_on_job_descriptor_is_rejected_at_registration)
     d.job_factory = [](const commands::CommandContext&,
                        const commands::ArgsView&)
         -> std::variant<commands::JobBody, commands::CommandError>
-    {
-        return commands::JobBody {};
-    };
+    { return commands::JobBody {}; };
     BOOST_CHECK_THROW(registry.add(std::move(d)), std::invalid_argument);
 }

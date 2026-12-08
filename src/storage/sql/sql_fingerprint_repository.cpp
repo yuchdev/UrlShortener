@@ -1,15 +1,14 @@
-#include "url_shortener/storage/sql/sql_fingerprint_repository.hpp"
-
 #include <cstdint>
 #include <string>
+
+#include "url_shortener/storage/sql/sql_fingerprint_repository.hpp"
 
 #include <soci/postgresql/soci-postgresql.h>
 #include <soci/soci.h>
 #include <soci/sqlite3/soci-sqlite3.h>
 
-#include "url_shortener/storage/identity_id.hpp"
-
 #include "sql_identity_internal.hpp"
+#include "url_shortener/storage/identity_id.hpp"
 
 namespace url_shortener
 {
@@ -28,7 +27,8 @@ using detail::is_postgres_dsn;
  * @brief Splits a stored compact comma-separated reason list into its codes.
  * @param csv The stored `current_risk_reasons` value (e.g. `bad_bot_detected,
  * many_fingerprints_from_same_ip`); empty yields an empty vector.
- * @return The individual reason codes in stored order; empty tokens are dropped.
+ * @return The individual reason codes in stored order; empty tokens are
+ * dropped.
  */
 std::vector<std::string> split_reasons(const std::string& csv)
 {
@@ -51,8 +51,8 @@ std::vector<std::string> split_reasons(const std::string& csv)
 
 /**
  * @brief Joins reason codes into the compact comma-separated stored form.
- * @param reasons The reason codes (already allowlisted snake_case labels with no
- * commas).
+ * @param reasons The reason codes (already allowlisted snake_case labels with
+ * no commas).
  * @return The joined value (empty for an empty input).
  */
 std::string join_reasons(const std::vector<std::string>& reasons)
@@ -92,7 +92,6 @@ const char* sort_column(FingerprintSortBy sort_by)
     }
     return "last_seen_at";
 }
-
 
 /**
  * @brief Materializes a fingerprint summary from a dynamic SOCI row (the hash
@@ -179,12 +178,13 @@ bool SqlFingerprintRepository::List(const FingerprintListQuery& query,
         const std::string page_sql = std::string("SELECT ") + k_summary_columns
             + " FROM fingerprint" + where + order_by
             + " LIMIT :limit OFFSET :offset";
-        soci::rowset<soci::row> rs =
-            (session_.prepare << page_sql,
-             soci::use(provider_set, "provider_set"),
-             soci::use(provider_val, "provider_val"),
-             soci::use(risk_set, "risk_set"), soci::use(risk_val, "risk_val"),
-             soci::use(limit, "limit"), soci::use(offset, "offset"));
+        soci::rowset<soci::row> rs = (session_.prepare << page_sql,
+                                      soci::use(provider_set, "provider_set"),
+                                      soci::use(provider_val, "provider_val"),
+                                      soci::use(risk_set, "risk_set"),
+                                      soci::use(risk_val, "risk_val"),
+                                      soci::use(limit, "limit"),
+                                      soci::use(offset, "offset"));
 
         FingerprintListPage page;
         page.total = static_cast<std::uint64_t>(total < 0 ? 0 : total);
@@ -193,8 +193,7 @@ bool SqlFingerprintRepository::List(const FingerprintListQuery& query,
         }
         *out = std::move(page);
         return true;
-    }
-    catch (const std::exception& ex) {
+    } catch (const std::exception& ex) {
         if (error != nullptr) {
             *error = ex.what();
         }
@@ -218,7 +217,7 @@ bool SqlFingerprintRepository::GetById(const std::string& id,
     try {
         soci::rowset<soci::row> rs =
             (session_.prepare << std::string("SELECT ") + k_summary_columns
-                 + " FROM fingerprint WHERE id = :id",
+                     + " FROM fingerprint WHERE id = :id",
              soci::use(id_val, "id"));
         for (const auto& r : rs) {
             *out = fingerprint_from_row(r);
@@ -227,8 +226,7 @@ bool SqlFingerprintRepository::GetById(const std::string& id,
         }
         *found = false;
         return true;
-    }
-    catch (const std::exception& ex) {
+    } catch (const std::exception& ex) {
         if (error != nullptr) {
             *error = ex.what();
         }
@@ -263,8 +261,7 @@ bool SqlFingerprintRepository::ListSignals(const std::string& id,
             out->push_back(std::move(s));
         }
         return true;
-    }
-    catch (const std::exception& ex) {
+    } catch (const std::exception& ex) {
         if (error != nullptr) {
             *error = ex.what();
         }
@@ -304,12 +301,14 @@ bool SqlFingerprintRepository::ListRelated(const std::string& id,
                     soci::use(id_val, "id"), soci::into(total);
                 out->total = static_cast<std::uint64_t>(total < 0 ? 0 : total);
                 soci::rowset<soci::row> rs =
-                    (session_.prepare << "SELECT occurred_at, slug, risk_level, "
-                                         "referrer_bounded FROM tracking_event "
-                                         "WHERE fingerprint_id = :id "
-                                         "ORDER BY occurred_at DESC, id DESC "
-                                         "LIMIT :limit OFFSET :offset",
-                     soci::use(id_val, "id"), soci::use(lim, "limit"),
+                    (session_.prepare
+                         << "SELECT occurred_at, slug, risk_level, "
+                            "referrer_bounded FROM tracking_event "
+                            "WHERE fingerprint_id = :id "
+                            "ORDER BY occurred_at DESC, id DESC "
+                            "LIMIT :limit OFFSET :offset",
+                     soci::use(id_val, "id"),
+                     soci::use(lim, "limit"),
                      soci::use(off, "offset"));
                 for (const auto& r : rs) {
                     RelatedEvent ev;
@@ -323,9 +322,10 @@ bool SqlFingerprintRepository::ListRelated(const std::string& id,
             }
             case FingerprintRelation::ips: {
                 long long total = 0;
-                session_ << "SELECT COUNT(DISTINCT te.ip_id) FROM tracking_event "
-                            "te WHERE te.fingerprint_id = :id "
-                            "AND te.ip_id IS NOT NULL",
+                session_
+                    << "SELECT COUNT(DISTINCT te.ip_id) FROM tracking_event "
+                       "te WHERE te.fingerprint_id = :id "
+                       "AND te.ip_id IS NOT NULL",
                     soci::use(id_val, "id"), soci::into(total);
                 out->total = static_cast<std::uint64_t>(total < 0 ? 0 : total);
                 soci::rowset<soci::row> rs =
@@ -339,7 +339,8 @@ bool SqlFingerprintRepository::ListRelated(const std::string& id,
                             "AND te.ip_id IS NOT NULL) "
                             "ORDER BY ip.last_seen_at DESC, ip.id DESC "
                             "LIMIT :limit OFFSET :offset",
-                     soci::use(id_val, "id"), soci::use(lim, "limit"),
+                     soci::use(id_val, "id"),
+                     soci::use(lim, "limit"),
                      soci::use(off, "offset"));
                 for (const auto& r : rs) {
                     RelatedIp ip;
@@ -354,8 +355,9 @@ bool SqlFingerprintRepository::ListRelated(const std::string& id,
             }
             case FingerprintRelation::regenerations: {
                 long long total = 0;
-                session_ << "SELECT COUNT(*) FROM fingerprint_regeneration_event "
-                            "WHERE fingerprint_id = :id",
+                session_
+                    << "SELECT COUNT(*) FROM fingerprint_regeneration_event "
+                       "WHERE fingerprint_id = :id",
                     soci::use(id_val, "id"), soci::into(total);
                 out->total = static_cast<std::uint64_t>(total < 0 ? 0 : total);
                 soci::rowset<soci::row> rs =
@@ -364,7 +366,8 @@ bool SqlFingerprintRepository::ListRelated(const std::string& id,
                                          "WHERE fingerprint_id = :id "
                                          "ORDER BY occurred_at DESC, id DESC "
                                          "LIMIT :limit OFFSET :offset",
-                     soci::use(id_val, "id"), soci::use(lim, "limit"),
+                     soci::use(id_val, "id"),
+                     soci::use(lim, "limit"),
                      soci::use(off, "offset"));
                 for (const auto& r : rs) {
                     RelatedRegeneration rg;
@@ -375,8 +378,7 @@ bool SqlFingerprintRepository::ListRelated(const std::string& id,
             }
         }
         return true;
-    }
-    catch (const std::exception& ex) {
+    } catch (const std::exception& ex) {
         if (error != nullptr) {
             *error = ex.what();
         }
@@ -412,28 +414,29 @@ bool SqlFingerprintRepository::Upsert(const FingerprintRecord& record,
         soci::transaction tx(session_);
         session_ << "DELETE FROM fingerprint WHERE id = :id",
             soci::use(id, "id");
-        session_ << "INSERT INTO fingerprint (id, visitor_profile_id, provider, "
-                    "fingerprint_hash, visitor_id_hash, confidence, "
-                    "first_seen_at, last_seen_at, redirect_count, "
-                    "current_risk_score, current_risk_level, "
-                    "current_risk_reasons) VALUES "
-                    "(:id, :visitor, :provider, :fp_hash, :vid_hash, "
-                    ":confidence, :first_seen, :last_seen, :redirects, "
-                    ":risk_score, :risk_level, :risk_reasons)",
+        session_
+            << "INSERT INTO fingerprint (id, visitor_profile_id, provider, "
+               "fingerprint_hash, visitor_id_hash, confidence, "
+               "first_seen_at, last_seen_at, redirect_count, "
+               "current_risk_score, current_risk_level, "
+               "current_risk_reasons) VALUES "
+               "(:id, :visitor, :provider, :fp_hash, :vid_hash, "
+               ":confidence, :first_seen, :last_seen, :redirects, "
+               ":risk_score, :risk_level, :risk_reasons)",
             soci::use(id, "id"), soci::use(visitor, visitor_ind, "visitor"),
             soci::use(provider, "provider"),
             soci::use(fingerprint_hash, "fp_hash"),
             soci::use(visitor_id_hash, "vid_hash"),
             soci::use(confidence, "confidence"),
             soci::use(first_seen, "first_seen"),
-            soci::use(last_seen, "last_seen"), soci::use(redirects, "redirects"),
+            soci::use(last_seen, "last_seen"),
+            soci::use(redirects, "redirects"),
             soci::use(risk_score, "risk_score"),
             soci::use(risk_level, "risk_level"),
             soci::use(risk_reasons, "risk_reasons");
         tx.commit();
         return true;
-    }
-    catch (const std::exception& ex) {
+    } catch (const std::exception& ex) {
         if (error != nullptr) {
             *error = ex.what();
         }
@@ -467,13 +470,15 @@ bool SqlFingerprintRepository::AppendSignal(const std::string& fingerprint_id,
     std::lock_guard<std::mutex> lock(mutex_);
     try {
         // Upsert on (fingerprint_id, signal_name): one row per signal name, the
-        // latest value wins (Task 06.0 defect — the writer previously appended a
-        // row per event, so a fingerprint seen N times returned N copies of each
-        // signal). Portable delete-then-insert in one transaction (no reliance on
-        // a backend-specific ON CONFLICT clause or a composite unique index).
+        // latest value wins (Task 06.0 defect — the writer previously appended
+        // a row per event, so a fingerprint seen N times returned N copies of
+        // each signal). Portable delete-then-insert in one transaction (no
+        // reliance on a backend-specific ON CONFLICT clause or a composite
+        // unique index).
         soci::transaction tx(session_);
-        session_ << "DELETE FROM fingerprint_signal WHERE fingerprint_id = :fp_id "
-                    "AND signal_name = :name",
+        session_
+            << "DELETE FROM fingerprint_signal WHERE fingerprint_id = :fp_id "
+               "AND signal_name = :name",
             soci::use(fp_id, "fp_id"), soci::use(name, "name");
         session_ << "INSERT INTO fingerprint_signal (id, fingerprint_id, "
                     "signal_name, signal_value_bounded, created_at) VALUES "
@@ -483,8 +488,7 @@ bool SqlFingerprintRepository::AppendSignal(const std::string& fingerprint_id,
             soci::use(created, "created");
         tx.commit();
         return true;
-    }
-    catch (const std::exception& ex) {
+    } catch (const std::exception& ex) {
         if (error != nullptr) {
             *error = ex.what();
         }
@@ -518,8 +522,7 @@ bool SqlFingerprintRepository::RecordRegeneration(
             soci::use(id, "id"), soci::use(visitor, "visitor"),
             soci::use(fp_id, fp_ind, "fp_id"), soci::use(occurred, "occurred");
         return true;
-    }
-    catch (const std::exception& ex) {
+    } catch (const std::exception& ex) {
         if (error != nullptr) {
             *error = ex.what();
         }
@@ -562,8 +565,7 @@ bool SqlFingerprintRepository::GetByFingerprintHash(
         *out = fingerprint_from_row(r);
         *found = true;
         return true;
-    }
-    catch (const std::exception& ex) {
+    } catch (const std::exception& ex) {
         if (error != nullptr) {
             *error = ex.what();
         }
@@ -597,7 +599,8 @@ bool SqlFingerprintRepository::FindVisitorIdByVisitorHash(
         soci::statement st =
             (session_.prepare << "SELECT visitor_profile_id FROM fingerprint "
                                  "WHERE visitor_id_hash = :h LIMIT 1",
-             soci::use(hash, "h"), soci::into(r));
+             soci::use(hash, "h"),
+             soci::into(r));
         st.execute(true);
         if (!session_.got_data()) {
             out_visitor_id->clear();
@@ -607,8 +610,7 @@ bool SqlFingerprintRepository::FindVisitorIdByVisitorHash(
         *out_visitor_id = get_text_or_empty(r, "visitor_profile_id");
         *found = true;
         return true;
-    }
-    catch (const std::exception& ex) {
+    } catch (const std::exception& ex) {
         if (error != nullptr) {
             *error = ex.what();
         }

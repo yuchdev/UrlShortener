@@ -111,8 +111,9 @@ BOOST_AUTO_TEST_CASE(validate_create_error_codes_match_real_create)
     FakeLinkStatsReader stats;
     const auto config = makeTestConfig();
 
-    const auto run_both = [&](const CreateLinkCommand& cmd,
-                              bool conflict_preseed) {
+    const auto run_both =
+        [&](const CreateLinkCommand& cmd, bool conflict_preseed)
+    {
         FakeLinkStore dry_store;
         FakeLinkStore real_store;
         if (conflict_preseed) {

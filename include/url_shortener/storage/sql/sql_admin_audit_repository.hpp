@@ -75,13 +75,15 @@ public:
      *
      * Fully parametrized (`cutoff`/`limit` are bound, never concatenated) and
      * bounded via an `id IN (SELECT ... ORDER BY occurred_at LIMIT :limit)`
-     * subquery that works identically on SQLite and PostgreSQL (neither supports
-     * `DELETE ... LIMIT` portably). Serialized through @ref mutex_ against
+     * subquery that works identically on SQLite and PostgreSQL (neither
+     * supports `DELETE ... LIMIT` portably). Serialized through @ref mutex_
+     * against
      * @ref append / @ref query.
      * @param cutoff_epoch_s Exclusive upper bound on `occurred_at`.
      * @param max_rows Maximum rows to remove this call; `0` removes nothing.
      * @param[out] deleted If non-null, receives the number of rows removed.
-     * @param[out] error Receives the SOCI exception message on a backend failure.
+     * @param[out] error Receives the SOCI exception message on a backend
+     * failure.
      * @return `true` on success (with @p deleted written); `false` on a SOCI
      * exception.
      */

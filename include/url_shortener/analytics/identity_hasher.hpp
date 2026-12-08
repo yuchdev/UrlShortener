@@ -8,8 +8,9 @@ namespace analytics
 {
 
 /**
- * @brief Derives the domain-separated identity HMAC keys and computes the stored
- * identity hashes (ADR 0004 §12, Task 05.0 ruling 4; threat model T-169/T-177).
+ * @brief Derives the domain-separated identity HMAC keys and computes the
+ * stored identity hashes (ADR 0004 §12, Task 05.0 ruling 4; threat model
+ * T-169/T-177).
  *
  * The three identity hash kinds (visitor, fingerprint, ip) are keyed by
  * **domain-separated** subkeys derived from the existing analytics hash salt
@@ -17,8 +18,8 @@ namespace analytics
  * configure**. Each per-kind subkey is `HMAC(salt, label)` for a fixed label
  * (`urlshortener/identity/{visitor,fingerprint,ip}/v1`), and the stored hash is
  * then `HMAC(subkey, value)`. Domain separation guarantees a `fingerprint_hash`
- * can never equal or correlate with an `ip_hash`, and the identity subkeys never
- * equal the click-events `client_id_hash` key.
+ * can never equal or correlate with an `ip_hash`, and the identity subkeys
+ * never equal the click-events `client_id_hash` key.
  *
  * `ip_hash` must be taken over the **coarse** value (see @ref coarsenIp), so a
  * salt leak reveals at most the `/24` or `/48`, never the host. Raw IPs are
@@ -86,12 +87,13 @@ public:
 
     /**
      * @brief Computes the stored identity hash of @p value under @p kind's
-     * domain-separated subkey: `HMAC(subkey(kind), value)` as a 64-char lowercase
-     * hex digest.
+     * domain-separated subkey: `HMAC(subkey(kind), value)` as a 64-char
+     * lowercase hex digest.
      *
-     * For @ref Kind::ip, @p value must already be the coarse network string from
-     * @ref coarsenIp (this method does not coarsen; the caller is responsible for
-     * passing the coarse value so a salt leak never reveals a host).
+     * For @ref Kind::ip, @p value must already be the coarse network string
+     * from
+     * @ref coarsenIp (this method does not coarsen; the caller is responsible
+     * for passing the coarse value so a salt leak never reveals a host).
      *
      * @param kind The identity hash kind selecting the subkey.
      * @param value The already-normalized value to hash (provider visitor id,
@@ -109,13 +111,14 @@ public:
      *
      * - IPv4 → the `/24` network with the last octet zeroed, suffixed `/24`
      *   (e.g. `203.0.113.17` → `203.0.113.0/24`).
-     * - IPv6 → the `/48` network (the first three hextets kept, the rest zeroed),
-     *   suffixed `/48` (e.g. `2001:db8:abcd:1234::1` → `2001:db8:abcd::/48`).
+     * - IPv6 → the `/48` network (the first three hextets kept, the rest
+     * zeroed), suffixed `/48` (e.g. `2001:db8:abcd:1234::1` →
+     * `2001:db8:abcd::/48`).
      * - An IPv4-mapped IPv6 address (`::ffff:a.b.c.d`) is unwrapped to its IPv4
      *   form and coarsened to `/24`.
-     * - Loopback and private/link-local ranges are coarsened by the **same** rule
-     *   with no special-casing or exemption (they yield a coarse network like any
-     *   other and are never exempt from hashing).
+     * - Loopback and private/link-local ranges are coarsened by the **same**
+     * rule with no special-casing or exemption (they yield a coarse network
+     * like any other and are never exempt from hashing).
      *
      * No raw address is ever returned; a malformed/unparseable input yields an
      * empty string (the caller refuses to store it).

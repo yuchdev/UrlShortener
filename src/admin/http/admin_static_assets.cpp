@@ -1,11 +1,11 @@
-#include "url_shortener/admin/http/admin_static_assets.hpp"
-
 #include <cctype>
 #include <filesystem>
 #include <fstream>
 #include <sstream>
 #include <string_view>
 #include <vector>
+
+#include "url_shortener/admin/http/admin_static_assets.hpp"
 
 #include "url_shortener/http/request_handlers.hpp"
 
@@ -44,9 +44,12 @@ bool percent_decode_once(std::string_view in, std::string* out)
         }
         const auto hex = [](char c) -> int
         {
-            if (c >= '0' && c <= '9') return c - '0';
-            if (c >= 'a' && c <= 'f') return c - 'a' + 10;
-            if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+            if (c >= '0' && c <= '9')
+                return c - '0';
+            if (c >= 'a' && c <= 'f')
+                return c - 'a' + 10;
+            if (c >= 'A' && c <= 'F')
+                return c - 'A' + 10;
             return -1;
         };
         const int hi = hex(in[i + 1]);
@@ -69,18 +72,30 @@ bool percent_decode_once(std::string_view in, std::string* out)
 std::string content_type_for(const fs::path& path)
 {
     const std::string ext = path.extension().string();
-    if (ext == ".html") return "text/html; charset=utf-8";
-    if (ext == ".js" || ext == ".mjs") return "text/javascript; charset=utf-8";
-    if (ext == ".css") return "text/css; charset=utf-8";
-    if (ext == ".json" || ext == ".map") return "application/json";
-    if (ext == ".svg") return "image/svg+xml";
-    if (ext == ".png") return "image/png";
-    if (ext == ".jpg" || ext == ".jpeg") return "image/jpeg";
-    if (ext == ".ico") return "image/x-icon";
-    if (ext == ".webp") return "image/webp";
-    if (ext == ".woff2") return "font/woff2";
-    if (ext == ".woff") return "font/woff";
-    if (ext == ".txt") return "text/plain; charset=utf-8";
+    if (ext == ".html")
+        return "text/html; charset=utf-8";
+    if (ext == ".js" || ext == ".mjs")
+        return "text/javascript; charset=utf-8";
+    if (ext == ".css")
+        return "text/css; charset=utf-8";
+    if (ext == ".json" || ext == ".map")
+        return "application/json";
+    if (ext == ".svg")
+        return "image/svg+xml";
+    if (ext == ".png")
+        return "image/png";
+    if (ext == ".jpg" || ext == ".jpeg")
+        return "image/jpeg";
+    if (ext == ".ico")
+        return "image/x-icon";
+    if (ext == ".webp")
+        return "image/webp";
+    if (ext == ".woff2")
+        return "font/woff2";
+    if (ext == ".woff")
+        return "font/woff";
+    if (ext == ".txt")
+        return "text/plain; charset=utf-8";
     return "application/octet-stream";
 }
 
@@ -120,7 +135,11 @@ http::BeastResponse AdminStaticAssetsHandler::serve(
 {
     if (req.method() != bhttp::verb::get && req.method() != bhttp::verb::head) {
         http::BeastResponse res = url_shortener::makeApiErrorResponse(
-            req, config, is_tls, 405, "invalid_method",
+            req,
+            config,
+            is_tls,
+            405,
+            "invalid_method",
             "Only GET and HEAD are supported");
         res.set(bhttp::field::allow, "GET, HEAD");
         apply_security_headers(res, /*is_html=*/false);
@@ -142,7 +161,8 @@ http::BeastResponse AdminStaticAssetsHandler::serve(
         sub.remove_prefix(1);
     }
 
-    const auto not_found = [&]() {
+    const auto not_found = [&]()
+    {
         http::BeastResponse res = url_shortener::makeApiErrorResponse(
             req, config, is_tls, 404, "not_found", "Not found");
         // A refusal still carries the base security headers (T-139/R11): a 404
@@ -241,8 +261,8 @@ http::BeastResponse AdminStaticAssetsHandler::serve(
     const std::string ctype = content_type_for(candidate);
     const bool is_html = ctype.rfind("text/html", 0) == 0;
 
-    http::BeastResponse res = url_shortener::makeResponse(
-        req, config, is_tls, 200, body, ctype);
+    http::BeastResponse res =
+        url_shortener::makeResponse(req, config, is_tls, 200, body, ctype);
     apply_security_headers(res, is_html);
     // Fingerprinted bundles are immutable; index.html / SPA fallback must be
     // revalidated so a deploy is picked up.

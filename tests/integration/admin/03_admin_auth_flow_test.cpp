@@ -1,11 +1,10 @@
 #define BOOST_TEST_MODULE admin_auth_flow_test
-#include <boost/test/unit_test.hpp>
-
 #include <chrono>
 #include <optional>
 #include <string>
 
 #include <boost/beast/http.hpp>
+#include <boost/test/unit_test.hpp>
 #include <soci/soci.h>
 #include <soci/sqlite3/soci-sqlite3.h>
 
@@ -103,8 +102,8 @@ struct Harness
     Harness()
     {
         createSchema(db);
-        users.createUser("admin", hasher.hashPassword("secret"),
-                         ControlSet::Admin);
+        users.createUser(
+            "admin", hasher.hashPassword("secret"), ControlSet::Admin);
         config.admin.csrf_key = k_key;
         config.admin.port = 9000;
         config.admin.bind_address = "127.0.0.1";
@@ -123,7 +122,8 @@ struct Harness
     }
 
     static bhttp::request<bhttp::string_body> req(
-        bhttp::verb method, const std::string& target,
+        bhttp::verb method,
+        const std::string& target,
         const std::string& host = "127.0.0.1:9000")
     {
         bhttp::request<bhttp::string_body> r {method, target, 11};
@@ -140,8 +140,8 @@ struct Harness
         if (!cookie.empty()) {
             r.set(bhttp::field::cookie, cookie);
         }
-        r.body() = "{\"username\":\"" + user + "\",\"password\":\"" + pw
-            + "\"}";
+        r.body() =
+            "{\"username\":\"" + user + "\",\"password\":\"" + pw + "\"}";
         r.prepare_payload();
         return dispatch(r);
     }
@@ -183,7 +183,8 @@ BOOST_AUTO_TEST_CASE(login_ignores_incoming_cookie_and_rotates_token)
     const std::string token1 = cookie_token(first);
     BOOST_REQUIRE(!token1.empty());
 
-    // A second login that presents the first session's cookie must not reuse it.
+    // A second login that presents the first session's cookie must not reuse
+    // it.
     const auto second = h.login("admin", "secret", "admin_session=" + token1);
     BOOST_REQUIRE(second.result_int() == 200);
     const std::string token2 = cookie_token(second);
@@ -221,9 +222,11 @@ BOOST_AUTO_TEST_CASE(admin_error_uses_common_envelope_with_request_id)
     BOOST_TEST(res.result_int() == 401);
     const std::string& body = res.body();
     BOOST_TEST(body.find("\"error\"") != std::string::npos);
-    BOOST_TEST(body.find("\"code\":\"not_authenticated\"") != std::string::npos);
+    BOOST_TEST(body.find("\"code\":\"not_authenticated\"")
+               != std::string::npos);
     BOOST_TEST(body.find("\"message\"") != std::string::npos);
-    BOOST_TEST(body.find("\"request_id\":\"" + rid + "\"") != std::string::npos);
+    BOOST_TEST(body.find("\"request_id\":\"" + rid + "\"")
+               != std::string::npos);
     BOOST_TEST(res["X-Request-Id"] == rid);
 }
 

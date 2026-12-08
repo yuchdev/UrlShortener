@@ -1,7 +1,7 @@
-#include "url_shortener/tracking/bounded_tracking_queue.hpp"
-
 #include <stdexcept>
 #include <utility>
+
+#include "url_shortener/tracking/bounded_tracking_queue.hpp"
 
 namespace url_shortener
 {
@@ -17,7 +17,8 @@ BoundedTrackingQueue::BoundedTrackingQueue(std::size_t capacity)
     }
 }
 
-EnqueueResult BoundedTrackingQueue::try_enqueue(TrackingIngestItem item) noexcept
+EnqueueResult BoundedTrackingQueue::try_enqueue(
+    TrackingIngestItem item) noexcept
 {
     try {
         std::unique_lock<std::mutex> lock(m_mutex_);
@@ -30,8 +31,7 @@ EnqueueResult BoundedTrackingQueue::try_enqueue(TrackingIngestItem item) noexcep
         lock.unlock();
         m_cv_.notify_one();
         return EnqueueResult::enqueued;
-    }
-    catch (...) {
+    } catch (...) {
         // Honour noexcept: a move/allocation failure is a drop, like the
         // analytics queue. Counter bump may be skipped if the lock itself
         // threw; that is acceptable for a best-effort drop path.
@@ -49,8 +49,7 @@ bool BoundedTrackingQueue::try_dequeue(TrackingIngestItem& out) noexcept
         out = std::move(m_queue_.front());
         m_queue_.pop_front();
         return true;
-    }
-    catch (...) {
+    } catch (...) {
         return false;
     }
 }
@@ -68,8 +67,7 @@ bool BoundedTrackingQueue::wait_dequeue(
         out = std::move(m_queue_.front());
         m_queue_.pop_front();
         return true;
-    }
-    catch (...) {
+    } catch (...) {
         return false;
     }
 }

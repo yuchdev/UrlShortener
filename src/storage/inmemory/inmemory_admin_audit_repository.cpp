@@ -1,7 +1,7 @@
-#include "url_shortener/storage/inmemory/inmemory_admin_audit_repository.hpp"
-
 #include <algorithm>
 #include <cstddef>
+
+#include "url_shortener/storage/inmemory/inmemory_admin_audit_repository.hpp"
 
 #include "url_shortener/storage/admin_audit_sanitize.hpp"
 
@@ -109,9 +109,7 @@ bool InMemoryAdminAuditRepository::deleteOlderThan(std::int64_t cutoff_epoch_s,
     std::size_t removed = 0;
     // rows_ is in insertion (chronological) order; sweep front-to-back so the
     // oldest strictly-older rows are removed first, bounded by max_rows.
-    for (auto it = rows_.begin();
-         it != rows_.end() && removed < max_rows;)
-    {
+    for (auto it = rows_.begin(); it != rows_.end() && removed < max_rows;) {
         if (it->occurred_at < cutoff_epoch_s) {
             it = rows_.erase(it);
             ++removed;

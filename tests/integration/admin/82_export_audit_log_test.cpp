@@ -1,33 +1,33 @@
 #define BOOST_TEST_MODULE admin_export_audit_log_test
-#include <boost/test/unit_test.hpp>
-
 #include <atomic>
 #include <string>
 #include <vector>
 
-#include "export_test_support.hpp"
+#include <boost/test/unit_test.hpp>
 
+#include "export_test_support.hpp"
 #include "url_shortener/storage/i_admin_audit_repository.hpp"
 #include "url_shortener/storage/inmemory/inmemory_admin_audit_repository.hpp"
 
 // Test type: integration (export audit completeness + values-free content, D4,
 //   as amended by the Task 08.0 ruling, status.md 2026-12-05).
-// Scenario: ALL THREE export kinds (export.analytics, the reused link.export via
+// Scenario: ALL THREE export kinds (export.analytics, the reused link.export
+// via
 //   /exports/url-pairs, export.events) produce a request row AND a completion
 //   row that share one job id; a failing job produces a failure row; the
-//   GET /exports/{id} retrieval row carries the job id; every row is values-free
-//   (argument NAMES only, never a value or secret) — the submitted slug VALUE
-//   never appears in any row. Completion/failure rows are written admin-side
-//   (so the reused link.export is audited without touching the shared command,
-//   and every row carries target_id = the job id).
+//   GET /exports/{id} retrieval row carries the job id; every row is
+//   values-free (argument NAMES only, never a value or secret) — the submitted
+//   slug VALUE never appears in any row. Completion/failure rows are written
+//   admin-side (so the reused link.export is audited without touching the
+//   shared command, and every row carries target_id = the job id).
 // Boundaries: request + completion sharing one id across three kinds, failure
 //   (over-cap) row, retrieval id, values-free content; a transient audit-append
-//   failure at the first terminal read (close-review L1) is fail-closed (503, no
-//   body) and the next read writes exactly one completion row.
+//   failure at the first terminal read (close-review L1) is fail-closed (503,
+//   no body) and the next read writes exactly one completion row.
 // On failure first check: runJobRoute submit-audit block (target_id),
-//   AdminCommandEndpoints::writeTerminalExportAudit (completion/failure id, latch
-//   begin/settle), runExportResultRoute retrieval audit (id), ExportJobRegistry
-//   three-state latch.
+//   AdminCommandEndpoints::writeTerminalExportAudit (completion/failure id,
+//   latch begin/settle), runExportResultRoute retrieval audit (id),
+//   ExportJobRegistry three-state latch.
 
 using namespace exporttest;
 
@@ -52,9 +52,9 @@ bool isTerminalAuditAction(const std::string& action)
  * completion/failure appends (simulating a transient `SQLITE_BUSY`), delegating
  * every other append and all queries/deletes to a real in-memory trail.
  *
- * Used to exercise the close-review L1 fail-closed path: the first terminal read
- * must answer 503 with no body and write no completion row, and the next read
- * must re-write and settle exactly one row.
+ * Used to exercise the close-review L1 fail-closed path: the first terminal
+ * read must answer 503 with no body and write no completion row, and the next
+ * read must re-write and settle exactly one row.
  */
 class FailFirstTerminalAuditRepository final
     : public storage::IAdminAuditRepository
@@ -76,7 +76,8 @@ public:
         if (isTerminalAuditAction(record.action)) {
             int expected = fail_budget_.load();
             while (expected > 0) {
-                if (fail_budget_.compare_exchange_weak(expected, expected - 1)) {
+                if (fail_budget_.compare_exchange_weak(expected, expected - 1))
+                {
                     if (error != nullptr) {
                         *error = "injected transient audit failure";
                     }
@@ -110,7 +111,6 @@ private:
     storage::inmemory::InMemoryAdminAuditRepository inner_;
 };
 
-
 ///< One audit row projected to the fields these assertions read.
 struct AuditRow
 {
@@ -129,7 +129,8 @@ std::vector<AuditRow> rowsFor(ExportHarness& h, const std::string& action)
     h.adminAudit.query(q, &page, &error);
     std::vector<AuditRow> out;
     for (const storage::AdminAuditRecord& row : page.items) {
-        out.push_back({row.target_id, row.result,
+        out.push_back({row.target_id,
+                       row.result,
                        row.metadata_json.value_or(std::string())});
     }
     return out;
@@ -159,7 +160,8 @@ void assertKindAudited(ExportHarness& h,
 
 }  // namespace
 
-BOOST_AUTO_TEST_CASE(all_three_kinds_share_one_job_id_across_request_and_completion)
+BOOST_AUTO_TEST_CASE(
+    all_three_kinds_share_one_job_id_across_request_and_completion)
 {
     ExportHarness h;
     const std::string slug = "aud82-marker-slug";
@@ -171,7 +173,8 @@ BOOST_AUTO_TEST_CASE(all_three_kinds_share_one_job_id_across_request_and_complet
         "/admin/api/v1/exports/analytics",
         "{\"format\":\"csv\",\"from\":1700000000,\"to\":1700003600,\"slug\":\""
             + slug + "\"}",
-        ExportHarness::caller(ControlSet::Admin), "s-analytics");
+        ExportHarness::caller(ControlSet::Admin),
+        "s-analytics");
     BOOST_REQUIRE_EQUAL(a.status, 202);
     BOOST_REQUIRE_EQUAL(
         h.poll(a.id, ExportHarness::caller(ControlSet::Admin), "s-analytics")
@@ -181,7 +184,8 @@ BOOST_AUTO_TEST_CASE(all_three_kinds_share_one_job_id_across_request_and_complet
     // link.export via /exports/url-pairs (reused command, audited admin-side).
     const auto u = h.submit("/admin/api/v1/exports/url-pairs",
                             "{\"format\":\"csv\"}",
-                            ExportHarness::caller(ControlSet::Admin), "s-url");
+                            ExportHarness::caller(ControlSet::Admin),
+                            "s-url");
     BOOST_REQUIRE_EQUAL(u.status, 202);
     BOOST_REQUIRE_EQUAL(
         h.poll(u.id, ExportHarness::caller(ControlSet::Admin), "s-url")
@@ -193,7 +197,8 @@ BOOST_AUTO_TEST_CASE(all_three_kinds_share_one_job_id_across_request_and_complet
         "/admin/api/v1/exports/redirect-events",
         "{\"format\":\"csv\",\"from\":1700000000,\"to\":1700003600,\"slug\":\""
             + slug + "\"}",
-        ExportHarness::caller(ControlSet::Admin), "s-events");
+        ExportHarness::caller(ControlSet::Admin),
+        "s-events");
     BOOST_REQUIRE_EQUAL(e.status, 202);
     BOOST_REQUIRE_EQUAL(
         h.poll(e.id, ExportHarness::caller(ControlSet::Admin), "s-events")
@@ -237,7 +242,9 @@ BOOST_AUTO_TEST_CASE(failed_export_writes_a_failure_row_with_the_job_id)
     std::vector<analytics::ClickEvent> events;
     events.reserve(12000);
     for (long long i = 0; i < 12000; ++i) {
-        events.push_back(clickAt(1'700'000'000 + i, slug, 301,
+        events.push_back(clickAt(1'700'000'000 + i,
+                                 slug,
+                                 301,
                                  "https://ref.example.com/landing-page"));
     }
     analyticsClickRepository().InsertBatch(events);
@@ -265,15 +272,16 @@ BOOST_AUTO_TEST_CASE(failed_export_writes_a_failure_row_with_the_job_id)
     BOOST_TEST(found);
 }
 
-BOOST_AUTO_TEST_CASE(transient_audit_failure_at_first_read_is_fail_closed_then_recovers)
+BOOST_AUTO_TEST_CASE(
+    transient_audit_failure_at_first_read_is_fail_closed_then_recovers)
 {
     // Close-review L1: the completion row is latched only after a SUCCESSFUL
     // append. A transient append failure at the first terminal read must answer
-    // 503 with NO body (the result must not leave the server while its completion
-    // row is missing); the owner's retry re-writes the row and returns the body,
-    // and exactly one completion row exists.
+    // 503 with NO body (the result must not leave the server while its
+    // completion row is missing); the owner's retry re-writes the row and
+    // returns the body, and exactly one completion row exists.
     FailFirstTerminalAuditRepository fake(/*fail_budget=*/1);
-    ExportHarness h(/*wire_audit=*/true, /*configure=*/{}, &fake);
+    ExportHarness h(/*wire_audit=*/true, /*configure=*/ {}, &fake);
 
     const std::string slug = "aud82-l1-slug";
     analyticsClickRepository().InsertBatch({clickAt(1'700'000'100, slug, 301)});
@@ -282,13 +290,14 @@ BOOST_AUTO_TEST_CASE(transient_audit_failure_at_first_read_is_fail_closed_then_r
         "/admin/api/v1/exports/analytics",
         "{\"format\":\"csv\",\"from\":1700000000,\"to\":1700003600,\"slug\":\""
             + slug + "\"}",
-        ExportHarness::caller(ControlSet::Admin), "s-l1");
+        ExportHarness::caller(ControlSet::Admin),
+        "s-l1");
     BOOST_REQUIRE_EQUAL(sub.status, 202);
 
     // poll() returns as soon as it sees a non-200 answer; once the job is
     // terminal the first terminal read fails the audit append and returns 503.
-    const auto first = h.poll(sub.id, ExportHarness::caller(ControlSet::Admin),
-                              "s-l1");
+    const auto first =
+        h.poll(sub.id, ExportHarness::caller(ControlSet::Admin), "s-l1");
     BOOST_TEST(first.result_int() == 503);
     // Fail-closed: no result body leaked (no inline export payload).
     BOOST_TEST(first.body().find("\"data\":") == std::string::npos);
@@ -314,16 +323,19 @@ BOOST_AUTO_TEST_CASE(transient_audit_failure_at_first_read_is_fail_closed_then_r
 
     // The owner's retry now appends the completion row and returns the body.
     const auto second = h.get("/admin/api/v1/exports/" + sub.id,
-                              ExportHarness::caller(ControlSet::Admin), "s-l1");
+                              ExportHarness::caller(ControlSet::Admin),
+                              "s-l1");
     BOOST_REQUIRE_EQUAL(second.result_int(), 200);
-    BOOST_TEST(second.body().find("\"state\":\"succeeded\"") != std::string::npos);
+    BOOST_TEST(second.body().find("\"state\":\"succeeded\"")
+               != std::string::npos);
 
     // Exactly one completion row for this job id after recovery.
     BOOST_TEST(completedRows() == 1u);
 
     // A third read must not write a duplicate (latch is now `written`).
     const auto third = h.get("/admin/api/v1/exports/" + sub.id,
-                             ExportHarness::caller(ControlSet::Admin), "s-l1");
+                             ExportHarness::caller(ControlSet::Admin),
+                             "s-l1");
     BOOST_REQUIRE_EQUAL(third.result_int(), 200);
     BOOST_TEST(completedRows() == 1u);
 }

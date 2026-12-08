@@ -1,6 +1,4 @@
 #define BOOST_TEST_MODULE admin_url_pairs_mutation_concurrency_test
-#include <boost/test/unit_test.hpp>
-
 #include <atomic>
 #include <chrono>
 #include <optional>
@@ -9,6 +7,7 @@
 #include <thread>
 
 #include <boost/beast/http.hpp>
+#include <boost/test/unit_test.hpp>
 #include <soci/soci.h>
 #include <soci/sqlite3/soci-sqlite3.h>
 
@@ -37,12 +36,13 @@
 // Scenario: the admin PATCH disable/enable toggles run on one thread while the
 // public side resolves the same slug through the redirect fast path and runs
 // registry updates against the SAME process-wide link store. Proves the shared
-// store/cache/registry are safe under concurrent admin-write + public-read/write
-// with non-vacuous assertions (both enabled and disabled states are observed on
-// the public reader; every admin toggle and public update succeeds).
-// Boundaries: a loop of toggles vs a loop of public resolves + updates.
-// On failure first check: AdminCommandEndpoints::runMutationRoute, the link-store
-// thread-safety notes (repository_link_store / in_memory_metadata_repository).
+// store/cache/registry are safe under concurrent admin-write +
+// public-read/write with non-vacuous assertions (both enabled and disabled
+// states are observed on the public reader; every admin toggle and public
+// update succeeds). Boundaries: a loop of toggles vs a loop of public resolves
+// + updates. On failure first check: AdminCommandEndpoints::runMutationRoute,
+// the link-store thread-safety notes (repository_link_store /
+// in_memory_metadata_repository).
 
 namespace bhttp = boost::beast::http;
 using namespace url_shortener;
@@ -114,8 +114,8 @@ struct Harness
     Harness()
     {
         createSchema(db);
-        users.createUser("admin", hasher.hashPassword("secret"),
-                         ControlSet::Admin);
+        users.createUser(
+            "admin", hasher.hashPassword("secret"), ControlSet::Admin);
         config.admin.csrf_key = k_key;
         config.admin.port = 9000;
         config.admin.bind_address = "127.0.0.1";
@@ -187,7 +187,8 @@ struct Harness
         return out;
     }
 
-    int patch(const Session& ses, const std::string& slug,
+    int patch(const Session& ses,
+              const std::string& slug,
               const std::string& body)
     {
         auto r = req(bhttp::verb::patch, "/admin/api/v1/url-pairs/" + slug);
@@ -201,13 +202,12 @@ struct Harness
 
     int publicRedirect(const std::string& slug)
     {
-        bhttp::request<bhttp::string_body> r {bhttp::verb::get, "/r/" + slug,
-                                              11};
+        bhttp::request<bhttp::string_body> r {
+            bhttp::verb::get, "/r/" + slug, 11};
         r.set(bhttp::field::host, "127.0.0.1:8000");
         http::RouteContext ctx;
         ctx.path_params["slug"] = slug;
-        return http::handlePrefixedRedirect(r, config, false, ctx)
-            .result_int();
+        return http::handlePrefixedRedirect(r, config, false, ctx).result_int();
     }
 };
 
@@ -224,24 +224,26 @@ BOOST_AUTO_TEST_CASE(admin_toggle_concurrent_with_public_resolve_and_update)
     std::atomic<bool> toggler_done {false};
 
     // Admin side: toggle enabled false/true repeatedly; every PATCH must 200.
-    std::thread toggler([&] {
-        for (int i = 0; i < k_toggles; ++i) {
-            const bool enable = (i % 2) == 1;
-            const std::string body =
-                enable ? "{\"enabled\":true}" : "{\"enabled\":false}";
-            if (h.patch(ses, "tog-1", body) != 200) {
+    std::thread toggler(
+        [&]
+        {
+            for (int i = 0; i < k_toggles; ++i) {
+                const bool enable = (i % 2) == 1;
+                const std::string body =
+                    enable ? "{\"enabled\":true}" : "{\"enabled\":false}";
+                if (h.patch(ses, "tog-1", body) != 200) {
+                    toggler_failed = true;
+                    return;
+                }
+                std::this_thread::yield();
+            }
+            // Leave it enabled at the end for a deterministic final assertion.
+            if (h.patch(ses, "tog-1", "{\"enabled\":true}") != 200) {
                 toggler_failed = true;
                 return;
             }
-            std::this_thread::yield();
-        }
-        // Leave it enabled at the end for a deterministic final assertion.
-        if (h.patch(ses, "tog-1", "{\"enabled\":true}") != 200) {
-            toggler_failed = true;
-            return;
-        }
-        toggler_done = true;
-    });
+            toggler_done = true;
+        });
 
     // Public side: resolve the redirect and run registry updates against the
     // same store; record the distinct redirect outcomes observed.

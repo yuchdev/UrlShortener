@@ -1,11 +1,10 @@
 #define BOOST_TEST_MODULE http_bind_address_v6only_test
-#include <boost/test/unit_test.hpp>
-
 #include <cstdint>
 #include <thread>
 #include <utility>
 
 #include <boost/asio.hpp>
+#include <boost/test/unit_test.hpp>
 
 #include "url_shortener/core/config.hpp"
 #include "url_shortener/http/http_server.hpp"
@@ -36,12 +35,10 @@ BOOST_AUTO_TEST_CASE(ipv6_bind_is_v6only_and_refuses_ipv4)
     HttpServer server(ioc, std::move(config));
     try {
         server.run();
-    }
-    catch (const std::exception& e) {
+    } catch (const std::exception& e) {
         // No usable IPv6 in this environment: skip rather than fail.
-        BOOST_WARN_MESSAGE(false,
-                           std::string("IPv6 bind unavailable, skipping: ")
-                               + e.what());
+        BOOST_WARN_MESSAGE(
+            false, std::string("IPv6 bind unavailable, skipping: ") + e.what());
         return;
     }
 

@@ -30,8 +30,8 @@ namespace url_shortener::tui
  */
 enum class ConfirmKind
 {
-    none,        ///< No confirmation; submit directly.
-    yes_no,      ///< A plain confirm/cancel prompt.
+    none,  ///< No confirmation; submit directly.
+    yes_no,  ///< A plain confirm/cancel prompt.
     type_token,  ///< The operator must type an exact token (e.g. the slug).
 };
 
@@ -41,8 +41,8 @@ enum class ConfirmKind
  *
  * A pure value type. @ref title and @ref prompt are display strings already
  * carrying the sanitized form of any server value (e.g. the slug); @ref token
- * holds the *raw* bytes the operator must type for a @ref ConfirmKind::type_token
- * confirmation and is never shown.
+ * holds the *raw* bytes the operator must type for a @ref
+ * ConfirmKind::type_token confirmation and is never shown.
  */
 struct ConfirmRequest
 {
@@ -94,18 +94,18 @@ public:
      * `"MIGRATE"` (a reserved rule - no such command exists in Milestone 0006,
      * so the branch is inert but covered by a unit test); `link.delete` is
      * @ref ConfirmKind::type_token with the raw `slug` from @p args_json as the
-     * token (falling back to @ref ConfirmKind::yes_no when no `slug` is present,
-     * since the registry will reject the call anyway); every other mutating
-     * command is @ref ConfirmKind::yes_no. For a type-token slug the prompt
-     * embeds `sanitize_for_terminal(slug)` while @ref ConfirmRequest::token
-     * keeps the raw bytes.
+     * token (falling back to @ref ConfirmKind::yes_no when no `slug` is
+     * present, since the registry will reject the call anyway); every other
+     * mutating command is @ref ConfirmKind::yes_no. For a type-token slug the
+     * prompt embeds `sanitize_for_terminal(slug)` while @ref
+     * ConfirmRequest::token keeps the raw bytes.
      *
      * @param info The command being invoked; @ref CommandInfo::mutating,
      * @ref CommandInfo::name and @ref CommandInfo::permission drive the choice.
      * @param args_json The request `args` object text; read only to extract
      * `slug` for `link.delete` (via `json_view::get_string`).
-     * @return The confirmation to show; @ref ConfirmKind::none when the mutation
-     * may be submitted directly.
+     * @return The confirmation to show; @ref ConfirmKind::none when the
+     * mutation may be submitted directly.
      */
     ConfirmRequest decide(const CommandInfo& info,
                           const std::string& args_json) const;

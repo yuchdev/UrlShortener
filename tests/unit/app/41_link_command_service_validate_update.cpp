@@ -68,7 +68,8 @@ BOOST_AUTO_TEST_CASE(validate_update_tristate_matches_real_and_store_unchanged)
     FakeLinkStatsReader stats;
     const auto config = makeTestConfig();
 
-    const auto run_both = [&](const UpdateLinkCommand& cmd) {
+    const auto run_both = [&](const UpdateLinkCommand& cmd)
+    {
         FakeLinkStore dry_store;
         FakeLinkStore real_store;
         seedLink(dry_store, cmd.slug);

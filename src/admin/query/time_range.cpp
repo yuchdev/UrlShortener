@@ -1,7 +1,7 @@
-#include "url_shortener/admin/query/time_range.hpp"
-
 #include <optional>
 #include <string>
+
+#include "url_shortener/admin/query/time_range.hpp"
 
 #include "admin_query_internal.hpp"
 
@@ -16,7 +16,8 @@ namespace
 using internal::find_param;
 using internal::invalid;
 
-// Epoch seconds share the shared non-negative integer grammar (`^[0-9]{1,18}$`).
+// Epoch seconds share the shared non-negative integer grammar
+// (`^[0-9]{1,18}$`).
 using internal::parse_nonneg_int;
 
 }  // namespace
@@ -54,16 +55,16 @@ bool TimeRange::parse(const std::vector<http::query_param>& params,
     const std::optional<std::string> from_raw = find_param(params, "from");
     const std::optional<std::string> to_raw = find_param(params, "to");
     if (from_raw.has_value() != to_raw.has_value()) {
-        *error = invalid(req, config, is_tls,
-                         "from and to must be supplied together");
+        *error = invalid(
+            req, config, is_tls, "from and to must be supplied together");
         return false;
     }
     if (from_raw.has_value()) {
         const std::optional<long long> from = parse_nonneg_int(*from_raw);
         const std::optional<long long> to = parse_nonneg_int(*to_raw);
         if (!from.has_value() || !to.has_value()) {
-            *error = invalid(req, config, is_tls,
-                             "from and to must be epoch seconds");
+            *error = invalid(
+                req, config, is_tls, "from and to must be epoch seconds");
             return false;
         }
         // Reject far-future epochs (Task 03.0 review item 2) so the service's
@@ -73,7 +74,9 @@ bool TimeRange::parse(const std::vector<http::query_param>& params,
         if (*from > k_admin_max_epoch_seconds
             || *to > k_admin_max_epoch_seconds)
         {
-            *error = invalid(req, config, is_tls,
+            *error = invalid(req,
+                             config,
+                             is_tls,
                              "from and to must not exceed the maximum epoch");
             return false;
         }
@@ -82,8 +85,8 @@ bool TimeRange::parse(const std::vector<http::query_param>& params,
             return false;
         }
         if (*to - *from > k_admin_max_range_seconds) {
-            *error = invalid(req, config, is_tls,
-                             "range must not exceed 366 days");
+            *error =
+                invalid(req, config, is_tls, "range must not exceed 366 days");
             return false;
         }
         parsed.from = *from;
@@ -91,10 +94,11 @@ bool TimeRange::parse(const std::vector<http::query_param>& params,
         parsed.present = true;
     }
 
-    if (const std::optional<std::string> bucket = find_param(params, "bucket")) {
+    if (const std::optional<std::string> bucket = find_param(params, "bucket"))
+    {
         if (*bucket != "hour" && *bucket != "day" && *bucket != "week") {
-            *error = invalid(req, config, is_tls,
-                             "bucket must be hour, day or week");
+            *error = invalid(
+                req, config, is_tls, "bucket must be hour, day or week");
             return false;
         }
         parsed.bucket = *bucket;
@@ -102,7 +106,8 @@ bool TimeRange::parse(const std::vector<http::query_param>& params,
 
     if (const std::optional<std::string> tz = find_param(params, "timezone")) {
         if (!isValidTimezoneName(*tz)) {
-            *error = invalid(req, config, is_tls, "timezone is not a valid name");
+            *error =
+                invalid(req, config, is_tls, "timezone is not a valid name");
             return false;
         }
         parsed.timezone = *tz;

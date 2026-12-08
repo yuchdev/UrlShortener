@@ -1,7 +1,7 @@
-#include "url_shortener/tui/screens/placeholder_screen.hpp"
-
 #include <utility>
 #include <vector>
+
+#include "url_shortener/tui/screens/placeholder_screen.hpp"
 
 #include <ftxui/component/component.hpp>
 
@@ -11,9 +11,8 @@ namespace url_shortener::tui
 ftxui::Element placeholder_body(const std::string& message)
 {
     using namespace ftxui;
-    return hbox({filler(),
-                 vbox({filler(), text(message), filler()}),
-                 filler()});
+    return hbox(
+        {filler(), vbox({filler(), text(message), filler()}), filler()});
 }
 
 namespace
@@ -32,10 +31,11 @@ public:
      * @param message The body text; moved in.
      */
     PlaceholderScreen(ScreenId id, std::string message)
-        : m_id_(id), m_message_(std::move(message))
+        : m_id_(id)
+        , m_message_(std::move(message))
     {
-        m_component_ = ftxui::Renderer(
-            [this] { return placeholder_body(m_message_); });
+        m_component_ =
+            ftxui::Renderer([this] { return placeholder_body(m_message_); });
     }
 
     ScreenId id() const override { return m_id_; }

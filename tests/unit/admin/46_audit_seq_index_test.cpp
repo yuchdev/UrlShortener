@@ -1,16 +1,17 @@
 // admin__46 - the per-append MAX(seq) is index-backed (Task 06.0 subtask 06
 // "Backend chore"; ties to D5 / T-207).
 //
-// Type: unit (real SQLite schema created by SqlAdminAuditRepository, introspected
-// through a second connection). Scenario: the audit schema carries a dedicated
-// single-column index on `seq` so the per-append `SELECT COALESCE(MAX(seq),0)+1`
-// is O(log n) rather than an unindexed full-table scan - keeping the audit path
-// cheap when the tracking worker is flooding the shared admin_auth.db writer.
-// Boundaries: the index exists and is single-column on `seq` (not the composite
-// (occurred_at, seq), which cannot answer MAX(seq) without a scan); appends still
-// produce strictly increasing seq values (no behaviour change). On failure first
-// check: the CREATE INDEX IF NOT EXISTS idx_admin_audit_seq statement in
-// SqlAdminAuditRepository's constructor / migration 006_admin_audit_log.sql.
+// Type: unit (real SQLite schema created by SqlAdminAuditRepository,
+// introspected through a second connection). Scenario: the audit schema carries
+// a dedicated single-column index on `seq` so the per-append `SELECT
+// COALESCE(MAX(seq),0)+1` is O(log n) rather than an unindexed full-table scan
+// - keeping the audit path cheap when the tracking worker is flooding the
+// shared admin_auth.db writer. Boundaries: the index exists and is
+// single-column on `seq` (not the composite (occurred_at, seq), which cannot
+// answer MAX(seq) without a scan); appends still produce strictly increasing
+// seq values (no behaviour change). On failure first check: the CREATE INDEX IF
+// NOT EXISTS idx_admin_audit_seq statement in SqlAdminAuditRepository's
+// constructor / migration 006_admin_audit_log.sql.
 
 #define BOOST_TEST_MODULE audit_seq_index
 #include <cstdio>
@@ -20,7 +21,6 @@
 #include <vector>
 
 #include <boost/test/unit_test.hpp>
-
 #include <soci/soci.h>
 #include <soci/sqlite3/soci-sqlite3.h>
 
@@ -38,7 +38,8 @@ std::string freshSqlitePath()
     const auto draw = (static_cast<unsigned long long>(device()) << 32U)
         ^ static_cast<unsigned long long>(device());
     char buffer[64];
-    std::snprintf(buffer, sizeof(buffer), "us_audit_seq_idx_%llx.sqlite3", draw);
+    std::snprintf(
+        buffer, sizeof(buffer), "us_audit_seq_idx_%llx.sqlite3", draw);
     return (fs::temp_directory_path() / buffer).string();
 }
 

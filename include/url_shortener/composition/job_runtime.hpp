@@ -15,8 +15,8 @@ namespace url_shortener::composition
  * A thin wrapper around @ref commands::JobRunnerOptions so a future tuning flag
  * (worker count / queue capacity) can grow the struct without changing the
  * @ref configure_process_job_runtime signature. The defaults are the V1 tuning
- * of @ref commands::JobRunnerOptions (two workers, a 16-deep queue, 256 retained
- * records).
+ * of @ref commands::JobRunnerOptions (two workers, a 16-deep queue, 256
+ * retained records).
  */
 struct JobRuntimeSettings
 {
@@ -75,10 +75,11 @@ std::shared_ptr<commands::JobRunner> process_job_runner();
  *
  * @param drain_timeout How long to wait for in-flight work to finish before
  * cancelling the rest; the total wall time is bounded by this plus the time a
- * running body needs to observe its cancel flag (bodies poll once per row/page).
- * @return `true` when the drain completed within @p drain_timeout (or the runner
- * was never created / was already shut down); `false` when the timeout elapsed
- * with work still outstanding, which was then cancelled.
+ * running body needs to observe its cancel flag (bodies poll once per
+ * row/page).
+ * @return `true` when the drain completed within @p drain_timeout (or the
+ * runner was never created / was already shut down); `false` when the timeout
+ * elapsed with work still outstanding, which was then cancelled.
  */
 bool shutdown_process_job_runtime(std::chrono::milliseconds drain_timeout);
 

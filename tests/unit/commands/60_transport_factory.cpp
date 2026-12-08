@@ -34,10 +34,7 @@ namespace
 class fake_adapter final : public ITransportAdapter
 {
 public:
-    std::string_view name() const override
-    {
-        return "fake";
-    }
+    std::string_view name() const override { return "fake"; }
 
     int run(CommandRegistry& registry) override
     {
@@ -47,23 +44,17 @@ public:
     }
 
     /// How many times @ref run has been invoked.
-    int run_count() const
-    {
-        return m_run_count_;
-    }
+    int run_count() const { return m_run_count_; }
 
     /// The registry passed to the most recent @ref run call, or `nullptr`.
-    const CommandRegistry* last_registry() const
-    {
-        return m_last_registry_;
-    }
+    const CommandRegistry* last_registry() const { return m_last_registry_; }
 
 private:
     int m_run_count_ = 0;
     const CommandRegistry* m_last_registry_ = nullptr;
 };
 
-} // namespace
+}  // namespace
 
 BOOST_AUTO_TEST_CASE(fake_adapter_name_round_trips)
 {

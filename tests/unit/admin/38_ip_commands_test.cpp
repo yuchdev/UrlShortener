@@ -1,8 +1,8 @@
 #define BOOST_TEST_MODULE admin_ip_commands
-#include <boost/test/unit_test.hpp>
-
 #include <regex>
 #include <string>
+
+#include <boost/test/unit_test.hpp>
 
 #include "url_shortener/admin/commands/admin_command_registration.hpp"
 #include "url_shortener/commands/command_registry.hpp"
@@ -13,7 +13,8 @@
 
 // Test type: unit (the ip.* descriptors + their coarse-only, hash-free
 //   projection over an in-memory repository).
-// Scenario: register ip.list/get/related, run them as an Admin caller and assert
+// Scenario: register ip.list/get/related, run them as an Admin caller and
+// assert
 //   the coarse `ip_coarse` + surrogate-id output (no `ip_hash`, no full IP, no
 //   64-hex, T-168/T-169), the Admin-only gate (read-only -> not_authorized,
 //   T-167), and the related shapes (fingerprints/visitors/events).
@@ -73,11 +74,13 @@ struct Registry
     InMemoryIpAddressRepository& repo;
     CommandRegistry registry;
 
-    explicit Registry(InMemoryIpAddressRepository& r) : repo(r)
+    explicit Registry(InMemoryIpAddressRepository& r)
+        : repo(r)
     {
         url_shortener::admin::AdminRuntimeServices services;
         services.ip_addresses = &repo;
-        url_shortener::admin::registerAdminCommands(registry, services, nullptr);
+        url_shortener::admin::registerAdminCommands(
+            registry, services, nullptr);
     }
 };
 
@@ -115,7 +118,8 @@ BOOST_AUTO_TEST_CASE(list_is_coarse_and_hash_free)
                  sample(k_id_b, 3000, "2001:db8::/48", "high")});
     Registry reg(repo);
 
-    const CommandResponse res = run(reg.registry, admin_caller(), "ip.list", "{}");
+    const CommandResponse res =
+        run(reg.registry, admin_caller(), "ip.list", "{}");
     BOOST_REQUIRE(res.ok);
     BOOST_TEST(res.result_json.find("\"total\":2") != std::string::npos);
     BOOST_TEST(res.result_json.find("203.0.113.0/24") != std::string::npos);
@@ -131,8 +135,8 @@ BOOST_AUTO_TEST_CASE(list_risk_filter)
                  sample(k_id_b, 3000, "198.51.100.0/24", "high")});
     Registry reg(repo);
 
-    const CommandResponse res = run(reg.registry, admin_caller(), "ip.list",
-                                    "{\"risk_level\":\"high\"}");
+    const CommandResponse res = run(
+        reg.registry, admin_caller(), "ip.list", "{\"risk_level\":\"high\"}");
     BOOST_REQUIRE(res.ok);
     BOOST_TEST(res.result_json.find("\"total\":1") != std::string::npos);
     BOOST_TEST(res.result_json.find(k_id_b) != std::string::npos);
@@ -155,7 +159,9 @@ BOOST_AUTO_TEST_CASE(get_returns_coarse_view)
     InMemoryIpAddressRepository repo;
     repo.setIps({sample(k_id_a, 2000, "203.0.113.0/24", "low")});
     Registry reg(repo);
-    const CommandResponse res = run(reg.registry, admin_caller(), "ip.get",
+    const CommandResponse res = run(reg.registry,
+                                    admin_caller(),
+                                    "ip.get",
                                     std::string("{\"id\":\"") + k_id_a + "\"}");
     BOOST_REQUIRE(res.ok);
     BOOST_TEST(res.result_json.find("\"ip_coarse\":\"203.0.113.0/24\"")
@@ -167,7 +173,9 @@ BOOST_AUTO_TEST_CASE(get_unknown_id_is_not_found)
 {
     InMemoryIpAddressRepository repo;
     Registry reg(repo);
-    const CommandResponse res = run(reg.registry, admin_caller(), "ip.get",
+    const CommandResponse res = run(reg.registry,
+                                    admin_caller(),
+                                    "ip.get",
                                     std::string("{\"id\":\"") + k_id_a + "\"}");
     BOOST_TEST(!res.ok);
     BOOST_TEST((res.error.code == CommandErrorCode::not_found));
@@ -183,19 +191,24 @@ BOOST_AUTO_TEST_CASE(related_fingerprints_and_visitors)
                             {RelatedVisitor {k_id_b, 1800, 7, "medium"}});
     Registry reg(repo);
 
-    const CommandResponse fps = run(
-        reg.registry, admin_caller(), "ip.related",
-        std::string("{\"id\":\"") + k_id_a + "\",\"relation\":\"fingerprints\"}");
+    const CommandResponse fps = run(reg.registry,
+                                    admin_caller(),
+                                    "ip.related",
+                                    std::string("{\"id\":\"") + k_id_a
+                                        + "\",\"relation\":\"fingerprints\"}");
     BOOST_REQUIRE(fps.ok);
     BOOST_TEST(fps.result_json.find("\"provider\":\"thumbmark\"")
                != std::string::npos);
     assertNoHash(fps.result_json);
 
-    const CommandResponse vis =
-        run(reg.registry, admin_caller(), "ip.related",
-            std::string("{\"id\":\"") + k_id_a + "\",\"relation\":\"visitors\"}");
+    const CommandResponse vis = run(
+        reg.registry,
+        admin_caller(),
+        "ip.related",
+        std::string("{\"id\":\"") + k_id_a + "\",\"relation\":\"visitors\"}");
     BOOST_REQUIRE(vis.ok);
-    BOOST_TEST(vis.result_json.find("\"redirect_count\":7") != std::string::npos);
+    BOOST_TEST(vis.result_json.find("\"redirect_count\":7")
+               != std::string::npos);
     BOOST_TEST(vis.result_json.find("\"current_risk_level\":\"medium\"")
                != std::string::npos);
 }

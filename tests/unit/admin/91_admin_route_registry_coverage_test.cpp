@@ -1,10 +1,9 @@
 #define BOOST_TEST_MODULE admin_route_registry_coverage
-#include <boost/test/unit_test.hpp>
-
 #include <set>
 #include <string>
 
 #include <boost/beast/http/verb.hpp>
+#include <boost/test/unit_test.hpp>
 
 #include "url_shortener/admin/http/admin_list_route.hpp"
 #include "url_shortener/admin/http/admin_route_registry.hpp"
@@ -14,8 +13,9 @@
 //   (used to generate admin API docs). It must list every route the admin
 //   endpoints actually register — a route registered but missing from the
 //   metadata silently drifts the docs. The export POST routes and GET /settings
-//   had drifted out; this pins them and compares the declarative route factories
-//   (the enumerable registered routes) against the metadata so it cannot recur.
+//   had drifted out; this pins them and compares the declarative route
+//   factories (the enumerable registered routes) against the metadata so it
+//   cannot recur.
 // Boundaries: every exact-path declarative route factory is present; the three
 //   export submit routes, the GET /exports/{id} result read, and GET /settings
 //   are present; a factory route absent from the metadata fails the test.
@@ -37,7 +37,7 @@ std::set<std::string> registryKeys()
     return keys;
 }
 
-template <typename Route>
+template<typename Route>
 std::string keyOf(const Route& r)
 {
     const auto method = bhttp::to_string(r.method);

@@ -1,5 +1,3 @@
-#include "url_shortener/admin/commands/export_commands.hpp"
-
 #include <algorithm>
 #include <chrono>
 #include <cstdint>
@@ -9,6 +7,8 @@
 #include <utility>
 #include <variant>
 #include <vector>
+
+#include "url_shortener/admin/commands/export_commands.hpp"
 
 #include "url_shortener/admin/service/export_formatter.hpp"
 #include "url_shortener/admin/service/export_policy.hpp"
@@ -31,8 +31,8 @@ namespace admin
 {
 
 using commands::ArgSpec;
-using commands::ArgType;
 using commands::ArgsView;
+using commands::ArgType;
 using commands::CommandContext;
 using commands::CommandDescriptor;
 using commands::CommandError;
@@ -59,7 +59,8 @@ constexpr std::size_t k_event_string_output_cap = 1024;
  */
 long long epoch_of(std::chrono::system_clock::time_point tp)
 {
-    return std::chrono::duration_cast<std::chrono::seconds>(tp.time_since_epoch())
+    return std::chrono::duration_cast<std::chrono::seconds>(
+               tp.time_since_epoch())
         .count();
 }
 
@@ -72,9 +73,9 @@ std::chrono::system_clock::time_point tp_of(long long epoch)
 }
 
 /**
- * @brief Resolves the inclusive export range from the args, applying the default
- * (last 24 h) when both `from` and `to` are omitted, then validates it against
- * the pinned caps (ExportPolicy).
+ * @brief Resolves the inclusive export range from the args, applying the
+ * default (last 24 h) when both `from` and `to` are omitted, then validates it
+ * against the pinned caps (ExportPolicy).
  * @param args The validated argument view.
  * @param clock Clock for the default range; null uses a process `SystemClock`.
  * @param[out] from_incl Inclusive start epoch on success.
@@ -172,8 +173,9 @@ struct AnalyticsExportPlan
 /**
  * @brief Runs an `export.analytics` plan: per-bucket aggregate rows, inline.
  */
-JobOutcome run_analytics_export(const std::shared_ptr<AnalyticsExportPlan>& plan,
-                                commands::IJobContext& ctx)
+JobOutcome run_analytics_export(
+    const std::shared_ptr<AnalyticsExportPlan>& plan,
+    commands::IJobContext& ctx)
 {
     const auto fail = [&](CommandErrorCode code,
                           const char* message) -> JobOutcome
@@ -184,8 +186,8 @@ JobOutcome run_analytics_export(const std::shared_ptr<AnalyticsExportPlan>& plan
         return out;
     };
 
-    // One bucketed read yields every active bucket (buckets with >=1 event) with
-    // its aligned start, total count AND its 3xx subset
+    // One bucketed read yields every active bucket (buckets with >=1 event)
+    // with its aligned start, total count AND its 3xx subset
     // (`TimeBucketCount::successful_redirects`), all in a single pass over the
     // matched events. This replaces the former per-bucket re-scan (one clamped
     // GetAggregateStats per active bucket, up to ~8.8k full scans for an hourly
@@ -242,13 +244,12 @@ JobOutcome run_analytics_export(const std::shared_ptr<AnalyticsExportPlan>& plan
         // aggregate (`bucket.count`), which reflects the half-open [from, to+1)
         // bound — identical to the live overview series point for this bucket.
         // The 3xx subset comes from the SAME pass (`successful_redirects`),
-        // counted over exactly the events in this bucket within [from, to+1), so
-        // it matches what the former clamped per-bucket re-scan returned (req 1,
-        // no drift). The `<= count` clamp is defensive (the invariant holds by
-        // construction).
+        // counted over exactly the events in this bucket within [from, to+1),
+        // so it matches what the former clamped per-bucket re-scan returned
+        // (req 1, no drift). The `<= count` clamp is defensive (the invariant
+        // holds by construction).
         row.redirects = bucket.count;
-        row.successful_redirects =
-            bucket.successful_redirects <= bucket.count
+        row.successful_redirects = bucket.successful_redirects <= bucket.count
             ? bucket.successful_redirects
             : bucket.count;
         row.failed_redirects = bucket.count - row.successful_redirects;
@@ -293,7 +294,7 @@ struct EventsExportPlan
     analytics::IClickEventRepository* clicks = nullptr;
     std::shared_ptr<MaskingService> masking;
     bool csv = true;
-    std::optional<std::string> slug;      // unset => slug-less dump (D2)
+    std::optional<std::string> slug;  // unset => slug-less dump (D2)
     long long from_incl = 0;
     long long to_incl = 0;
     std::optional<int> status_code;
@@ -342,13 +343,13 @@ JobOutcome run_events_export(const std::shared_ptr<EventsExportPlan>& plan,
         query.from = tp_of(plan->from_incl);
         query.to = tp_of(plan->to_incl + 1);  // inclusive `to` -> half-open
         if (plan->status_code.has_value()) {
-            query.status_code =
-                static_cast<std::uint16_t>(*plan->status_code);
+            query.status_code = static_cast<std::uint16_t>(*plan->status_code);
         }
         query.sort_by = analytics::ClickEventSort::occurred_at;
         query.descending = true;
         query.offset = offset;
-        query.limit = ExportPolicy::k_events_page_size;  // bounded batch (req 3)
+        query.limit =
+            ExportPolicy::k_events_page_size;  // bounded batch (req 3)
 
         analytics::ClickEventPage page;
         if (!plan->clicks->ListEvents(query, &page, nullptr)) {
@@ -365,15 +366,18 @@ JobOutcome run_events_export(const std::shared_ptr<EventsExportPlan>& plan,
                 return fail(CommandErrorCode::invalid_field,
                             "result too large; narrow the range/filter");
             }
-            const std::string* slug_label =
-                with_slug ? &event.slug : nullptr;
+            const std::string* slug_label = with_slug ? &event.slug : nullptr;
             std::string row_text;
             if (plan->csv) {
-                row_text = eventsCsvRow(*plan->masking, event,
-                                        k_event_string_output_cap, slug_label);
+                row_text = eventsCsvRow(*plan->masking,
+                                        event,
+                                        k_event_string_output_cap,
+                                        slug_label);
             }
             else {
-                appendMaskedClickEventJson(&row_text, *plan->masking, event,
+                appendMaskedClickEventJson(&row_text,
+                                           *plan->masking,
+                                           event,
                                            k_event_string_output_cap,
                                            slug_label);
             }
@@ -456,7 +460,9 @@ std::vector<ArgSpec> make_analytics_export_args()
     return {format_arg(),
             epoch_arg("from", "Inclusive window start, UTC epoch seconds."),
             epoch_arg("to", "Inclusive window end, UTC epoch seconds."),
-            std::move(bucket), std::move(slug), std::move(link_id)};
+            std::move(bucket),
+            std::move(slug),
+            std::move(link_id)};
 }
 
 std::vector<ArgSpec> make_events_export_args()
@@ -465,7 +471,8 @@ std::vector<ArgSpec> make_events_export_args()
     slug.name = "slug";
     slug.type = ArgType::string;
     slug.max_length = 64;
-    slug.doc = "Restrict the export to one slug; omit for a capped slug-less dump.";
+    slug.doc =
+        "Restrict the export to one slug; omit for a capped slug-less dump.";
 
     ArgSpec status;
     status.name = "status_code";
@@ -499,8 +506,9 @@ CommandDescriptor makeExportAnalyticsDescriptor(const ExportCommandDeps& deps)
     analytics::IClickEventRepository* clicks = deps.clicks;
     const IClock* clock = deps.clock;
     descriptor.job_factory =
-        [clicks, clock](const CommandContext& /*ctx*/, const ArgsView& args)
-        -> std::variant<JobBody, CommandError>
+        [clicks, clock](
+            const CommandContext& /*ctx*/,
+            const ArgsView& args) -> std::variant<JobBody, CommandError>
     {
         long long from_incl = 0;
         long long to_incl = 0;
@@ -518,7 +526,8 @@ CommandDescriptor makeExportAnalyticsDescriptor(const ExportCommandDeps& deps)
             plan->slug = *slug;
         }
         if (const std::optional<std::string> link_id =
-                args.get_string("link_id")) {
+                args.get_string("link_id"))
+        {
             plan->link_id = *link_id;
         }
         return JobBody {[plan](commands::IJobContext& job_ctx)
@@ -545,9 +554,9 @@ CommandDescriptor makeExportEventsDescriptor(const ExportCommandDeps& deps)
     const IClock* clock = deps.clock;
     std::shared_ptr<MaskingService> masking = deps.masking;
     descriptor.job_factory =
-        [clicks, clock, masking](const CommandContext& /*ctx*/,
-                                 const ArgsView& args)
-        -> std::variant<JobBody, CommandError>
+        [clicks, clock, masking](
+            const CommandContext& /*ctx*/,
+            const ArgsView& args) -> std::variant<JobBody, CommandError>
     {
         long long from_incl = 0;
         long long to_incl = 0;
@@ -564,8 +573,8 @@ CommandDescriptor makeExportEventsDescriptor(const ExportCommandDeps& deps)
         }
         plan->from_incl = from_incl;
         plan->to_incl = to_incl;
-        if (const std::optional<long long> status =
-                args.get_int("status_code")) {
+        if (const std::optional<long long> status = args.get_int("status_code"))
+        {
             plan->status_code = static_cast<int>(*status);
         }
         return JobBody {[plan](commands::IJobContext& job_ctx)

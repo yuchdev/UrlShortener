@@ -9,8 +9,8 @@ commands::Permission ExportPolicy::eventsPermissionFor(
     const commands::ArgsView& /*args*/)
 {
     // Raw-event export is Admin-only regardless of the arguments: the raise is
-    // unconditional (ADR 0004 §5/§6/§11). `permission_for` is raise-only, so the
-    // effective permission becomes max(read, write) == write.
+    // unconditional (ADR 0004 §5/§6/§11). `permission_for` is raise-only, so
+    // the effective permission becomes max(read, write) == write.
     return commands::Permission::write;
 }
 

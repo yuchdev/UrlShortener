@@ -1,9 +1,9 @@
 #define BOOST_TEST_MODULE admin_link_analytics_service_test
-#include <boost/test/unit_test.hpp>
-
 #include <cstdint>
 #include <string>
 #include <vector>
+
+#include <boost/test/unit_test.hpp>
 
 #include "../app/app_test_fakes.hpp"
 #include "url_shortener/admin/service/admin_analytics_service.hpp"
@@ -52,7 +52,8 @@ struct ConfigurableLister final : public app::ILinkLister
     }
 };
 
-app::LinkView makeView(const std::string& slug, const std::string& url,
+app::LinkView makeView(const std::string& slug,
+                       const std::string& url,
                        std::uint64_t redirects)
 {
     app::LinkView v;
@@ -66,8 +67,10 @@ app::LinkView makeView(const std::string& slug, const std::string& url,
     return v;
 }
 
-analytics::ClickEvent event(long long at, const std::string& slug,
-                            std::uint16_t status, const std::string& domain,
+analytics::ClickEvent event(long long at,
+                            const std::string& slug,
+                            std::uint16_t status,
+                            const std::string& domain,
                             const std::string& ua)
 {
     analytics::ClickEvent e;
@@ -83,7 +86,8 @@ analytics::ClickEvent event(long long at, const std::string& slug,
     return e;
 }
 
-analytics::ClickEvent eventRef(long long at, const std::string& slug,
+analytics::ClickEvent eventRef(long long at,
+                               const std::string& slug,
                                const std::string& referrer)
 {
     analytics::ClickEvent e;
@@ -160,8 +164,8 @@ BOOST_AUTO_TEST_CASE(link_detail_unknown_slug_is_not_found)
     app::LinkCommandService link_service {store, reader, cfg};
     ManualClock clock {tp(1'000'000)};
 
-    admin::AdminAnalyticsService svc {clicks, lister, identity, clock,
-                                      &link_service};
+    admin::AdminAnalyticsService svc {
+        clicks, lister, identity, clock, &link_service};
     admin::AdminLinkRangeQuery q;
     q.slug = "missing";
     std::string json;
@@ -187,8 +191,8 @@ BOOST_AUTO_TEST_CASE(link_detail_returns_real_fields_for_seeded_link)
     app::LinkCommandService link_service {store, reader, cfg};
     ManualClock clock {tp(1'000'000)};
 
-    admin::AdminAnalyticsService svc {clicks, lister, identity, clock,
-                                      &link_service};
+    admin::AdminAnalyticsService svc {
+        clicks, lister, identity, clock, &link_service};
     admin::AdminLinkRangeQuery q;
     q.slug = "ab";
     q.from = 0;
@@ -227,8 +231,8 @@ BOOST_AUTO_TEST_CASE(link_events_exact_slug_isolation_and_no_hash)
     app::LinkCommandService link_service {store, reader, cfg};
     ManualClock clock {tp(1'000'000)};
 
-    admin::AdminAnalyticsService svc {clicks, lister, identity, clock,
-                                      &link_service};
+    admin::AdminAnalyticsService svc {
+        clicks, lister, identity, clock, &link_service};
     admin::AdminLinkEventsQuery q;
     q.slug = "ab";
     q.from = 0;
@@ -270,8 +274,8 @@ BOOST_AUTO_TEST_CASE(link_events_hostile_user_agent_round_trips_as_json)
     app::LinkCommandService link_service {store, reader, cfg};
     ManualClock clock {tp(1'000'000)};
 
-    admin::AdminAnalyticsService svc {clicks, lister, identity, clock,
-                                      &link_service};
+    admin::AdminAnalyticsService svc {
+        clicks, lister, identity, clock, &link_service};
     admin::AdminLinkEventsQuery q;
     q.slug = "ab";
     q.from = 0;
@@ -300,8 +304,8 @@ BOOST_AUTO_TEST_CASE(link_events_status_code_out_of_range_is_invalid)
     app::LinkCommandService link_service {store, reader, cfg};
     ManualClock clock {tp(1'000'000)};
 
-    admin::AdminAnalyticsService svc {clicks, lister, identity, clock,
-                                      &link_service};
+    admin::AdminAnalyticsService svc {
+        clicks, lister, identity, clock, &link_service};
     admin::AdminLinkEventsQuery q;
     q.slug = "ab";
     q.status_code = 99;  // below 100
@@ -324,8 +328,8 @@ BOOST_AUTO_TEST_CASE(link_timeseries_zero_fills_and_404_unknown_slug)
     app::LinkCommandService link_service {store, reader, cfg};
     ManualClock clock {tp(1'000'000)};
 
-    admin::AdminAnalyticsService svc {clicks, lister, identity, clock,
-                                      &link_service};
+    admin::AdminAnalyticsService svc {
+        clicks, lister, identity, clock, &link_service};
     admin::AdminLinkRangeQuery q;
     q.slug = "ab";
     q.from = 0;
@@ -354,14 +358,14 @@ BOOST_AUTO_TEST_CASE(link_referrers_real_counts_from_click_events)
         eventRef(100, "ab", "https://a.test/"),
         eventRef(101, "ab", "https://a.test/"),
         eventRef(102, "ab", "https://a.test/"),  // a.test x3
-        eventRef(103, "ab", ""),                 // empty x2
+        eventRef(103, "ab", ""),  // empty x2
         eventRef(104, "ab", ""),
         eventRef(105, "ab", "https://x.test/"),  // x.test x2
         eventRef(106, "ab", "https://x.test/"),
         eventRef(107, "ab", "https://y.test/"),  // y.test x2
         eventRef(108, "ab", "https://y.test/"),
-        eventRef(109, "ab", hostile),            // hostile x1
-        eventRef(110, "abc", "https://a.test/"), // substring slug: NOT counted
+        eventRef(109, "ab", hostile),  // hostile x1
+        eventRef(110, "abc", "https://a.test/"),  // substring slug: NOT counted
     });
     ConfigurableLister lister;
     storage::InMemoryAdminAnalyticsRepository identity;
@@ -372,8 +376,8 @@ BOOST_AUTO_TEST_CASE(link_referrers_real_counts_from_click_events)
     app::LinkCommandService link_service {store, reader, cfg};
     ManualClock clock {tp(1'000'000)};
 
-    admin::AdminAnalyticsService svc {clicks, lister, identity, clock,
-                                      &link_service};
+    admin::AdminAnalyticsService svc {
+        clicks, lister, identity, clock, &link_service};
     admin::AdminLinkRangeQuery q;
     q.slug = "ab";
     q.from = 0;
@@ -385,22 +389,25 @@ BOOST_AUTO_TEST_CASE(link_referrers_real_counts_from_click_events)
 
     // 4 distinct referrer groups now (origin-only reduction, ruling c): "",
     // a.test, x.test, y.test. The hostile NON-URL referrer reduces to the empty
-    // string and joins the "" group; abc's a.test is a different slug and is not
-    // counted (a.test stays 3).
+    // string and joins the "" group; abc's a.test is a different slug and is
+    // not counted (a.test stays 3).
     BOOST_TEST(json.find("\"total\":4") != std::string::npos);
     BOOST_TEST(json.find("\"truncated\":false") != std::string::npos);
     // a.test with count 3.
     BOOST_TEST(json.find("{\"referrer\":\"https://a.test\",\"count\":3}")
                != std::string::npos);
-    // The empty group now holds the two empty referrers plus the dropped hostile
-    // one (2 + 1 = 3).
-    BOOST_TEST(json.find("{\"referrer\":\"\",\"count\":3}") != std::string::npos);
+    // The empty group now holds the two empty referrers plus the dropped
+    // hostile one (2 + 1 = 3).
+    BOOST_TEST(json.find("{\"referrer\":\"\",\"count\":3}")
+               != std::string::npos);
     // Tie-break order among count==2: x.test < y.test (origin-only).
-    BOOST_TEST(json.find("\"https://x.test\"") < json.find("\"https://y.test\""));
+    BOOST_TEST(json.find("\"https://x.test\"")
+               < json.find("\"https://y.test\""));
     // The count-3 groups ("" and a.test) precede the count-2 groups.
     BOOST_TEST(json.find("\"\",\"count\":3") < json.find("\"https://x.test\""));
-    // The hostile non-URL referrer is DROPPED entirely (origin-only), so neither
-    // its text nor its control byte survives; no client_id_hash anywhere.
+    // The hostile non-URL referrer is DROPPED entirely (origin-only), so
+    // neither its text nor its control byte survives; no client_id_hash
+    // anywhere.
     BOOST_TEST(json.find("onerror") == std::string::npos);
     BOOST_TEST(json.find("\\u0001") == std::string::npos);
     BOOST_TEST(json.find("client_id_hash") == std::string::npos);
@@ -423,8 +430,8 @@ BOOST_AUTO_TEST_CASE(link_referrers_paging_and_range_boundary)
     app::LinkCommandService link_service {store, reader, cfg};
     ManualClock clock {tp(1'000'000)};
 
-    admin::AdminAnalyticsService svc {clicks, lister, identity, clock,
-                                      &link_service};
+    admin::AdminAnalyticsService svc {
+        clicks, lister, identity, clock, &link_service};
     admin::AdminLinkRangeQuery q;
     q.slug = "ab";
     q.from = 0;
@@ -459,8 +466,8 @@ BOOST_AUTO_TEST_CASE(link_referrers_truncated_when_event_bound_hit)
     app::LinkCommandService link_service {store, reader, cfg};
     ManualClock clock {tp(1'000'000)};
 
-    admin::AdminAnalyticsService svc {clicks, lister, identity, clock,
-                                      &link_service};
+    admin::AdminAnalyticsService svc {
+        clicks, lister, identity, clock, &link_service};
     admin::AdminLinkRangeQuery q;
     q.slug = "ab";
     q.from = 0;
@@ -485,8 +492,8 @@ BOOST_AUTO_TEST_CASE(link_visitors_empty_page_with_tracking_flag)
     app::LinkCommandService link_service {store, reader, cfg};
     ManualClock clock {tp(1'000'000)};
 
-    admin::AdminAnalyticsService svc {clicks, lister, identity, clock,
-                                      &link_service};
+    admin::AdminAnalyticsService svc {
+        clicks, lister, identity, clock, &link_service};
     std::string json;
     std::string err;
     BOOST_REQUIRE(svc.linkVisitors("ab", 0, 50, &json, &err)
@@ -514,8 +521,8 @@ BOOST_AUTO_TEST_CASE(link_events_referrer_reduced_on_output)
     app::LinkCommandService link_service {store, reader, cfg};
     ManualClock clock {tp(1'000'000)};
 
-    admin::AdminAnalyticsService svc {clicks, lister, identity, clock,
-                                      &link_service};
+    admin::AdminAnalyticsService svc {
+        clicks, lister, identity, clock, &link_service};
     admin::AdminLinkEventsQuery q;
     q.slug = "ab";
     q.from = 0;
@@ -551,8 +558,8 @@ BOOST_AUTO_TEST_CASE(link_referrers_group_by_reduced_value)
     app::LinkCommandService link_service {store, reader, cfg};
     ManualClock clock {tp(1'000'000)};
 
-    admin::AdminAnalyticsService svc {clicks, lister, identity, clock,
-                                      &link_service};
+    admin::AdminAnalyticsService svc {
+        clicks, lister, identity, clock, &link_service};
     admin::AdminLinkRangeQuery q;
     q.slug = "ab";
     q.from = 0;

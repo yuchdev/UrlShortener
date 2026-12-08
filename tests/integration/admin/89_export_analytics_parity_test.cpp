@@ -1,9 +1,9 @@
 #define BOOST_TEST_MODULE admin_export_analytics_parity_test
-#include <boost/test/unit_test.hpp>
-
 #include <string>
 #include <utility>
 #include <vector>
+
+#include <boost/test/unit_test.hpp>
 
 #include "export_test_support.hpp"
 
@@ -11,9 +11,9 @@
 //   Task 08.0 edge-bucket overcount fix).
 // Scenario: with two redirects of one link in the SAME hour bucket and the
 //   requested range starting BETWEEN them (so the range edge falls inside the
-//   bucket), the aggregate export must count only the events inside [from, to] —
-//   exactly what GET /analytics/overview counts for the same range/bucket — not
-//   every event of the overlapping bucket. Asserted with and without a slug
+//   bucket), the aggregate export must count only the events inside [from, to]
+//   — exactly what GET /analytics/overview counts for the same range/bucket —
+//   not every event of the overlapping bucket. Asserted with and without a slug
 //   filter, for csv and json, that the export's per-bucket + summed `redirects`
 //   equal the overview's totals/series.
 // Boundaries: a from edge mid-bucket, a to edge mid-bucket, slug vs slug-less,
@@ -29,12 +29,13 @@ namespace
 // The hour bucket the two redirects share; its aligned start is BEFORE `from`.
 constexpr long long k_event_one = 1'700'000'000;  // 800 s into the hour
 constexpr long long k_event_two = 1'700'000'003;  // 3 s later, same hour
-constexpr long long k_from = 1'700'000'001;       // between the two events
-constexpr long long k_to = 1'700'000'100;         // after both, same hour
+constexpr long long k_from = 1'700'000'001;  // between the two events
+constexpr long long k_to = 1'700'000'100;  // after both, same hour
 
 ///< Reads the first non-negative integer that follows @p key in @p text from
 ///< @p from; returns -1 when @p key is absent.
-long long intAfter(const std::string& text, const std::string& key,
+long long intAfter(const std::string& text,
+                   const std::string& key,
                    std::size_t from = 0)
 {
     const auto pos = text.find(key, from);
@@ -73,13 +74,27 @@ std::string resultData(const std::string& body)
         if (body[i] == '\\' && i + 1 < body.size()) {
             const char esc = body[i + 1];
             switch (esc) {
-                case 'n': out += '\n'; break;
-                case 't': out += '\t'; break;
-                case 'r': out += '\r'; break;
-                case '"': out += '"'; break;
-                case '\\': out += '\\'; break;
-                case '/': out += '/'; break;
-                default: out += esc; break;
+                case 'n':
+                    out += '\n';
+                    break;
+                case 't':
+                    out += '\t';
+                    break;
+                case 'r':
+                    out += '\r';
+                    break;
+                case '"':
+                    out += '"';
+                    break;
+                case '\\':
+                    out += '\\';
+                    break;
+                case '/':
+                    out += '/';
+                    break;
+                default:
+                    out += esc;
+                    break;
             }
             i += 2;
             continue;
@@ -92,8 +107,8 @@ std::string resultData(const std::string& body)
 
 ///< The per-bucket `(bucket_start, redirects)` the export produced, parsed from
 ///< the inline `data` (csv columns, or json objects).
-std::vector<std::pair<long long, long long>> exportBuckets(const std::string& data,
-                                                           bool csv)
+std::vector<std::pair<long long, long long>> exportBuckets(
+    const std::string& data, bool csv)
 {
     std::vector<std::pair<long long, long long>> out;
     if (csv) {
@@ -102,8 +117,8 @@ std::vector<std::pair<long long, long long>> exportBuckets(const std::string& da
             const std::size_t begin = line + 1;
             line = data.find('\n', begin);
             const std::string row = data.substr(
-                begin, line == std::string::npos ? std::string::npos
-                                                 : line - begin);
+                begin,
+                line == std::string::npos ? std::string::npos : line - begin);
             if (row.empty()) {
                 continue;
             }
@@ -122,10 +137,10 @@ std::vector<std::pair<long long, long long>> exportBuckets(const std::string& da
             if (bucket < 0) {
                 break;
             }
-            const auto redir_at = data.find("\"redirects\":",
-                                            data.find("\"bucket_start\":", i));
-            const long long redirects = intAfter(data, "\"redirects\":",
-                                                 redir_at);
+            const auto redir_at =
+                data.find("\"redirects\":", data.find("\"bucket_start\":", i));
+            const long long redirects =
+                intAfter(data, "\"redirects\":", redir_at);
             out.emplace_back(bucket, redirects);
             i = redir_at + 1;
         }
@@ -135,7 +150,9 @@ std::vector<std::pair<long long, long long>> exportBuckets(const std::string& da
 
 ///< Submits an analytics export and polls it; returns the per-bucket redirects.
 std::vector<std::pair<long long, long long>> runExport(
-    ExportHarness& h, const std::string& format, const std::string& slug_clause,
+    ExportHarness& h,
+    const std::string& format,
+    const std::string& slug_clause,
     const std::string& session)
 {
     const auto s = h.submit(
@@ -144,10 +161,11 @@ std::vector<std::pair<long long, long long>> runExport(
         "\"bucket\":\"hour\"" + slug_clause + "}",
         ExportHarness::caller(ControlSet::Admin), session);
     BOOST_REQUIRE_EQUAL(s.status, 202);
-    const auto res = h.poll(s.id, ExportHarness::caller(ControlSet::Admin),
-                            session);
+    const auto res =
+        h.poll(s.id, ExportHarness::caller(ControlSet::Admin), session);
     BOOST_REQUIRE_EQUAL(res.result_int(), 200);
-    BOOST_REQUIRE(res.body().find("\"state\":\"succeeded\"") != std::string::npos);
+    BOOST_REQUIRE(res.body().find("\"state\":\"succeeded\"")
+                  != std::string::npos);
     return exportBuckets(resultData(res.body()), format == "csv");
 }
 
@@ -157,7 +175,8 @@ std::pair<long long, std::vector<std::pair<long long, long long>>> overview(
 {
     const auto res = h.get(
         "/admin/api/v1/analytics/overview?from=1700000001&to=1700000100"
-        "&bucket=hour&timezone=UTC" + slug_query,
+        "&bucket=hour&timezone=UTC"
+            + slug_query,
         ExportHarness::caller(ControlSet::Admin));
     BOOST_REQUIRE_EQUAL(res.result_int(), 200);
     const std::string& body = res.body();
@@ -175,8 +194,8 @@ std::pair<long long, std::vector<std::pair<long long, long long>>> overview(
             if (bucket < 0) {
                 break;
             }
-            const auto count_at = body.find("\"count\":",
-                                            body.find("\"bucket_start\":", i));
+            const auto count_at =
+                body.find("\"count\":", body.find("\"bucket_start\":", i));
             // Stop if we have left the redirects array (next array/section).
             if (count_at == std::string::npos) {
                 break;
@@ -213,7 +232,8 @@ BOOST_AUTO_TEST_CASE(export_equals_overview_across_an_edge_bucket)
     const auto with_slug = overview(h, "&slug=" + slug);
     BOOST_TEST(with_slug.first == 1);
 
-    // With a slug filter: export sum + per-bucket equal the overview, csv + json.
+    // With a slug filter: export sum + per-bucket equal the overview, csv +
+    // json.
     for (const std::string& fmt : {std::string("csv"), std::string("json")}) {
         const auto buckets =
             runExport(h, fmt, ",\"slug\":\"" + slug + "\"", "s-" + fmt);
@@ -221,12 +241,12 @@ BOOST_AUTO_TEST_CASE(export_equals_overview_across_an_edge_bucket)
         for (const auto& b : buckets) {
             sum += b.second;
         }
-        BOOST_TEST(sum == with_slug.first);          // 1, not the buggy 2
-        BOOST_TEST(buckets == with_slug.second);      // same per-bucket points
+        BOOST_TEST(sum == with_slug.first);  // 1, not the buggy 2
+        BOOST_TEST(buckets == with_slug.second);  // same per-bucket points
     }
 
-    // Slug-less: both the overview and the export see the same events (these are
-    // the only ones in range), so parity holds regardless of other data.
+    // Slug-less: both the overview and the export see the same events (these
+    // are the only ones in range), so parity holds regardless of other data.
     const auto all = overview(h, "");
     for (const std::string& fmt : {std::string("csv"), std::string("json")}) {
         const auto buckets = runExport(h, fmt, "", "s-all-" + fmt);

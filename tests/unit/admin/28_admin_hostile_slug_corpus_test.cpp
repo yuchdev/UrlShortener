@@ -1,6 +1,4 @@
 #define BOOST_TEST_MODULE admin_hostile_slug_corpus_test
-#include <boost/test/unit_test.hpp>
-
 #include <chrono>
 #include <memory>
 #include <optional>
@@ -8,6 +6,7 @@
 #include <vector>
 
 #include <boost/beast/http.hpp>
+#include <boost/test/unit_test.hpp>
 
 #include "url_shortener/admin/http/admin_command_endpoints.hpp"
 #include "url_shortener/admin/http/admin_list_route.hpp"
@@ -68,7 +67,8 @@ commands::CommandDescriptor detailCmd()
     slug.type = ArgType::string;
     slug.required = true;
     d.args = {slug};
-    d.handler = [](commands::CommandContext&, const commands::ArgsView& a) {
+    d.handler = [](commands::CommandContext&, const commands::ArgsView& a)
+    {
         if (g_spy != nullptr) {
             ++g_spy->detail;
         }
@@ -84,7 +84,8 @@ commands::CommandDescriptor eventsCmd()
 {
     commands::CommandDescriptor d = detailCmd();
     d.name = "spy.events";
-    d.handler = [](commands::CommandContext&, const commands::ArgsView& a) {
+    d.handler = [](commands::CommandContext&, const commands::ArgsView& a)
+    {
         if (g_spy != nullptr) {
             ++g_spy->events;
         }
@@ -103,7 +104,8 @@ commands::CommandDescriptor listCmd()
     d.summary = "list spy";
     d.permission = commands::Permission::read;
     d.kind = commands::ExecutionKind::sync;
-    d.handler = [](commands::CommandContext&, const commands::ArgsView&) {
+    d.handler = [](commands::CommandContext&, const commands::ArgsView&)
+    {
         if (g_spy != nullptr) {
             ++g_spy->list;
         }
@@ -183,20 +185,20 @@ BOOST_AUTO_TEST_CASE(hostile_detail_slug_is_400_and_runs_no_command)
     auto ep = f.build();
     const std::string base = "/admin/api/v1/things/";
     const std::vector<std::string> hostile = {
-        "..",            // dot-dot segment
-        ".",             // dot segment
-        "%2e%2e",        // encoded ..
-        "a%2Fb",         // encoded /
-        "a%5Cb",         // encoded backslash
-        "a%00b",         // NUL
-        "a%01b",         // control byte
-        "%",             // partial percent
-        "%zz",           // non-hex percent
-        "%252F",         // double-encoded slash -> surviving '%'
-        std::string(65, 'a'),   // over the 64-byte bound
-        "ab",            // under the 3-byte minimum
-        "a b",           // space
-        "-abc",          // leading '-' violates grammar
+        "..",  // dot-dot segment
+        ".",  // dot segment
+        "%2e%2e",  // encoded ..
+        "a%2Fb",  // encoded /
+        "a%5Cb",  // encoded backslash
+        "a%00b",  // NUL
+        "a%01b",  // control byte
+        "%",  // partial percent
+        "%zz",  // non-hex percent
+        "%252F",  // double-encoded slash -> surviving '%'
+        std::string(65, 'a'),  // over the 64-byte bound
+        "ab",  // under the 3-byte minimum
+        "a b",  // space
+        "-abc",  // leading '-' violates grammar
     };
     for (const std::string& slug : hostile) {
         auto r = f.get(base + slug);
@@ -222,7 +224,8 @@ BOOST_AUTO_TEST_CASE(valid_slug_reaches_detail_and_events_commands)
     const std::string base = "/admin/api/v1/things/";
 
     for (const std::string& slug :
-         {std::string("AbC9_-"), std::string(64, 'a')}) {
+         {std::string("AbC9_-"), std::string(64, 'a')})
+    {
         auto r = f.get(base + slug);
         const auto res = ep.dispatch(r, f.config, false, f.admin(), "s1");
         BOOST_REQUIRE(res.has_value());

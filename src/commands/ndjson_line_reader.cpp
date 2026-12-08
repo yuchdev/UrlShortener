@@ -1,7 +1,7 @@
-#include "url_shortener/commands/ndjson_line_reader.hpp"
-
 #include <cstddef>
 #include <string>
+
+#include "url_shortener/commands/ndjson_line_reader.hpp"
 
 #include "url_shortener/commands/pair_file_access.hpp"
 
@@ -23,7 +23,8 @@ void strip_bom(std::string& line)
 {
     if (line.size() >= 3 && static_cast<unsigned char>(line[0]) == 0xEF
         && static_cast<unsigned char>(line[1]) == 0xBB
-        && static_cast<unsigned char>(line[2]) == 0xBF) {
+        && static_cast<unsigned char>(line[2]) == 0xBF)
+    {
         line.erase(0, 3);
     }
 }
@@ -31,8 +32,8 @@ void strip_bom(std::string& line)
 /**
  * @brief Whether @p line contains a NUL byte.
  *
- * A NUL means the line is rejected as @ref read_result::invalid and never handed
- * to the JSON parser (framing table, threat model T-104).
+ * A NUL means the line is rejected as @ref read_result::invalid and never
+ * handed to the JSON parser (framing table, threat model T-104).
  *
  * @param line The candidate content line.
  * @return `true` if any byte is `\0`.
@@ -45,9 +46,10 @@ bool has_nul(const std::string& line)
 /**
  * @brief Whether @p line is empty or made up entirely of ASCII whitespace.
  *
- * Such lines are skipped silently with no response. The terminating `\n` and any
- * preceding `\r` are already stripped by @ref read_bounded_line; a line of only
- * carriage returns (e.g. `"\r\r"`) therefore reads as whitespace-only here.
+ * Such lines are skipped silently with no response. The terminating `\n` and
+ * any preceding `\r` are already stripped by @ref read_bounded_line; a line of
+ * only carriage returns (e.g. `"\r\r"`) therefore reads as whitespace-only
+ * here.
  *
  * @param line The candidate content line.
  * @return `true` if @p line holds no non-whitespace byte.

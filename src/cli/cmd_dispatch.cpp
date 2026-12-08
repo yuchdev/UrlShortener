@@ -8,8 +8,6 @@
  * `url_shortener/http/` and no `boost/asio` headers. The constraint is an
  * architecture invariant verified by grep during review (success criterion 2).
  */
-#include <url_shortener/cli/cmd_dispatch.hpp>
-
 #include <algorithm>
 #include <chrono>
 #include <cstddef>
@@ -21,6 +19,7 @@
 
 #include <url_shortener/cli/arg_coercion.hpp>
 #include <url_shortener/cli/cli_parser.hpp>
+#include <url_shortener/cli/cmd_dispatch.hpp>
 #include <url_shortener/cli/command_runtime_acquire.hpp>
 #include <url_shortener/commands/catalog.hpp>
 #include <url_shortener/commands/command_descriptor.hpp>
@@ -81,8 +80,10 @@ int reject_input(std::ostream& err, const char* code, const char* message)
  * @param err Stream for the value-free failure diagnostic.
  * @return @ref commands::exit_code_for for @p response.
  */
-int print_response(const commands::CommandResponse& response, bool raw,
-                   std::ostream& out, std::ostream& err)
+int print_response(const commands::CommandResponse& response,
+                   bool raw,
+                   std::ostream& out,
+                   std::ostream& err)
 {
     if (raw) {
         if (response.ok) {
@@ -118,7 +119,8 @@ int print_response(const commands::CommandResponse& response, bool raw,
  * @return `true` when the input fit within the limit; `false` when it exceeded
  * it (the caller rejects with exit 2 and a value-free message).
  */
-bool read_stdin_args(std::istream& in, const ServerConfig& config,
+bool read_stdin_args(std::istream& in,
+                     const ServerConfig& config,
                      std::string* out_args)
 {
     const std::size_t limit =
@@ -166,9 +168,12 @@ bool read_stdin_args(std::istream& in, const ServerConfig& config,
  * @return `true` when `args` was assembled; `false` on an input-shape rejection
  * (oversized stdin or a bad `--arg`), with @p err written and @p out_rc set.
  */
-bool assemble_args(const CmdCliCommand& command, const ServerConfig& config,
+bool assemble_args(const CmdCliCommand& command,
+                   const ServerConfig& config,
                    const commands::CommandDescriptor* descriptor,
-                   std::istream& in, std::string* out_args, std::ostream& err,
+                   std::istream& in,
+                   std::string* out_args,
+                   std::ostream& err,
                    int* out_rc)
 {
     if (command.json_from_stdin) {
@@ -226,8 +231,10 @@ bool assemble_args(const CmdCliCommand& command, const ServerConfig& config,
  * @param async Value of `options.async`.
  * @return The request-envelope JSON text for @ref execute_json.
  */
-std::string build_envelope(const std::string& id, const std::string& name,
-                           const std::string& args_json, bool dry_run,
+std::string build_envelope(const std::string& id,
+                           const std::string& name,
+                           const std::string& args_json,
+                           bool dry_run,
                            bool async)
 {
     std::string text = "{\"v\":1,\"id\":";
@@ -276,17 +283,20 @@ std::string build_envelope(const std::string& id, const std::string& name,
  * @return `0` on `--no-wait` or a `succeeded` job; `4` for a `failed`/
  * `cancelled` job or an unobserved terminal state.
  */
-int wait_and_report_job(const CmdCliCommand& command, const ServerConfig& config,
+int wait_and_report_job(const CmdCliCommand& command,
+                        const ServerConfig& config,
                         composition::CommandRuntime& runtime,
                         const commands::CommandResponse& accepted,
-                        std::ostream& out, std::ostream& err)
+                        std::ostream& out,
+                        std::ostream& err)
 {
     const std::string job_id = accepted.job->id;
 
     if (command.no_wait) {
         // Do not wait for completion: print the accepted envelope and exit 0.
-        // The shutdown below still drains the background job before the one-shot
-        // process exits (a cmd process cannot outlive its own job thread).
+        // The shutdown below still drains the background job before the
+        // one-shot process exits (a cmd process cannot outlive its own job
+        // thread).
         out << commands::serialize_response(accepted) << '\n';
         composition::shutdown_process_job_runtime(std::chrono::seconds(30));
         return commands::exit_code_for(accepted);
@@ -337,8 +347,8 @@ int wait_and_report_job(const CmdCliCommand& command, const ServerConfig& config
     // evicted record).
     const int rc =
         (record.has_value() && record->state == commands::JobState::succeeded)
-            ? 0
-            : 4;
+        ? 0
+        : 4;
 
     composition::shutdown_process_job_runtime(std::chrono::seconds(30));
     return rc;
@@ -346,8 +356,11 @@ int wait_and_report_job(const CmdCliCommand& command, const ServerConfig& config
 
 }  // namespace
 
-int DispatchCmdCommand(const CmdCliCommand& command, const ServerConfig& config,
-                       std::istream& in, std::ostream& out, std::ostream& err)
+int DispatchCmdCommand(const CmdCliCommand& command,
+                       const ServerConfig& config,
+                       std::istream& in,
+                       std::ostream& out,
+                       std::ostream& err)
 {
     try {
         // Step 0: one-shot logging policy (decision log D14). Silenced by
@@ -363,18 +376,19 @@ int DispatchCmdCommand(const CmdCliCommand& command, const ServerConfig& config,
         }
 
         // Step 0.5: reject a syntactically invalid command name before anything
-        // else. The CLI parser accepts the name verbatim — its dotted-name shape
-        // is not a parse error — so a name with any upper-case letter, an empty
-        // name, one with an embedded space or slash, or one over the 64-byte cap
-        // is rejected here with the same `invalid_envelope` envelope every other
-        // transport produces at envelope validation. It is printed on @p out
-        // (or, under `--raw`, a value-free `cmd failed:` line on @p err) with
-        // exit 2 — never an unhandled exception or a FATAL log line. The id echo
-        // follows the CLI rule (`--id`, else `cli-1`) and the rejected name is
-        // never echoed (threat model T-77). This runs before the runtime is even
-        // acquired, so the outcome does not depend on the storage backend. A
-        // well-formed but unregistered name is distinct: it passes this check and
-        // resolves to `unknown_command` through the registry below.
+        // else. The CLI parser accepts the name verbatim — its dotted-name
+        // shape is not a parse error — so a name with any upper-case letter, an
+        // empty name, one with an embedded space or slash, or one over the
+        // 64-byte cap is rejected here with the same `invalid_envelope`
+        // envelope every other transport produces at envelope validation. It is
+        // printed on @p out (or, under `--raw`, a value-free `cmd failed:` line
+        // on @p err) with exit 2 — never an unhandled exception or a FATAL log
+        // line. The id echo follows the CLI rule (`--id`, else `cli-1`) and the
+        // rejected name is never echoed (threat model T-77). This runs before
+        // the runtime is even acquired, so the outcome does not depend on the
+        // storage backend. A well-formed but unregistered name is distinct: it
+        // passes this check and resolves to `unknown_command` through the
+        // registry below.
         if (!commands::is_valid_command_name(command.command)
             || command.command.size()
                 > commands::envelope_limits {}.max_command_len)
@@ -433,8 +447,8 @@ int DispatchCmdCommand(const CmdCliCommand& command, const ServerConfig& config,
         }
         else {
             int rc = 0;
-            if (!assemble_args(command, config, descriptor, in, &args_json, err,
-                               &rc))
+            if (!assemble_args(
+                    command, config, descriptor, in, &args_json, err, &rc))
             {
                 return rc;
             }
@@ -450,8 +464,8 @@ int DispatchCmdCommand(const CmdCliCommand& command, const ServerConfig& config,
         const commands::scan_result scanned =
             commands::scan_object(args_json, args_limits);
         if (!scanned.ok) {
-            return reject_input(err, "invalid_envelope",
-                                "args must be a JSON object");
+            return reject_input(
+                err, "invalid_envelope", "args must be a JSON object");
         }
 
         // Step 4 (cont.): build the envelope and execute it as the local
@@ -464,9 +478,8 @@ int DispatchCmdCommand(const CmdCliCommand& command, const ServerConfig& config,
         caller.transport = "cli";
 
         const std::string id = command.request_id.value_or("cli-1");
-        const std::string envelope =
-            build_envelope(id, command.command, args_json, command.dry_run,
-                           command.async);
+        const std::string envelope = build_envelope(
+            id, command.command, args_json, command.dry_run, command.async);
 
         commands::envelope_limits limits;
         limits.max_bytes =
@@ -481,15 +494,14 @@ int DispatchCmdCommand(const CmdCliCommand& command, const ServerConfig& config,
         // reported via job.get through the same registry, and the runner is
         // shut down before returning (Task 05.0 subtask 20, decision log D13).
         if (response.ok && response.job.has_value()) {
-            return wait_and_report_job(command, config, *runtime, response, out,
-                                       err);
+            return wait_and_report_job(
+                command, config, *runtime, response, out, err);
         }
 
         // Steps 5-6: print the response (or only `result` under `--raw`) and
         // return the shared-table exit code.
         return print_response(response, command.raw, out, err);
-    }
-    catch (...) {
+    } catch (...) {
         // The function never throws (success criterion): any escaping exception
         // is mapped to a value-free internal failure. execute_json is const and
         // documented never to throw, so this is defense in depth.

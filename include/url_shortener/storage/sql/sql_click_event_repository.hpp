@@ -91,13 +91,14 @@ public:
      * column/direction literal selected by a `switch` over
      * `analytics::ClickEventSort` in the ORDER BY clause - no user text is ever
      * concatenated into SQL. The `text` filter is matched case-insensitively
-     * against `slug` OR `domain` with `LIKE ... ESCAPE '\'`, where `\`, `%`, and
+     * against `slug` OR `domain` with `LIKE ... ESCAPE '\'`, where `\`, `%`,
+     * and
      * `_` are escaped so wildcards are treated literally. Results are identical
      * across the SQLite and PostgreSQL backends (both lower-case the column and
      * the pattern); only the timestamp representation differs
      * (`INTEGER` epoch seconds vs `TIMESTAMPTZ` via `to_timestamp`/`EXTRACT`).
-     * `total` (a `COUNT(*)` before `OFFSET`/`LIMIT`) and the row window are read
-     * under a single lock hold so they are mutually consistent.
+     * `total` (a `COUNT(*)` before `OFFSET`/`LIMIT`) and the row window are
+     * read under a single lock hold so they are mutually consistent.
      *
      * @param query Filter, ordering, and paging parameters. `query.limit` is
      * clamped to `analytics::kMaxClickEventPageSize`. `query.text`, when set,

@@ -3,8 +3,8 @@
  * @brief Gap case for the metadata-only `jobs` table seen through the generic
  * `db.rows` command (milestone contract C6, threat model T-94 / T-13): a job
  * whose args digest, result payload and failure message all carry distinctive
- * markers surfaces through `db.rows {"table":"jobs"}` with none of those markers
- * in the serialized response, only its metadata (id, command, state,
+ * markers surfaces through `db.rows {"table":"jobs"}` with none of those
+ * markers in the serialized response, only its metadata (id, command, state,
  * error_code).
  *
  * `commands__65_jobs_table_source` already proves the `ITableSource` projection
@@ -145,10 +145,14 @@ BOOST_AUTO_TEST_CASE(jobs_rows_never_expose_args_or_results)
     JobRunner runner(clock, JobRunnerOptions {1, 8, 256});
 
     const std::string ok_id =
-        submit_ok(runner, "link.export", "ARGSDIGESTMARKER0",
+        submit_ok(runner,
+                  "link.export",
+                  "ARGSDIGESTMARKER0",
                   ok_body(R"({"payload":"RESULTPAYLOADMARKER"})"));
     const std::string fail_id = submit_ok(
-        runner, "link.import", "0123456789abcdef",
+        runner,
+        "link.import",
+        "0123456789abcdef",
         fail_body(CommandErrorCode::invalid_field, "FAILUREMSGMARKER --arg"));
     wait_terminal(runner, ok_id);
     wait_terminal(runner, fail_id);

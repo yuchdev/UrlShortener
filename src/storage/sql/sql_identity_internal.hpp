@@ -17,9 +17,9 @@ namespace detail
  * @brief Whether a SOCI DSN denotes a PostgreSQL backend (else SQLite).
  *
  * The one copy of the backend heuristic shared by every identity/tracking SQL
- * repository (previously duplicated verbatim in each TU). Behaviour is unchanged:
- * a `postgresql://`/`postgres://` scheme, or a libpq key/value DSN carrying
- * `host=` or `dbname=`, is PostgreSQL.
+ * repository (previously duplicated verbatim in each TU). Behaviour is
+ * unchanged: a `postgresql://`/`postgres://` scheme, or a libpq key/value DSN
+ * carrying `host=` or `dbname=`, is PostgreSQL.
  * @param dsn The connection string passed to the repository constructor.
  * @return `true` when @p dsn denotes PostgreSQL; `false` (SQLite) otherwise.
  */

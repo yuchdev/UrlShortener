@@ -1,12 +1,11 @@
 #define BOOST_TEST_MODULE admin_public_isolation_test
-#include <boost/test/unit_test.hpp>
-
 #include <algorithm>
 #include <optional>
 #include <string>
 #include <vector>
 
 #include <boost/beast/http.hpp>
+#include <boost/test/unit_test.hpp>
 
 #include "url_shortener/admin/commands/admin_command_registration.hpp"
 #include "url_shortener/app/link_backend.hpp"
@@ -68,8 +67,8 @@ BOOST_AUTO_TEST_CASE(public_router_has_no_admin_route)
             || entry.path_pattern.rfind("/admin/", 0) == 0;
         BOOST_TEST(!is_admin,
                    "public router exposes an admin route: "
-                       << entry.method << " " << entry.path_pattern
-                       << " (" << entry.route_label << ") - R13 violation");
+                       << entry.method << " " << entry.path_pattern << " ("
+                       << entry.route_label << ") - R13 violation");
     }
 }
 
@@ -114,8 +113,8 @@ BOOST_AUTO_TEST_CASE(public_registry_has_no_admin_descriptor)
                "pass vacuously)");
 
     // No descriptor in the public catalog is named in the admin auth group.
-    for (const commands::CommandDescriptor* d :
-         public_runtime.registry->list()) {
+    for (const commands::CommandDescriptor* d : public_runtime.registry->list())
+    {
         BOOST_REQUIRE(d != nullptr);
         BOOST_TEST(d->name.rfind("auth.", 0) != 0,
                    "public catalog contains an auth.* command: " << d->name);

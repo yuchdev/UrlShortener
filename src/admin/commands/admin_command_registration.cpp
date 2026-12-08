@@ -1,7 +1,7 @@
-#include "url_shortener/admin/commands/admin_command_registration.hpp"
-
 #include <string>
 #include <vector>
+
+#include "url_shortener/admin/commands/admin_command_registration.hpp"
 
 #include "url_shortener/admin/commands/analytics_commands.hpp"
 #include "url_shortener/admin/commands/audit_commands.hpp"
@@ -36,7 +36,8 @@ void registerAdminCommands(commands::CommandRegistry& registry,
     {
         // Identity comes straight from the session-derived caller (the registry
         // authorized `read` before the handler ran). `permissions[]` is a
-        // derived UI hint from the role (ADR 0004 §5), never a backend boundary.
+        // derived UI hint from the role (ADR 0004 §5), never a backend
+        // boundary.
         const ControlSet role = ctx.caller.control_set;
         const std::vector<std::string> perms = permissionsForRole(role);
 
@@ -93,9 +94,9 @@ void registerAdminCommands(commands::CommandRegistry& registry,
     }
 
     // `audit.list` (ADR 0004 §6, Task 07.0) enters ONLY when the admin runtime
-    // wired the audit trail. It is Admin-only (`manage_users`, T-192), read-only,
-    // and append-only at the command surface — there is deliberately no
-    // audit.update/audit.delete command; retention is time-only and off the
+    // wired the audit trail. It is Admin-only (`manage_users`, T-192),
+    // read-only, and append-only at the command surface — there is deliberately
+    // no audit.update/audit.delete command; retention is time-only and off the
     // command path (T-199). Public/cmd/stdio/tui runtimes pass no admin bundle,
     // so `audit.list` resolves to `command.not_found` everywhere else (T-190).
     if (services.audit != nullptr) {

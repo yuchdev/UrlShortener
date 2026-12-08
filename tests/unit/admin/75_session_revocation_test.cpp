@@ -1,9 +1,8 @@
 #define BOOST_TEST_MODULE admin_session_revocation_test
-#include <boost/test/unit_test.hpp>
-
 #include <chrono>
 #include <string>
 
+#include <boost/test/unit_test.hpp>
 #include <soci/soci.h>
 #include <soci/sqlite3/soci-sqlite3.h>
 
@@ -23,7 +22,6 @@
 // Boundaries: revoked_at transitions NULL -> set; a count of live sessions.
 // On failure first check: UserManagementService revokeAllForUser wiring.
 
-
 namespace
 {
 
@@ -32,11 +30,13 @@ void createSchema(soci::session& db)
     db << "CREATE TABLE app_users (id TEXT PRIMARY KEY, username TEXT NOT NULL "
           "UNIQUE, password_hash TEXT NOT NULL, control_set TEXT NOT NULL "
           "CHECK(control_set IN('admin','user')), is_active INTEGER NOT NULL "
-          "DEFAULT 1, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, "
+          "DEFAULT 1, created_at INTEGER NOT NULL, updated_at INTEGER NOT "
+          "NULL, "
           "last_login_at INTEGER NULL)";
     db << "CREATE TABLE auth_audit_log (id TEXT PRIMARY KEY, client_id TEXT "
           "NULL, username TEXT NULL, user_id TEXT NULL, action TEXT NOT NULL, "
-          "result TEXT NOT NULL, reason TEXT NULL, created_at INTEGER NOT NULL)";
+          "result TEXT NOT NULL, reason TEXT NULL, created_at INTEGER NOT "
+          "NULL)";
     db << "CREATE TABLE auth_sessions (id TEXT PRIMARY KEY, user_id TEXT NOT "
           "NULL, token_hash TEXT NOT NULL, client_id TEXT NULL, created_at "
           "INTEGER NOT NULL, last_used_at INTEGER NULL, expires_at INTEGER "
@@ -60,7 +60,8 @@ struct Fixture
         const UserCredentials u =
             svc.createUser(guard, name, "long enough pw1", role);
         sessions.createSession(
-            u.id, "tokenhash-" + name,
+            u.id,
+            "tokenhash-" + name,
             std::chrono::system_clock::now() + std::chrono::hours(8));
         return u.id;
     }

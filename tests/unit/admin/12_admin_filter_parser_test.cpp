@@ -1,10 +1,9 @@
 #define BOOST_TEST_MODULE admin_filter_parser_test
-#include <boost/test/unit_test.hpp>
-
 #include <string>
 #include <vector>
 
 #include <boost/beast/http.hpp>
+#include <boost/test/unit_test.hpp>
 
 #include "url_shortener/admin/query/admin_filter_parser.hpp"
 #include "url_shortener/core/config.hpp"
@@ -30,8 +29,8 @@ namespace
 
 bhttp::request<bhttp::string_body> makeReq()
 {
-    bhttp::request<bhttp::string_body> r {bhttp::verb::get,
-                                          "/admin/api/v1/url-pairs", 11};
+    bhttp::request<bhttp::string_body> r {
+        bhttp::verb::get, "/admin/api/v1/url-pairs", 11};
     r.set(bhttp::field::host, "127.0.0.1:9000");
     return r;
 }
@@ -48,8 +47,8 @@ Parsed run(const std::vector<query_param>& params)
     ::ServerConfig config;
     const auto req = makeReq();
     Parsed out;
-    out.ok = AdminFilter::parse(params, req, config, false, &out.filter,
-                                &out.error);
+    out.ok =
+        AdminFilter::parse(params, req, config, false, &out.filter, &out.error);
     return out;
 }
 

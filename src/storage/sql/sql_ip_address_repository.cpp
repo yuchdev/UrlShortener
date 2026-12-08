@@ -1,7 +1,7 @@
-#include "url_shortener/storage/sql/sql_ip_address_repository.hpp"
-
 #include <cstdint>
 #include <string>
+
+#include "url_shortener/storage/sql/sql_ip_address_repository.hpp"
 
 #include <soci/postgresql/soci-postgresql.h>
 #include <soci/soci.h>
@@ -115,10 +115,11 @@ bool SqlIpAddressRepository::List(const IpListQuery& query,
         const std::string page_sql = std::string("SELECT ") + k_summary_columns
             + " FROM ip_address" + where + order_by
             + " LIMIT :limit OFFSET :offset";
-        soci::rowset<soci::row> rs =
-            (session_.prepare << page_sql, soci::use(risk_set, "risk_set"),
-             soci::use(risk_val, "risk_val"), soci::use(limit, "limit"),
-             soci::use(offset, "offset"));
+        soci::rowset<soci::row> rs = (session_.prepare << page_sql,
+                                      soci::use(risk_set, "risk_set"),
+                                      soci::use(risk_val, "risk_val"),
+                                      soci::use(limit, "limit"),
+                                      soci::use(offset, "offset"));
 
         IpListPage page;
         page.total = static_cast<std::uint64_t>(total < 0 ? 0 : total);
@@ -127,8 +128,7 @@ bool SqlIpAddressRepository::List(const IpListQuery& query,
         }
         *out = std::move(page);
         return true;
-    }
-    catch (const std::exception& ex) {
+    } catch (const std::exception& ex) {
         if (error != nullptr) {
             *error = ex.what();
         }
@@ -152,7 +152,7 @@ bool SqlIpAddressRepository::GetById(const std::string& id,
     try {
         soci::rowset<soci::row> rs =
             (session_.prepare << std::string("SELECT ") + k_summary_columns
-                 + " FROM ip_address WHERE id = :id",
+                     + " FROM ip_address WHERE id = :id",
              soci::use(id_val, "id"));
         for (const auto& r : rs) {
             *out = ip_from_row(r);
@@ -161,8 +161,7 @@ bool SqlIpAddressRepository::GetById(const std::string& id,
         }
         *found = false;
         return true;
-    }
-    catch (const std::exception& ex) {
+    } catch (const std::exception& ex) {
         if (error != nullptr) {
             *error = ex.what();
         }
@@ -202,12 +201,14 @@ bool SqlIpAddressRepository::ListRelated(const std::string& id,
                     soci::use(id_val, "id"), soci::into(total);
                 out->total = static_cast<std::uint64_t>(total < 0 ? 0 : total);
                 soci::rowset<soci::row> rs =
-                    (session_.prepare << "SELECT occurred_at, slug, risk_level, "
-                                         "referrer_bounded FROM tracking_event "
-                                         "WHERE ip_id = :id "
-                                         "ORDER BY occurred_at DESC, id DESC "
-                                         "LIMIT :limit OFFSET :offset",
-                     soci::use(id_val, "id"), soci::use(lim, "limit"),
+                    (session_.prepare
+                         << "SELECT occurred_at, slug, risk_level, "
+                            "referrer_bounded FROM tracking_event "
+                            "WHERE ip_id = :id "
+                            "ORDER BY occurred_at DESC, id DESC "
+                            "LIMIT :limit OFFSET :offset",
+                     soci::use(id_val, "id"),
+                     soci::use(lim, "limit"),
                      soci::use(off, "offset"));
                 for (const auto& r : rs) {
                     RelatedEvent ev;
@@ -238,7 +239,8 @@ bool SqlIpAddressRepository::ListRelated(const std::string& id,
                             "AND te.fingerprint_id IS NOT NULL) "
                             "ORDER BY fp.last_seen_at DESC, fp.id DESC "
                             "LIMIT :limit OFFSET :offset",
-                     soci::use(id_val, "id"), soci::use(lim, "limit"),
+                     soci::use(id_val, "id"),
+                     soci::use(lim, "limit"),
                      soci::use(off, "offset"));
                 for (const auto& r : rs) {
                     RelatedFingerprint fp;
@@ -271,14 +273,15 @@ bool SqlIpAddressRepository::ListRelated(const std::string& id,
                             "AND te.visitor_profile_id IS NOT NULL) "
                             "ORDER BY vp.last_seen_at DESC, vp.id DESC "
                             "LIMIT :limit OFFSET :offset",
-                     soci::use(id_val, "id"), soci::use(lim, "limit"),
+                     soci::use(id_val, "id"),
+                     soci::use(lim, "limit"),
                      soci::use(off, "offset"));
                 for (const auto& r : rs) {
                     RelatedVisitor v;
                     v.id = r.get<std::string>("id");
                     v.last_seen_at = r.get<long long>("last_seen_at");
-                    v.redirect_count =
-                        static_cast<std::uint64_t>(r.get<long long>("redirect_count"));
+                    v.redirect_count = static_cast<std::uint64_t>(
+                        r.get<long long>("redirect_count"));
                     v.current_risk_level =
                         r.get<std::string>("current_risk_level");
                     out->visitors.push_back(std::move(v));
@@ -287,8 +290,7 @@ bool SqlIpAddressRepository::ListRelated(const std::string& id,
             }
         }
         return true;
-    }
-    catch (const std::exception& ex) {
+    } catch (const std::exception& ex) {
         if (error != nullptr) {
             *error = ex.what();
         }
@@ -316,7 +318,8 @@ bool SqlIpAddressRepository::Upsert(const IpRecord& record, std::string* error)
     std::lock_guard<std::mutex> lock(mutex_);
     try {
         soci::transaction tx(session_);
-        session_ << "DELETE FROM ip_address WHERE id = :id", soci::use(id, "id");
+        session_ << "DELETE FROM ip_address WHERE id = :id",
+            soci::use(id, "id");
         session_ << "INSERT INTO ip_address (id, ip_hash, ip_coarse, "
                     "first_seen_at, last_seen_at, redirect_count, "
                     "current_risk_score, current_risk_level) VALUES "
@@ -325,13 +328,13 @@ bool SqlIpAddressRepository::Upsert(const IpRecord& record, std::string* error)
             soci::use(id, "id"), soci::use(ip_hash, "ip_hash"),
             soci::use(ip_coarse, "ip_coarse"),
             soci::use(first_seen, "first_seen"),
-            soci::use(last_seen, "last_seen"), soci::use(redirects, "redirects"),
+            soci::use(last_seen, "last_seen"),
+            soci::use(redirects, "redirects"),
             soci::use(risk_score, "risk_score"),
             soci::use(risk_level, "risk_level");
         tx.commit();
         return true;
-    }
-    catch (const std::exception& ex) {
+    } catch (const std::exception& ex) {
         if (error != nullptr) {
             *error = ex.what();
         }
@@ -373,8 +376,7 @@ bool SqlIpAddressRepository::GetByIpHash(const std::string& ip_hash,
         *out = ip_from_row(r);
         *found = true;
         return true;
-    }
-    catch (const std::exception& ex) {
+    } catch (const std::exception& ex) {
         if (error != nullptr) {
             *error = ex.what();
         }

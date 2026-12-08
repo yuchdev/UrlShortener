@@ -1,7 +1,7 @@
 /**
  * @file 32_cmd_invalid_command_name.cpp
- * @brief Unit tests pinning that `cmd` maps a syntactically invalid command name
- * to the catalog's `invalid_envelope` envelope (exit 2), never a crash.
+ * @brief Unit tests pinning that `cmd` maps a syntactically invalid command
+ * name to the catalog's `invalid_envelope` envelope (exit 2), never a crash.
  *
  * Type: unit (in-process, injected std::istringstream/std::ostringstream; no
  * network, no subprocess).
@@ -13,8 +13,8 @@
  *   @ref url_shortener::commands::is_valid_command_name before the registry
  *   lookup, so the dispatcher must print an `"ok":false` /
  *   `error.code == "invalid_envelope"` envelope on stdout, return exit 2, and
- *   write nothing (no FATAL line) to stderr. A well-formed but unknown name is a
- *   different outcome (`unknown_command`), proven in `08_cmd_dispatch.cpp`.
+ *   write nothing (no FATAL line) to stderr. A well-formed but unknown name is
+ * a different outcome (`unknown_command`), proven in `08_cmd_dispatch.cpp`.
  *
  * Boundaries:
  *   - Upper-case / empty / slash / 200-byte names -> exit 2, invalid_envelope.
@@ -24,20 +24,19 @@
  *   - stderr never carries a `FATAL` level line (the bug produced one).
  *
  * On failure first check:
- *   - That cmd_dispatch.cpp still guards the name before the registry lookup and
- *     routes the exit code through commands::exit_code_for (invalid_envelope ->
- *     2), and that the CLI parser still carries a malformed name verbatim rather
- *     than throwing.
+ *   - That cmd_dispatch.cpp still guards the name before the registry lookup
+ * and routes the exit code through commands::exit_code_for (invalid_envelope ->
+ *     2), and that the CLI parser still carries a malformed name verbatim
+ * rather than throwing.
  *
  * Regression for: `url_shortener cmd LINK.CREATE --json '{}'` crashing with a
  * FATAL log line and exit 1 instead of returning the exit-2 envelope.
  */
 #define BOOST_TEST_MODULE CliCmdInvalidCommandName
-#include <boost/test/unit_test.hpp>
-
 #include <sstream>
 #include <string>
 
+#include <boost/test/unit_test.hpp>
 #include <url_shortener/cli/cli_parser.hpp>
 #include <url_shortener/cli/cmd_dispatch.hpp>
 #include <url_shortener/core/config.hpp>
@@ -69,8 +68,8 @@ CmdResult run(const CmdCliCommand& command, const ServerConfig& config)
     std::ostringstream out;
     std::ostringstream err;
     CmdResult result;
-    result.rc = url_shortener::cli::DispatchCmdCommand(command, config, in, out,
-                                                       err);
+    result.rc =
+        url_shortener::cli::DispatchCmdCommand(command, config, in, out, err);
     result.out = out.str();
     result.err = err.str();
     return result;
@@ -100,9 +99,11 @@ BOOST_AUTO_TEST_CASE(invalid_names_return_invalid_envelope_envelope)
     const ServerConfig config = makeConfig();
     const std::string over_length(200, 'a');  // valid chars, over the 64 cap.
 
-    for (const std::string& name :
-         {std::string("LINK.CREATE"), std::string(""), std::string("a/b"),
-          std::string("has space"), over_length})
+    for (const std::string& name : {std::string("LINK.CREATE"),
+                                    std::string(""),
+                                    std::string("a/b"),
+                                    std::string("has space"),
+                                    over_length})
     {
         const CmdResult r = run(named(name), config);
 
@@ -185,11 +186,12 @@ BOOST_AUTO_TEST_CASE(malformed_arg_returns_invalid_envelope_envelope)
 }
 
 /**
- * [Unit][CLI] A well-formed `--arg k=` (empty VALUE) does NOT set the marker and
- * is coerced normally, so the dispatcher does not short-circuit to
+ * [Unit][CLI] A well-formed `--arg k=` (empty VALUE) does NOT set the marker
+ * and is coerced normally, so the dispatcher does not short-circuit to
  * `invalid_envelope`: the request reaches the registry and resolves on the
- * command's own argument rules (here `link.get` with no `slug` -> `invalid_field`,
- * NOT `invalid_envelope`). This pins the empty-value-stays-valid decision.
+ * command's own argument rules (here `link.get` with no `slug` ->
+ * `invalid_field`, NOT `invalid_envelope`). This pins the
+ * empty-value-stays-valid decision.
  */
 BOOST_AUTO_TEST_CASE(empty_arg_value_is_not_malformed)
 {

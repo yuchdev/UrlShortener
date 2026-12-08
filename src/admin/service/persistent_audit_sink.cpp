@@ -1,7 +1,7 @@
-#include "url_shortener/admin/service/persistent_audit_sink.hpp"
-
 #include <chrono>
 #include <exception>
+
+#include "url_shortener/admin/service/persistent_audit_sink.hpp"
 
 #include "url_shortener/core/utils.hpp"
 #include "url_shortener/storage/admin_audit_sanitize.hpp"
@@ -56,11 +56,12 @@ std::string sessionReadAuditDedupKey(const std::string& event,
                                      const std::string& subject,
                                      const std::string& action)
 {
-    // The session id is the key's identity slot (the `peer_raw` position, with no
-    // peer hash); the subject (target type) is inserted before the action so a
-    // `visitor.get` and an `ip.get` from the same session do not collide (D2).
-    return boundedAuditDedupKey(event, std::string(), session_id, action,
-                                subject);
+    // The session id is the key's identity slot (the `peer_raw` position, with
+    // no peer hash); the subject (target type) is inserted before the action so
+    // a `visitor.get` and an `ip.get` from the same session do not collide
+    // (D2).
+    return boundedAuditDedupKey(
+        event, std::string(), session_id, action, subject);
 }
 
 PersistentAuditSink::PersistentAuditSink(
@@ -69,7 +70,8 @@ PersistentAuditSink::PersistentAuditSink(
     std::function<std::int64_t()> now)
     : repository_(repository)
     , logger_(std::move(logger))
-    , now_(now ? std::move(now) : std::function<std::int64_t()>(system_now_epoch))
+    , now_(now ? std::move(now)
+               : std::function<std::int64_t()>(system_now_epoch))
 {
 }
 
@@ -111,20 +113,18 @@ bool PersistentAuditSink::appendRow(
             return false;
         }
         return true;
-    }
-    catch (const std::exception& ex) {
+    } catch (const std::exception& ex) {
         failures_.fetch_add(1, std::memory_order_relaxed);
         try {
-            logger_.error("admin_audit_write_failed",
-                          {{"action", storage::stripControlBytes(record.action)},
-                           {"error", storage::stripControlBytes(ex.what())}});
-        }
-        catch (...) {
+            logger_.error(
+                "admin_audit_write_failed",
+                {{"action", storage::stripControlBytes(record.action)},
+                 {"error", storage::stripControlBytes(ex.what())}});
+        } catch (...) {
             // Logging itself failed; the counter already recorded the drop.
         }
         return false;
-    }
-    catch (...) {
+    } catch (...) {
         failures_.fetch_add(1, std::memory_order_relaxed);
         return false;
     }
@@ -137,8 +137,9 @@ void PersistentAuditSink::record(const commands::AuditRecord& record) noexcept
     // request_id / target_type (the command layer carries none). metadata_json
     // records only the supplied argument NAMES (never values, C6): the registry
     // already sorted, de-duplicated and capped them, and here they are rendered
-    // as `{"fields":[...]}` with the sanctioned JSON encoder (jsonString escapes
-    // each name); sanitizeAuditRecord later caps the column to the metadata cap.
+    // as `{"fields":[...]}` with the sanctioned JSON encoder (jsonString
+    // escapes each name); sanitizeAuditRecord later caps the column to the
+    // metadata cap.
     row.occurred_at = now_ ? now_() : system_now_epoch();
     row.console_user = record.principal;
     row.transport = record.transport;

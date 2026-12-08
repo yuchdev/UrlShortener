@@ -6,7 +6,6 @@
 #include <string>
 
 #include <boost/test/unit_test.hpp>
-
 #include <url_shortener/tui/terminal_restore.hpp>
 
 using url_shortener::tui::FdTerminalSink;
@@ -45,12 +44,14 @@ private:
 class SpyModeRestore final : public ITerminalModeRestore
 {
 public:
-    explicit SpyModeRestore(const RecordingSink& sink) : m_sink_(sink) {}
+    explicit SpyModeRestore(const RecordingSink& sink)
+        : m_sink_(sink)
+    {
+    }
 
     void restore_mode() noexcept override
     {
-        if (m_calls_ == 0)
-        {
+        if (m_calls_ == 0) {
             m_sink_empty_on_first_call_ = m_sink_.bytes().empty();
         }
         ++m_calls_;
@@ -73,8 +74,7 @@ std::size_t count_occurrences(const std::string& haystack,
 {
     std::size_t count = 0;
     std::string::size_type pos = haystack.find(needle);
-    while (pos != std::string::npos)
-    {
+    while (pos != std::string::npos) {
         ++count;
         pos = haystack.find(needle, pos + needle.size());
     }
@@ -107,13 +107,10 @@ BOOST_AUTO_TEST_CASE(exception_from_loop_restores_once_and_propagates)
     TerminalRestore restore(sink);
 
     bool threw = false;
-    try
-    {
+    try {
         run_with_restore(restore,
                          [] { throw std::runtime_error("screen blew up"); });
-    }
-    catch (const std::runtime_error&)
-    {
+    } catch (const std::runtime_error&) {
         threw = true;
     }
 

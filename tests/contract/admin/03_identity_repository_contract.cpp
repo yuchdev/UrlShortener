@@ -1,6 +1,4 @@
 #define BOOST_TEST_MODULE admin_identity_repository_contract
-#include <boost/test/unit_test.hpp>
-
 #include <cstdio>
 #include <filesystem>
 #include <functional>
@@ -10,6 +8,7 @@
 #include <string>
 #include <vector>
 
+#include <boost/test/unit_test.hpp>
 #include <soci/soci.h>
 #include <soci/sqlite3/soci-sqlite3.h>
 
@@ -50,8 +49,8 @@ std::string freshSqlitePath()
     const auto draw = (static_cast<unsigned long long>(device()) << 32U)
         ^ static_cast<unsigned long long>(device());
     char buffer[64];
-    std::snprintf(buffer, sizeof(buffer), "us_identity_contract_%llx.sqlite3",
-                  draw);
+    std::snprintf(
+        buffer, sizeof(buffer), "us_identity_contract_%llx.sqlite3", draw);
     const std::string path =
         (std::filesystem::temp_directory_path() / buffer).string();
     soci::session s(soci::sqlite3, path);
@@ -68,23 +67,28 @@ struct VisitorHarness
 std::vector<VisitorHarness> visitorHarnesses()
 {
     std::vector<VisitorHarness> out;
-    out.push_back({"inmemory", []
+    out.push_back({"inmemory",
+                   []
                    {
                        return std::make_shared<
                            storage::InMemoryVisitorProfileRepository>();
                    }});
-    out.push_back({"sqlite", []
-                   {
-                       return std::make_shared<sql::SqlVisitorProfileRepository>(
-                           freshSqlitePath());
-                   }});
+    out.push_back(
+        {"sqlite",
+         []
+         {
+             return std::make_shared<sql::SqlVisitorProfileRepository>(
+                 freshSqlitePath());
+         }});
     if (const char* dsn = std::getenv("URL_SHORTENER_TEST_POSTGRES_DSN")) {
         const std::string value(dsn);
-        out.push_back({"postgres", [value]
-                       {
-                           return std::make_shared<
-                               sql::SqlVisitorProfileRepository>(value);
-                       }});
+        out.push_back(
+            {"postgres",
+             [value]
+             {
+                 return std::make_shared<sql::SqlVisitorProfileRepository>(
+                     value);
+             }});
     }
     return out;
 }
@@ -98,28 +102,33 @@ struct TrackingHarness
 std::vector<TrackingHarness> trackingHarnesses()
 {
     std::vector<TrackingHarness> out;
-    out.push_back({"inmemory", []
+    out.push_back({"inmemory",
+                   []
                    {
                        return std::make_shared<
                            storage::InMemoryTrackingEventRepository>();
                    }});
-    out.push_back({"sqlite", []
+    out.push_back({"sqlite",
+                   []
                    {
                        return std::make_shared<sql::SqlTrackingEventRepository>(
                            freshSqlitePath());
                    }});
     if (const char* dsn = std::getenv("URL_SHORTENER_TEST_POSTGRES_DSN")) {
         const std::string value(dsn);
-        out.push_back({"postgres", [value]
-                       {
-                           return std::make_shared<
-                               sql::SqlTrackingEventRepository>(value);
-                       }});
+        out.push_back(
+            {"postgres",
+             [value]
+             {
+                 return std::make_shared<sql::SqlTrackingEventRepository>(
+                     value);
+             }});
     }
     return out;
 }
 
-storage::VisitorProfileRecord profile(const std::string& id, long long last_seen,
+storage::VisitorProfileRecord profile(const std::string& id,
+                                      long long last_seen,
                                       const std::string& risk)
 {
     storage::VisitorProfileRecord v;
@@ -140,23 +149,26 @@ struct FingerprintHarness
 std::vector<FingerprintHarness> fingerprintHarnesses()
 {
     std::vector<FingerprintHarness> out;
-    out.push_back({"inmemory", []
-                   {
-                       return std::make_shared<
-                           storage::InMemoryFingerprintRepository>();
-                   }});
-    out.push_back({"sqlite", []
+    out.push_back(
+        {"inmemory",
+         []
+         {
+             return std::make_shared<storage::InMemoryFingerprintRepository>();
+         }});
+    out.push_back({"sqlite",
+                   []
                    {
                        return std::make_shared<sql::SqlFingerprintRepository>(
                            freshSqlitePath());
                    }});
     if (const char* dsn = std::getenv("URL_SHORTENER_TEST_POSTGRES_DSN")) {
         const std::string value(dsn);
-        out.push_back({"postgres", [value]
-                       {
-                           return std::make_shared<sql::SqlFingerprintRepository>(
-                               value);
-                       }});
+        out.push_back(
+            {"postgres",
+             [value]
+             {
+                 return std::make_shared<sql::SqlFingerprintRepository>(value);
+             }});
     }
     return out;
 }
@@ -170,23 +182,22 @@ struct IpHarness
 std::vector<IpHarness> ipHarnesses()
 {
     std::vector<IpHarness> out;
-    out.push_back({"inmemory", []
-                   {
-                       return std::make_shared<
-                           storage::InMemoryIpAddressRepository>();
-                   }});
-    out.push_back({"sqlite", []
+    out.push_back(
+        {"inmemory",
+         []
+         { return std::make_shared<storage::InMemoryIpAddressRepository>(); }});
+    out.push_back({"sqlite",
+                   []
                    {
                        return std::make_shared<sql::SqlIpAddressRepository>(
                            freshSqlitePath());
                    }});
     if (const char* dsn = std::getenv("URL_SHORTENER_TEST_POSTGRES_DSN")) {
         const std::string value(dsn);
-        out.push_back({"postgres", [value]
-                       {
-                           return std::make_shared<sql::SqlIpAddressRepository>(
-                               value);
-                       }});
+        out.push_back(
+            {"postgres",
+             [value]
+             { return std::make_shared<sql::SqlIpAddressRepository>(value); }});
     }
     return out;
 }
@@ -227,12 +238,13 @@ BOOST_AUTO_TEST_CASE(visitor_upsert_list_get_and_zero_state_related)
         BOOST_TEST(found);
         BOOST_TEST(got.id == a);
 
-        BOOST_REQUIRE(repo->GetById(generateIdentityId(), &got, &found, &error));
+        BOOST_REQUIRE(
+            repo->GetById(generateIdentityId(), &got, &found, &error));
         BOOST_TEST(!found);
 
         storage::VisitorRelatedPage rel;
-        BOOST_REQUIRE(repo->ListRelated(a, storage::VisitorRelation::fingerprints,
-                                        0, 50, &rel, &error));
+        BOOST_REQUIRE(repo->ListRelated(
+            a, storage::VisitorRelation::fingerprints, 0, 50, &rel, &error));
         BOOST_TEST(rel.total == 0u);
         BOOST_TEST(rel.fingerprints.empty());
 
@@ -271,11 +283,11 @@ BOOST_AUTO_TEST_CASE(visitor_bump_counters_is_atomic_increment)
         storage::VisitorProfileRecord got;
         BOOST_REQUIRE(repo->GetById(a, &got, &found, &error));
         BOOST_REQUIRE(found);
-        BOOST_TEST(got.redirect_count == 5u);               // 1 + 2 + 2
-        BOOST_TEST(got.known_fingerprint_count == 3u);      // 1 + 1 + 1
-        BOOST_TEST(got.known_ip_count == 7u);               // 1 + 3 + 3
+        BOOST_TEST(got.redirect_count == 5u);  // 1 + 2 + 2
+        BOOST_TEST(got.known_fingerprint_count == 3u);  // 1 + 1 + 1
+        BOOST_TEST(got.known_ip_count == 7u);  // 1 + 3 + 3
         BOOST_TEST(got.regeneration_attempt_count == 10u);  // 0 + 5 + 5
-        BOOST_TEST(got.last_seen_at == 500);                // advanced once
+        BOOST_TEST(got.last_seen_at == 500);  // advanced once
         // Risk columns are never written by a bump (T-180).
         BOOST_TEST(got.current_risk_score == 0u);
         BOOST_TEST(got.current_risk_level == "low");
@@ -330,8 +342,8 @@ BOOST_AUTO_TEST_CASE(tracking_insert_hasany_and_per_slug_counts)
         BOOST_TEST(any == true);
 
         std::map<std::string, storage::SlugIdentityCounts> counts;
-        BOOST_REQUIRE(repo->PerSlugCounts(storage::AnalyticsRange {},
-                                          {"abx", "nope"}, &counts, &error));
+        BOOST_REQUIRE(repo->PerSlugCounts(
+            storage::AnalyticsRange {}, {"abx", "nope"}, &counts, &error));
         BOOST_TEST(counts.size() == 2u);
         BOOST_TEST(counts["abx"].unique_visitors == 2u);
         BOOST_TEST(counts["abx"].unique_ips == 1u);
@@ -340,8 +352,8 @@ BOOST_AUTO_TEST_CASE(tracking_insert_hasany_and_per_slug_counts)
         BOOST_TEST(counts["nope"].unique_visitors == 0u);
 
         std::map<std::string, storage::SlugIdentityCounts> empty_out;
-        BOOST_REQUIRE(repo->PerSlugCounts(storage::AnalyticsRange {}, {},
-                                          &empty_out, &error));
+        BOOST_REQUIRE(repo->PerSlugCounts(
+            storage::AnalyticsRange {}, {}, &empty_out, &error));
         BOOST_TEST(empty_out.empty());
 
         BOOST_TEST(!repo->HasAny(nullptr, &error));
@@ -401,7 +413,8 @@ BOOST_AUTO_TEST_CASE(fingerprint_upsert_list_get_signals_and_zero_state)
         BOOST_TEST(got.id == a);
         BOOST_TEST(got.fingerprint_hash.empty());  // never read back (T-168)
 
-        BOOST_REQUIRE(repo->GetById(generateIdentityId(), &got, &found, &error));
+        BOOST_REQUIRE(
+            repo->GetById(generateIdentityId(), &got, &found, &error));
         BOOST_TEST(!found);
 
         // Signals: empty until appended, then read back.
@@ -418,13 +431,13 @@ BOOST_AUTO_TEST_CASE(fingerprint_upsert_list_get_signals_and_zero_state)
         BOOST_TEST(signals[0].value == "chrome");
 
         // RecordRegeneration succeeds (write-path pin for Task 06.0).
-        BOOST_REQUIRE(repo->RecordRegeneration(generateIdentityId(), a, 160,
-                                               &error));
+        BOOST_REQUIRE(
+            repo->RecordRegeneration(generateIdentityId(), a, 160, &error));
 
         // Zero-state related for ips.
         storage::FingerprintRelatedPage rel;
-        BOOST_REQUIRE(repo->ListRelated(a, storage::FingerprintRelation::ips, 0,
-                                        50, &rel, &error));
+        BOOST_REQUIRE(repo->ListRelated(
+            a, storage::FingerprintRelation::ips, 0, 50, &rel, &error));
         BOOST_TEST(rel.total == 0u);
         BOOST_TEST(rel.ips.empty());
 
@@ -483,12 +496,13 @@ BOOST_AUTO_TEST_CASE(ip_upsert_list_get_and_zero_state_related)
         BOOST_TEST(got.ip_coarse == "203.0.113.0/24");
         BOOST_TEST(got.ip_hash.empty());  // never read back (T-168/T-169)
 
-        BOOST_REQUIRE(repo->GetById(generateIdentityId(), &got, &found, &error));
+        BOOST_REQUIRE(
+            repo->GetById(generateIdentityId(), &got, &found, &error));
         BOOST_TEST(!found);
 
         storage::IpRelatedPage rel;
-        BOOST_REQUIRE(repo->ListRelated(a, storage::IpRelation::fingerprints, 0,
-                                        50, &rel, &error));
+        BOOST_REQUIRE(repo->ListRelated(
+            a, storage::IpRelation::fingerprints, 0, 50, &rel, &error));
         BOOST_TEST(rel.total == 0u);
         BOOST_TEST(rel.fingerprints.empty());
 

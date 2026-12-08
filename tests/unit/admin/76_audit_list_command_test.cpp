@@ -1,7 +1,7 @@
 #define BOOST_TEST_MODULE admin_audit_list_command
-#include <boost/test/unit_test.hpp>
-
 #include <string>
+
+#include <boost/test/unit_test.hpp>
 
 #include "url_shortener/admin/commands/admin_command_registration.hpp"
 #include "url_shortener/admin/commands/audit_commands.hpp"
@@ -20,7 +20,8 @@
 //   gate (T-192) and the append-only command surface (T-199).
 // Boundaries: malformed metadata, hostile username, read-only denial, no
 //   audit-mutation command in the admin registry.
-// On failure first check: makeAuditListDescriptor's auditViewJson projection and
+// On failure first check: makeAuditListDescriptor's auditViewJson projection
+// and
 //   registerAdminCommands' audit.list wiring.
 
 using url_shortener::commands::CallerContext;
@@ -73,11 +74,13 @@ struct Registry
     InMemoryAdminAuditRepository& repo;
     CommandRegistry registry;
 
-    explicit Registry(InMemoryAdminAuditRepository& r) : repo(r)
+    explicit Registry(InMemoryAdminAuditRepository& r)
+        : repo(r)
     {
         url_shortener::admin::AdminRuntimeServices services;
         services.audit = &repo;
-        url_shortener::admin::registerAdminCommands(registry, services, nullptr);
+        url_shortener::admin::registerAdminCommands(
+            registry, services, nullptr);
     }
 };
 
@@ -184,7 +187,7 @@ BOOST_AUTO_TEST_CASE(attacker_seeded_username_is_escaped_text_only)
     // as JSON-escaped text (not raw), and never as a field name.
     std::string hostile = "<img src=x onerror=1>";
     hostile.push_back('\x01');  // control byte, stripped at write time
-    hostile.push_back('"');     // quote, must be JSON-escaped on output
+    hostile.push_back('"');  // quote, must be JSON-escaped on output
 
     AdminAuditRecord r;
     r.occurred_at = 400;
@@ -247,8 +250,8 @@ BOOST_AUTO_TEST_CASE(admin_registry_has_no_audit_mutation_command)
             BOOST_TEST((d->permission
                         == url_shortener::commands::Permission::manage_users));
         }
-        const bool is_other_audit = d->name.rfind("audit.", 0) == 0
-            && d->name != "audit.list";
+        const bool is_other_audit =
+            d->name.rfind("audit.", 0) == 0 && d->name != "audit.list";
         BOOST_TEST(!is_other_audit,
                    "unexpected audit mutation command: " << d->name);
     }

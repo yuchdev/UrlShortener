@@ -29,8 +29,8 @@ namespace url_shortener::storage
 struct AdminAuditRecord
 {
     ///< Opaque unique row id (e.g. a random hex token). Empty on an input
-    ///< record: the repository assigns one on @ref IAdminAuditRepository::append
-    ///< when empty.
+    ///< record: the repository assigns one on @ref
+    ///< IAdminAuditRepository::append when empty.
     std::string id;
 
     ///< Event time as epoch seconds (UTC). Set by the writer; the repository
@@ -73,8 +73,8 @@ struct AdminAuditRecord
     std::optional<std::string> request_id;
 
     ///< Compact JSON object of non-secret, value-free structured context, built
-    ///< only with the sanctioned JSON helpers (`core/utils.hpp`). Absent when no
-    ///< metadata was attached; never carries argument values or secrets.
+    ///< only with the sanctioned JSON helpers (`core/utils.hpp`). Absent when
+    ///< no metadata was attached; never carries argument values or secrets.
     std::optional<std::string> metadata_json;
 };
 
@@ -85,12 +85,12 @@ struct AdminAuditRecord
  */
 struct AdminAuditQuery
 {
-    ///< Inclusive lower bound on `occurred_at` (epoch seconds); unset = no lower
-    ///< bound.
+    ///< Inclusive lower bound on `occurred_at` (epoch seconds); unset = no
+    ///< lower bound.
     std::optional<std::int64_t> from;
 
-    ///< Inclusive upper bound on `occurred_at` (epoch seconds); unset = no upper
-    ///< bound.
+    ///< Inclusive upper bound on `occurred_at` (epoch seconds); unset = no
+    ///< upper bound.
     std::optional<std::int64_t> to;
 
     ///< Exact-match `console_user` filter; unset = any user.

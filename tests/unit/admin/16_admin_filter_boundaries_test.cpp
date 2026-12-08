@@ -1,11 +1,10 @@
 #define BOOST_TEST_MODULE admin_filter_boundaries_test
-#include <boost/test/unit_test.hpp>
-
 #include <algorithm>
 #include <string>
 #include <vector>
 
 #include <boost/beast/http.hpp>
+#include <boost/test/unit_test.hpp>
 
 #include "url_shortener/admin/query/admin_filter_parser.hpp"
 #include "url_shortener/core/config.hpp"
@@ -24,8 +23,8 @@
 // admin_filter_parser.cpp.
 
 namespace bhttp = boost::beast::http;
-using url_shortener::admin::adminFilterNames;
 using url_shortener::admin::AdminFilter;
+using url_shortener::admin::adminFilterNames;
 using url_shortener::admin::isFreeTextValue;
 using url_shortener::admin::isIdValue;
 using url_shortener::http::query_param;
@@ -35,8 +34,8 @@ namespace
 
 bhttp::request<bhttp::string_body> makeReq()
 {
-    bhttp::request<bhttp::string_body> r {bhttp::verb::get,
-                                          "/admin/api/v1/url-pairs", 11};
+    bhttp::request<bhttp::string_body> r {
+        bhttp::verb::get, "/admin/api/v1/url-pairs", 11};
     r.set(bhttp::field::host, "127.0.0.1:9000");
     return r;
 }
@@ -68,7 +67,7 @@ std::string two_byte_chars(std::size_t count)
 // points) is accepted; 130 bytes (65 code points) is rejected.
 BOOST_AUTO_TEST_CASE(free_text_byte_cap_on_multibyte_utf8)
 {
-    BOOST_TEST(isFreeTextValue(two_byte_chars(64)));   // 128 bytes
+    BOOST_TEST(isFreeTextValue(two_byte_chars(64)));  // 128 bytes
     BOOST_TEST(!isFreeTextValue(two_byte_chars(65)));  // 130 bytes
 }
 
@@ -77,7 +76,7 @@ BOOST_AUTO_TEST_CASE(free_text_byte_cap_on_multibyte_utf8)
 // 126 ASCII + one 2-byte char = 128 bytes is accepted.
 BOOST_AUTO_TEST_CASE(free_text_byte_boundary_with_trailing_multibyte)
 {
-    BOOST_TEST(isFreeTextValue(std::string(126, 'a') + "\xC3\xA9"));   // 128
+    BOOST_TEST(isFreeTextValue(std::string(126, 'a') + "\xC3\xA9"));  // 128
     BOOST_TEST(!isFreeTextValue(std::string(127, 'a') + "\xC3\xA9"));  // 129
 }
 
@@ -97,7 +96,8 @@ BOOST_AUTO_TEST_CASE(control_bytes_rejected)
     BOOST_TEST(!isFreeTextValue(del));
 }
 
-// A CR/LF reaching the `q` filter through parse() is a 400, not a silent accept.
+// A CR/LF reaching the `q` filter through parse() is a 400, not a silent
+// accept.
 BOOST_AUTO_TEST_CASE(control_byte_in_q_rejected_by_parse)
 {
     BOOST_TEST(!parse_ok({{"q", std::string("a\r\nb")}}));
@@ -114,14 +114,16 @@ BOOST_AUTO_TEST_CASE(id_grammar_boundary)
     BOOST_TEST(!parse_ok({{"short_code", std::string(65, 'a')}}));
 }
 
-// The reconciled vocabulary carries no dropped/forbidden identity field: neither
-// `ips:read_full` nor `bot_status` is a recognized filter name (ADR 0004 ruling
-// 3; the AdminFilter struct also has no such member - a compile-time guarantee).
+// The reconciled vocabulary carries no dropped/forbidden identity field:
+// neither `ips:read_full` nor `bot_status` is a recognized filter name (ADR
+// 0004 ruling 3; the AdminFilter struct also has no such member - a
+// compile-time guarantee).
 BOOST_AUTO_TEST_CASE(no_dropped_identity_fields_in_vocabulary)
 {
     const std::vector<std::string>& names = adminFilterNames();
     for (const char* forbidden :
-         {"ips:read_full", "ips_read_full", "bot_status", "read_full"}) {
+         {"ips:read_full", "ips_read_full", "bot_status", "read_full"})
+    {
         const bool present =
             std::find(names.begin(), names.end(), forbidden) != names.end();
         BOOST_TEST(!present, forbidden << " must not be a filter name");

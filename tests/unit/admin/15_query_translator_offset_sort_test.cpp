@@ -1,9 +1,8 @@
 #define BOOST_TEST_MODULE admin_query_translator_offset_sort_test
-#include <boost/test/unit_test.hpp>
-
 #include <string>
 
 #include <boost/beast/http.hpp>
+#include <boost/test/unit_test.hpp>
 
 #include "url_shortener/admin/http/admin_list_route.hpp"
 #include "url_shortener/admin/http/admin_query_translator.hpp"
@@ -22,10 +21,10 @@
 // SQL-metacharacter payloads is invalid_request), and that filter values with
 // SQL metacharacters are forwarded verbatim (the translator never escapes or
 // concatenates - the backend binds parameters) (ADR 0004 §6/§7).
-// Boundaries: offset == 1,000,000 (ok) vs 1,000,001 (rejected) with page_size 1;
-// sort_by created_at/slug/updated_at (ok) vs "created_at;DROP"/"slug'--"/"id";
-// q/tag/campaign carrying `' OR '1'='1`.
-// On failure first check: AdminQueryTranslator::toListArgs in
+// Boundaries: offset == 1,000,000 (ok) vs 1,000,001 (rejected) with page_size
+// 1; sort_by created_at/slug/updated_at (ok) vs
+// "created_at;DROP"/"slug'--"/"id"; q/tag/campaign carrying `' OR '1'='1`. On
+// failure first check: AdminQueryTranslator::toListArgs in
 // admin_query_translator.cpp and link_list_max_offset (link_lister.hpp).
 
 namespace bhttp = boost::beast::http;
@@ -41,8 +40,8 @@ namespace
 
 bhttp::request<bhttp::string_body> makeReq()
 {
-    bhttp::request<bhttp::string_body> r {bhttp::verb::get,
-                                          "/admin/api/v1/url-pairs", 11};
+    bhttp::request<bhttp::string_body> r {
+        bhttp::verb::get, "/admin/api/v1/url-pairs", 11};
     r.set(bhttp::field::host, "127.0.0.1:9000");
     return r;
 }
@@ -61,8 +60,15 @@ Translated translate(const PageRequest& page, const AdminFilter& filter)
     AdminQueryTranslator t;
     args_builder out;
     Translated result;
-    result.ok = t.toListArgs(urlPairsListRoute(), page, filter, TimeRange {},
-                             req, config, false, &out, &result.error);
+    result.ok = t.toListArgs(urlPairsListRoute(),
+                             page,
+                             filter,
+                             TimeRange {},
+                             req,
+                             config,
+                             false,
+                             &out,
+                             &result.error);
     result.args = out.str();
     return result;
 }
@@ -121,8 +127,8 @@ BOOST_AUTO_TEST_CASE(each_allowlisted_sort_field_maps)
 }
 
 // A non-allowlisted field - including SQL-metacharacter payloads and a
-// case-variant of a real field - is rejected as invalid_request, so an injection
-// string never reaches the command's `sort` arg.
+// case-variant of a real field - is rejected as invalid_request, so an
+// injection string never reaches the command's `sort` arg.
 BOOST_AUTO_TEST_CASE(sql_metacharacter_sort_by_rejected)
 {
     for (const char* payload : {"created_at;DROP TABLE links;--",
@@ -130,7 +136,8 @@ BOOST_AUTO_TEST_CASE(sql_metacharacter_sort_by_rejected)
                                 "id",
                                 "Created_At",
                                 "slug OR 1=1",
-                                "slug)"}) {
+                                "slug)"})
+    {
         PageRequest page;
         page.sort.present = true;
         page.sort.field = payload;
@@ -157,8 +164,8 @@ BOOST_AUTO_TEST_CASE(sql_metacharacter_filters_forwarded_verbatim)
     filter.campaign = "c\" OR \"1\"=\"1";
     const auto r = translate(PageRequest {}, filter);
     BOOST_REQUIRE(r.ok);
-    // The value survives into the args object (JSON-escaped by args_builder, not
-    // SQL-escaped). The raw single quote is preserved verbatim.
+    // The value survives into the args object (JSON-escaped by args_builder,
+    // not SQL-escaped). The raw single quote is preserved verbatim.
     BOOST_TEST(r.args.find("x' OR '1'='1") != std::string::npos);
     BOOST_TEST(r.args.find("DROP TABLE links") != std::string::npos);
 }
