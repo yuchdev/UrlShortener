@@ -11,18 +11,27 @@ function(fetch_soci_sqlite_and_postgres)
   set(SOCI_ORACLE OFF CACHE BOOL "" FORCE)
   set(SOCI_POSTGRESQL ON CACHE BOOL "" FORCE)
   set(SOCI_SQLITE3 ON CACHE BOOL "" FORCE)
-  set(WITH_DB2 OFF CACHE BOOL "" FORCE)
-  set(WITH_FIREBIRD OFF CACHE BOOL "" FORCE)
-  set(WITH_MYSQL OFF CACHE BOOL "" FORCE)
-  set(WITH_ODBC OFF CACHE BOOL "" FORCE)
-  set(WITH_ORACLE OFF CACHE BOOL "" FORCE)
-  set(WITH_POSTGRESQL ON CACHE BOOL "" FORCE)
-  set(WITH_SQLITE3 ON CACHE BOOL "" FORCE)
+  # SOCI >= 4.1 replaced the WITH_<BACKEND> options with SOCI_<BACKEND> and
+  # emits a deprecation warning whenever WITH_<BACKEND> is defined at all.
+  # Drop any stale copies left in existing build caches by older revisions.
+  foreach(_legacy DB2 FIREBIRD MYSQL ODBC ORACLE POSTGRESQL SQLITE3)
+    unset(WITH_${_legacy} CACHE)
+  endforeach()
+
+  # SOCI warns when embedded without output directories set. Set them in this
+  # function scope only, so SOCI's subdirectory sees them but the parent
+  # project's targets (url_shortener, tests) keep their current locations.
+  # The values match what SOCI would pick by itself.
+  if(NOT DEFINED CMAKE_RUNTIME_OUTPUT_DIRECTORY)
+    set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/lib)
+    set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/lib)
+    set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+  endif()
 
   FetchContent_Declare(
     soci
     GIT_REPOSITORY https://github.com/SOCI/soci.git
-    GIT_TAG v4.1.2
+    GIT_TAG v4.1.4
     GIT_SHALLOW TRUE
     GIT_SUBMODULES ""
   )
