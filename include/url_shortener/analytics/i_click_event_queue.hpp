@@ -1,7 +1,5 @@
 #pragma once
 
-#include <cstddef>
-#include <cstdint>
 #include <ostream>
 
 #include "url_shortener/analytics/click_event.hpp"
@@ -89,10 +87,9 @@ public:
 
     /**
      * @brief Attempts to dequeue one event without blocking the caller.
-     * @param out Receives the dequeued event on success; left unmodified
-     * on failure.
-     * @return `true` if an event was dequeued; `false` if the queue was
-     * empty.
+     * @param out Receives the dequeued event on success; left unmodified on
+     * failure.
+     * @return `true` if an event was dequeued; `false` if the queue was empty.
      */
     virtual bool TryDequeue(ClickEvent& out) noexcept = 0;
 

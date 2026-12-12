@@ -29,6 +29,9 @@ include(cmake/variables.cmake)
 set(CMAKE_CXX_STANDARD 17)
 
 # ---- Dependencies (Ubuntu system packages) ----
+if(POLICY CMP0167)
+  cmake_policy(SET CMP0167 NEW)
+endif()
 find_package(Boost 1.74 REQUIRED COMPONENTS system program_options unit_test_framework)
 find_package(OpenSSL REQUIRED)
 find_package(Threads REQUIRED)

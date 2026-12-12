@@ -67,17 +67,22 @@ absolute-from-repo-root Markdown link:
 | 0004 | Public web UI (paste a URL, get a short link, copy it) | [plan.md](/docs/roadmap/0004-web-ui/plan.md) - soft dependency on 0006 | [status.md](/docs/roadmap/0004-web-ui/status.md)                          |
 | 0005 | Windows secret-store backend selection             | [plan.md](/docs/roadmap/0005-windows-backend-selection/plan.md)      | [status.md](/docs/roadmap/0005-windows-backend-selection/status.md)       |
 | 0006 | Unified command model & TUI (JSON commands/jobs shared by REST, CLI, TUI, stdio/IPC; FTXUI terminal UI) | [plan.md](/docs/roadmap/0006-unified-command-model-and-tui/plan.md) | [status.md](/docs/roadmap/0006-unified-command-model-and-tui/status.md) |
+| 0008 | Performance & load testing (latency benchmark coverage, results-history trace store, high-load stream tests, trend reporting) | [plan.md](/docs/roadmap/0008-performance-and-load-testing/plan.md) - independent | [status.md](/docs/roadmap/0008-performance-and-load-testing/status.md) |
 
-> All six milestones are decomposed into the full task → subtask tree.
+> All milestones are decomposed into the full task → subtask tree.
 > Milestones 0001 and 0003 are **fully implemented** (see their
-> `status.md` files for verified test/build evidence). Milestones 0002, 0004
-> and 0005 are fully specified but **not started**; see each one's `status.md`
-> for open risks. Milestone 0006 is **complete** (2026-11-21) on branch
-> `milestone/0006-unified-command-model-and-tui`, not yet merged to `master`;
-> see [status.md](/docs/roadmap/0006-unified-command-model-and-tui/status.md).
+> `status.md` files for verified test/build evidence). Milestones 0002, 0004,
+> 0005 and 0008 are fully specified but **not started**; see each one's
+> `status.md` for open risks. Milestone 0006 is **complete** (2026-11-21) on
+> branch `milestone/0006-unified-command-model-and-tui`, not yet merged to
+> `master`; see [status.md](/docs/roadmap/0006-unified-command-model-and-tui/status.md).
 > Note that 0005's plan.md carries an unresolved verification question (no
 > existing Linux `secret-store` implementation could be located in this
-> repository to confirm parity against).
+> repository to confirm parity against). Milestone 0008 is **independent**: it
+> only measures code that already exists (the redirect fast path and analytics
+> pipeline on `master`, and the completed 0006 command model), adds no product
+> behaviour, and can run at any time; see
+> [status.md](/docs/roadmap/0008-performance-and-load-testing/status.md).
 
 ### Execution order
 
@@ -88,3 +93,6 @@ jobs) that 0006 defines. Suggested order: `0006` → (`0002` ∥ `0004`) → Tau
 (no milestone yet). `0005` is independent. See
 [0006 plan.md](/docs/roadmap/0006-unified-command-model-and-tui/plan.md),
 "Roadmap review and placement". 0006 completed 2026-11-21 (branch, pending merge), so 0002 and 0004 are unblocked.
+`0005` and `0008` are both independent: `0008` (performance & load testing) only
+measures existing redirect, command-layer and analytics code, so it has no hard
+dependency on any other milestone and can be scheduled at any time.

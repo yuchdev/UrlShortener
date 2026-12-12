@@ -1,6 +1,5 @@
 #pragma once
 
-#include <cstdint>
 #include <string>
 
 #include "url_shortener/analytics/analytics_error.hpp"
@@ -59,7 +58,7 @@ public:
      * `domain`/`referrer`/`user_agent` per `limits`, hashes
      * `client_network_identifier` per `hash_config`, assigns a fresh
      * random UUID as `event_id`, and validates the result.
-     * 
+     *
      * @param context Redirect metadata to normalize; not retained.
      * @param limits Byte limits applied to `domain`/`referrer`/
      * `user_agent`; must itself pass `ClickEventSanitizer::ValidateLimits`.

@@ -1,7 +1,6 @@
 #pragma once
 
 #include <chrono>
-#include <cstddef>
 #include <string>
 
 #include "url_shortener/analytics/analytics_error.hpp"
@@ -16,14 +15,13 @@ namespace url_shortener::analytics
 struct AnalyticsRetryConfig
 {
     ///< Number of retries `AnalyticsWorker::PersistWithRetry` makes
-    ///< after an initial failed persist attempt (so up to              
-    ///< `max_retry_attempts + 1` total attempts per batch).            
+    ///< after an initial failed persist attempt (so up to
+    ///< `max_retry_attempts + 1` total attempts per batch).
     std::size_t max_retry_attempts = 3;
-            
 
     ///< Fixed delay between retry attempts; not exponential. Must be
     ///< > 0 per `AnalyticsConfig::Validate`.
-    std::chrono::milliseconds retry_backoff = std::chrono::milliseconds(100);               
+    std::chrono::milliseconds retry_backoff = std::chrono::milliseconds(100);
 };
 
 /**
@@ -82,8 +80,7 @@ struct AnalyticsConfig
     ///< derive `ClickEvent::client_id_hash`; required
     ///< (non-empty) when `enabled` is `true`. Never log
     ///< this value (see `CLAUDE.md` secrets policy).
-
-    std::string client_hash_salt;  
+    std::string client_hash_salt;
 
     /**
      * @brief Validates that this configuration is internally consistent

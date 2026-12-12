@@ -74,8 +74,8 @@ public:
      * i.e. `cutoff` itself is retained).
      * @param[out] error If non-null and the call fails, receives a
      * backend-specific failure reason; left untouched on success.
-     * @return `true` if the delete completed (including deleting zero
-     * rows); `false` if it failed. This interface does not report how
+     * @return `true` if the deletion completed (including deleting zero rows);
+     * `false` if it failed. This interface does not report how
      * many rows were deleted - see `RetentionCleanupResult::deleted_count`
      * for the current caller-side caveat about count tracking.
      */
