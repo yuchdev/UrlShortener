@@ -1,5 +1,7 @@
 #include "url_shortener/core/link_service.hpp"
 
+#include "url_shortener/core/http_status.hpp"
+
 LinkService::LinkService(IMetadataRepository& repo, ICacheStore& cache, IAnalyticsSink& analytics, const IClock& clock)
     : repo_(repo)
     , cache_(cache)
@@ -73,17 +75,18 @@ bool LinkService::Delete(const std::string& short_code, RepoError* error)
 
 void LinkService::EmitAnalytics(const std::string& short_code, const ResolveResult& result)
 {
-    uint16_t status_code = 500;
+    uint16_t status_code =
+        static_cast<uint16_t>(url_shortener::toUnsigned(boost::beast::http::status::internal_server_error));
     switch (result.status) {
     case ResolveStatus::redirect:
-        status_code = 302;
+        status_code = static_cast<uint16_t>(url_shortener::toUnsigned(boost::beast::http::status::found));
         break;
     case ResolveStatus::not_found:
-        status_code = 404;
+        status_code = static_cast<uint16_t>(url_shortener::toUnsigned(boost::beast::http::status::not_found));
         break;
     case ResolveStatus::inactive:
     case ResolveStatus::expired:
-        status_code = 410;
+        status_code = static_cast<uint16_t>(url_shortener::toUnsigned(boost::beast::http::status::gone));
         break;
     }
 

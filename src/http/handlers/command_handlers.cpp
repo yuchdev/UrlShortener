@@ -9,6 +9,7 @@
 #include <url_shortener/commands/command_registry.hpp>
 #include <url_shortener/commands/envelope.hpp>
 #include <url_shortener/core/config.hpp>
+#include <url_shortener/core/http_status.hpp>
 #include <url_shortener/http/command_bridge.hpp>
 #include <url_shortener/http/handlers/command_handlers.hpp>
 #include <url_shortener/http/query_params.hpp>
@@ -176,7 +177,7 @@ BeastResponse handleExecuteCommand(const BeastRequest& req,
     // own not-found reply, and never parse the body.
     if (!command_api_enabled(config)) {
         return url_shortener::makeApiErrorResponse(
-            req, config, is_tls, 404, "not_found", "Route not found");
+            req, config, is_tls, toUnsigned(bhttp::status::not_found), "not_found", "Route not found");
     }
 
     // 2. Content-Type must be application/json (threat model T-67). The body is
@@ -186,13 +187,12 @@ BeastResponse handleExecuteCommand(const BeastRequest& req,
     if (!is_application_json(
             std::string_view(content_type.data(), content_type.size())))
     {
-        return url_shortener::makeApiErrorResponse(
-            req,
-            config,
-            is_tls,
-            415,
-            "unsupported_media_type",
-            "Content-Type must be application/json");
+        return url_shortener::makeApiErrorResponse(req,
+                                                   config,
+                                                   is_tls,
+                                                   toUnsigned(bhttp::status::unsupported_media_type),
+                                                   "unsupported_media_type",
+                                                   "Content-Type must be application/json");
     }
 
     // 3. Full envelope limits (threat model T-68): override only max_bytes and
@@ -256,13 +256,12 @@ BeastResponse handleListCommands(const BeastRequest& req,
     // handleListLinks handles for the POST-only /api/v1/links path), not a 404.
     // The query is never read.
     if (!command_api_enabled(config)) {
-        BeastResponse response =
-            url_shortener::makeApiErrorResponse(req,
-                                                config,
-                                                is_tls,
-                                                405,
-                                                "invalid_method",
-                                                "Only POST is supported");
+        BeastResponse response = url_shortener::makeApiErrorResponse(req,
+                                                                     config,
+                                                                     is_tls,
+                                                                     toUnsigned(bhttp::status::method_not_allowed),
+                                                                     "invalid_method",
+                                                                     "Only POST is supported");
         response.set(bhttp::field::allow, "POST");
         return response;
     }
@@ -273,12 +272,8 @@ BeastResponse handleListCommands(const BeastRequest& req,
     std::vector<query_param> params;
     std::string parse_error;
     if (!parse_query_string(context.query_string, &params, &parse_error)) {
-        return url_shortener::makeApiErrorResponse(req,
-                                                   config,
-                                                   is_tls,
-                                                   400,
-                                                   "invalid_request",
-                                                   "malformed query string");
+        return url_shortener::makeApiErrorResponse(
+            req, config, is_tls, toUnsigned(bhttp::status::bad_request), "invalid_request", "malformed query string");
     }
 
     // Forward every parameter as an args member (contract C1: the handler only
@@ -289,22 +284,20 @@ BeastResponse handleListCommands(const BeastRequest& req,
     commands::args_builder args;
     for (const query_param& param : params) {
         if (!is_valid_arg_name(param.name)) {
-            return url_shortener::makeApiErrorResponse(
-                req,
-                config,
-                is_tls,
-                400,
-                "invalid_request",
-                "invalid parameter name");
+            return url_shortener::makeApiErrorResponse(req,
+                                                       config,
+                                                       is_tls,
+                                                       toUnsigned(bhttp::status::bad_request),
+                                                       "invalid_request",
+                                                       "invalid parameter name");
         }
         if (args.has(param.name)) {
-            return url_shortener::makeApiErrorResponse(
-                req,
-                config,
-                is_tls,
-                400,
-                "invalid_request",
-                param.name + ": duplicate");
+            return url_shortener::makeApiErrorResponse(req,
+                                                       config,
+                                                       is_tls,
+                                                       toUnsigned(bhttp::status::bad_request),
+                                                       "invalid_request",
+                                                       param.name + ": duplicate");
         }
         args.add_string(param.name, param.value);
     }
@@ -317,12 +310,9 @@ BeastResponse handleListCommands(const BeastRequest& req,
         req,
         config,
         is_tls,
-        execute_resource_command(config,
-                                 "command.list",
-                                 args.str(),
-                                 requestIdFromRequest(req),
-                                 command_api_caller(config, context.peer)),
-        200);
+        execute_resource_command(
+            config, "command.list", args.str(), requestIdFromRequest(req), command_api_caller(config, context.peer)),
+        toUnsigned(bhttp::status::ok));
 }
 
 BeastResponse handleListJobs(const BeastRequest& req,
@@ -337,7 +327,7 @@ BeastResponse handleListJobs(const BeastRequest& req,
     // never read and the query is never parsed on this branch.
     if (!command_api_enabled(config)) {
         return url_shortener::makeApiErrorResponse(
-            req, config, is_tls, 404, "not_found", "Route not found");
+            req, config, is_tls, toUnsigned(bhttp::status::not_found), "not_found", "Route not found");
     }
 
     // 2. Parse the query string (percent-decoded, repeated keys preserved). A
@@ -346,12 +336,8 @@ BeastResponse handleListJobs(const BeastRequest& req,
     std::vector<query_param> params;
     std::string parse_error;
     if (!parse_query_string(context.query_string, &params, &parse_error)) {
-        return url_shortener::makeApiErrorResponse(req,
-                                                   config,
-                                                   is_tls,
-                                                   400,
-                                                   "invalid_request",
-                                                   "malformed query string");
+        return url_shortener::makeApiErrorResponse(
+            req, config, is_tls, toUnsigned(bhttp::status::bad_request), "invalid_request", "malformed query string");
     }
 
     // Build the job.list args from the query (contract C1: the handler only
@@ -365,22 +351,20 @@ BeastResponse handleListJobs(const BeastRequest& req,
     commands::args_builder args;
     for (const query_param& param : params) {
         if (!is_valid_arg_name(param.name)) {
-            return url_shortener::makeApiErrorResponse(
-                req,
-                config,
-                is_tls,
-                400,
-                "invalid_request",
-                "invalid parameter name");
+            return url_shortener::makeApiErrorResponse(req,
+                                                       config,
+                                                       is_tls,
+                                                       toUnsigned(bhttp::status::bad_request),
+                                                       "invalid_request",
+                                                       "invalid parameter name");
         }
         if (args.has(param.name)) {
-            return url_shortener::makeApiErrorResponse(
-                req,
-                config,
-                is_tls,
-                400,
-                "invalid_request",
-                param.name + ": duplicate");
+            return url_shortener::makeApiErrorResponse(req,
+                                                       config,
+                                                       is_tls,
+                                                       toUnsigned(bhttp::status::bad_request),
+                                                       "invalid_request",
+                                                       param.name + ": duplicate");
         }
         if (param.name == "offset" || param.name == "limit") {
             if (const auto token = canonical_integer_token(param.value)) {
@@ -400,12 +384,9 @@ BeastResponse handleListJobs(const BeastRequest& req,
         req,
         config,
         is_tls,
-        execute_resource_command(config,
-                                 "job.list",
-                                 args.str(),
-                                 requestIdFromRequest(req),
-                                 command_api_caller(config, context.peer)),
-        200);
+        execute_resource_command(
+            config, "job.list", args.str(), requestIdFromRequest(req), command_api_caller(config, context.peer)),
+        toUnsigned(bhttp::status::ok));
 }
 
 BeastResponse handleGetJob(const BeastRequest& req,
@@ -418,7 +399,7 @@ BeastResponse handleGetJob(const BeastRequest& req,
     // is never read.
     if (!command_api_enabled(config)) {
         return url_shortener::makeApiErrorResponse(
-            req, config, is_tls, 404, "not_found", "Route not found");
+            req, config, is_tls, toUnsigned(bhttp::status::not_found), "not_found", "Route not found");
     }
 
     // 2/3. Forward the path id as the sole job.get arg and execute as the gated
@@ -433,12 +414,9 @@ BeastResponse handleGetJob(const BeastRequest& req,
         req,
         config,
         is_tls,
-        execute_resource_command(config,
-                                 "job.get",
-                                 args.str(),
-                                 requestIdFromRequest(req),
-                                 command_api_caller(config, context.peer)),
-        200);
+        execute_resource_command(
+            config, "job.get", args.str(), requestIdFromRequest(req), command_api_caller(config, context.peer)),
+        toUnsigned(bhttp::status::ok));
 }
 
 BeastResponse handleCancelJob(const BeastRequest& req,
@@ -452,7 +430,7 @@ BeastResponse handleCancelJob(const BeastRequest& req,
     // route is indistinguishable from an unmatched one (no 415 oracle).
     if (!command_api_enabled(config)) {
         return url_shortener::makeApiErrorResponse(
-            req, config, is_tls, 404, "not_found", "Route not found");
+            req, config, is_tls, toUnsigned(bhttp::status::not_found), "not_found", "Route not found");
     }
 
     // 2. Content-Type must be application/json (CSRF defence, threat model
@@ -469,13 +447,12 @@ BeastResponse handleCancelJob(const BeastRequest& req,
     if (!is_application_json(
             std::string_view(content_type.data(), content_type.size())))
     {
-        return url_shortener::makeApiErrorResponse(
-            req,
-            config,
-            is_tls,
-            415,
-            "unsupported_media_type",
-            "Content-Type must be application/json");
+        return url_shortener::makeApiErrorResponse(req,
+                                                   config,
+                                                   is_tls,
+                                                   toUnsigned(bhttp::status::unsupported_media_type),
+                                                   "unsupported_media_type",
+                                                   "Content-Type must be application/json");
     }
 
     // 3/4. Forward the path id as the sole job.cancel arg and execute as the
@@ -491,12 +468,9 @@ BeastResponse handleCancelJob(const BeastRequest& req,
         req,
         config,
         is_tls,
-        execute_resource_command(config,
-                                 "job.cancel",
-                                 args.str(),
-                                 requestIdFromRequest(req),
-                                 command_api_caller(config, context.peer)),
-        200);
+        execute_resource_command(
+            config, "job.cancel", args.str(), requestIdFromRequest(req), command_api_caller(config, context.peer)),
+        toUnsigned(bhttp::status::ok));
 }
 
 }  // namespace http

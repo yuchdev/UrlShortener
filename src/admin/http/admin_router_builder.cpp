@@ -5,6 +5,7 @@
 
 #include "url_shortener/admin/http/admin_router_builder.hpp"
 
+#include "url_shortener/core/http_status.hpp"
 #include "url_shortener/http/request_handlers.hpp"
 
 namespace url_shortener
@@ -54,10 +55,9 @@ http::BeastResponse AdminRouter::dispatch(
         decorateAdminApiResponse(res);
         return res;
     };
-    const auto not_found = [&]()
-    {
+    const auto not_found = [&]() {
         return api(url_shortener::makeApiErrorResponse(
-            req, config, is_tls, 404, "not_found", "Route not found"));
+            req, config, is_tls, toUnsigned(bhttp::status::not_found), "not_found", "Route not found"));
     };
 
     static constexpr std::string_view k_api = "/admin/api/v1/";

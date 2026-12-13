@@ -7,7 +7,7 @@ namespace url_shortener
 namespace storage
 {
 class IAdminAuditRepository;
-}
+}  // namespace storage
 
 namespace admin
 {

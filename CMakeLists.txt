@@ -406,6 +406,16 @@ sanitizer build and 1 otherwise.")
   )
   set_tests_properties(docs__06_api_reference_matches_generator
       PROPERTIES LABELS "unit")
+  # docs/dev/clang_tooling.md must describe exactly the settings of
+  # .clang-format, .clang-tidy and the clang-tidy plugin (no LLVM needed: it
+  # only parses the config files and the plugin source).
+  add_test(
+    NAME docs__07_clang_tooling_doc_matches_configs
+    COMMAND ${Python3_EXECUTABLE} -I
+      ${CMAKE_CURRENT_SOURCE_DIR}/tests/unit/docs/07_clang_tooling_doc_matches_configs.py
+  )
+  set_tests_properties(docs__07_clang_tooling_doc_matches_configs
+      PROPERTIES LABELS "unit")
   register_labeled_cpp_tests(ANALYTICS_UNIT_SOURCES      "unit")
   register_labeled_cpp_tests(ANALYTICS_INTEGRATION_SOURCES "integration")
   register_labeled_cpp_tests(CONTRACT_METADATA_SOURCES   "contract")

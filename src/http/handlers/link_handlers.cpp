@@ -10,6 +10,7 @@
 
 #include <url_shortener/app/link_backend.hpp>
 #include <url_shortener/commands/args_builder.hpp>
+#include <url_shortener/core/http_status.hpp>
 #include <url_shortener/core/utils.hpp>
 #include <url_shortener/http/analytics_stats_handler.hpp>
 #include <url_shortener/http/command_bridge.hpp>
@@ -154,13 +155,11 @@ BeastResponse run_read_command(const BeastRequest& req,
                                const std::string_view command,
                                commands::args_builder& args)
 {
-    return resource_response(
-        req,
-        config,
-        is_tls,
-        execute_resource_command(
-            config, command, args.str(), requestIdFromRequest(req)),
-        200);
+    return resource_response(req,
+                             config,
+                             is_tls,
+                             execute_resource_command(config, command, args.str(), requestIdFromRequest(req)),
+                             toUnsigned(boost::beast::http::status::ok));
 }
 
 std::optional<Link::Campaign> extractCampaign(const std::string& body)
@@ -218,7 +217,7 @@ BeastResponse linkNotFound(const BeastRequest& req,
                            const bool is_tls)
 {
     return url_shortener::makeApiErrorResponse(
-        req, config, is_tls, 404, "not_found", "Link not found");
+        req, config, is_tls, toUnsigned(boost::beast::http::status::not_found), "not_found", "Link not found");
 }
 
 /**
@@ -268,11 +267,8 @@ BeastResponse handleLifecycleAction(const BeastRequest& req,
         req,
         config,
         is_tls,
-        execute_resource_command(config,
-                                 lifecycleCommandFor(action),
-                                 args.str(),
-                                 requestIdFromRequest(req)),
-        200);
+        execute_resource_command(config, lifecycleCommandFor(action), args.str(), requestIdFromRequest(req)),
+        toUnsigned(boost::beast::http::status::ok));
 }
 
 }  // namespace
@@ -295,7 +291,7 @@ BeastResponse createLinkFromRequest(const BeastRequest& req,
     }
     if (!raw_url.has_value()) {
         return url_shortener::makeApiErrorResponse(
-            req, config, is_tls, 400, "invalid_url", "url is required");
+            req, config, is_tls, toUnsigned(boost::beast::http::status::bad_request), "invalid_url", "url is required");
     }
 
     auto slug = url_shortener::extractJsonStringField(req.body(), "slug");
@@ -311,13 +307,12 @@ BeastResponse createLinkFromRequest(const BeastRequest& req,
         // Only "temporary"/"permanent" validate; the raw value is passed on
         // verbatim (the registry enum arg accepts exactly these two strings).
         if (!url_shortener::parseRedirectType(*raw).has_value()) {
-            return url_shortener::makeApiErrorResponse(
-                req,
-                config,
-                is_tls,
-                400,
-                "invalid_redirect_type",
-                "redirect_type must be temporary or permanent");
+            return url_shortener::makeApiErrorResponse(req,
+                                                       config,
+                                                       is_tls,
+                                                       toUnsigned(boost::beast::http::status::bad_request),
+                                                       "invalid_redirect_type",
+                                                       "redirect_type must be temporary or permanent");
         }
         redirect_type_raw = *raw;
     }
@@ -328,13 +323,12 @@ BeastResponse createLinkFromRequest(const BeastRequest& req,
         raw.has_value())
     {
         if (!url_shortener::parseRfc3339Zulu(*raw).has_value()) {
-            return url_shortener::makeApiErrorResponse(
-                req,
-                config,
-                is_tls,
-                400,
-                "invalid_expires_at",
-                "expires_at must be RFC3339 UTC");
+            return url_shortener::makeApiErrorResponse(req,
+                                                       config,
+                                                       is_tls,
+                                                       toUnsigned(boost::beast::http::status::bad_request),
+                                                       "invalid_expires_at",
+                                                       "expires_at must be RFC3339 UTC");
         }
         expires_at_raw = *raw;
     }
@@ -344,13 +338,12 @@ BeastResponse createLinkFromRequest(const BeastRequest& req,
         enabled_raw =
             url_shortener::extractJsonBoolField(req.body(), "enabled");
         if (!enabled_raw.has_value()) {
-            return url_shortener::makeApiErrorResponse(
-                req,
-                config,
-                is_tls,
-                400,
-                "invalid_enabled",
-                "enabled must be boolean");
+            return url_shortener::makeApiErrorResponse(req,
+                                                       config,
+                                                       is_tls,
+                                                       toUnsigned(boost::beast::http::status::bad_request),
+                                                       "invalid_enabled",
+                                                       "enabled must be boolean");
         }
     }
 
@@ -358,13 +351,12 @@ BeastResponse createLinkFromRequest(const BeastRequest& req,
     if (url_shortener::hasJsonField(req.body(), "tags")) {
         tags = url_shortener::extractJsonStringArrayField(req.body(), "tags");
         if (!tags.has_value()) {
-            return url_shortener::makeApiErrorResponse(
-                req,
-                config,
-                is_tls,
-                400,
-                "invalid_tags",
-                "tags must be string array");
+            return url_shortener::makeApiErrorResponse(req,
+                                                       config,
+                                                       is_tls,
+                                                       toUnsigned(boost::beast::http::status::bad_request),
+                                                       "invalid_tags",
+                                                       "tags must be string array");
         }
     }
 
@@ -373,13 +365,12 @@ BeastResponse createLinkFromRequest(const BeastRequest& req,
         metadata = url_shortener::extractJsonFlatObjectStringField(req.body(),
                                                                    "metadata");
         if (!metadata.has_value()) {
-            return url_shortener::makeApiErrorResponse(
-                req,
-                config,
-                is_tls,
-                400,
-                "invalid_metadata",
-                "metadata must be flat object with limits");
+            return url_shortener::makeApiErrorResponse(req,
+                                                       config,
+                                                       is_tls,
+                                                       toUnsigned(boost::beast::http::status::bad_request),
+                                                       "invalid_metadata",
+                                                       "metadata must be flat object with limits");
         }
     }
 
@@ -399,13 +390,12 @@ BeastResponse createLinkFromRequest(const BeastRequest& req,
             // present, so unknown inner keys are ignored (parity) and never
             // reach the registry's object validator.
             if (!extractCampaign(req.body()).has_value()) {
-                return url_shortener::makeApiErrorResponse(
-                    req,
-                    config,
-                    is_tls,
-                    400,
-                    "invalid_campaign",
-                    "campaign must be valid object");
+                return url_shortener::makeApiErrorResponse(req,
+                                                           config,
+                                                           is_tls,
+                                                           toUnsigned(boost::beast::http::status::bad_request),
+                                                           "invalid_campaign",
+                                                           "campaign must be valid object");
             }
             commands::args_builder campaign_args;
             if (raw_campaign.has_value()) {
@@ -426,13 +416,12 @@ BeastResponse createLinkFromRequest(const BeastRequest& req,
     }
 
     if (url_shortener::hasJsonField(req.body(), "deleted_at")) {
-        return url_shortener::makeApiErrorResponse(
-            req,
-            config,
-            is_tls,
-            400,
-            "invalid_request",
-            "deleted_at is server-managed");
+        return url_shortener::makeApiErrorResponse(req,
+                                                   config,
+                                                   is_tls,
+                                                   toUnsigned(boost::beast::http::status::bad_request),
+                                                   "invalid_request",
+                                                   "deleted_at is server-managed");
     }
 
     // --- Create throttle (threat model T-75), applied first in the tail,
@@ -483,13 +472,11 @@ BeastResponse createLinkFromRequest(const BeastRequest& req,
         }
     }
 
-    return resource_response(
-        req,
-        config,
-        is_tls,
-        execute_resource_command(
-            config, "link.create", args.str(), requestIdFromRequest(req)),
-        201);
+    return resource_response(req,
+                             config,
+                             is_tls,
+                             execute_resource_command(config, "link.create", args.str(), requestIdFromRequest(req)),
+                             toUnsigned(boost::beast::http::status::created));
 }
 
 BeastResponse handleCreateLink(const BeastRequest& req,
@@ -521,7 +508,7 @@ BeastResponse handleListLinks(const BeastRequest& req,
             url_shortener::makeApiErrorResponse(req,
                                                 config,
                                                 is_tls,
-                                                405,
+                                                toUnsigned(boost::beast::http::status::method_not_allowed),
                                                 "invalid_method",
                                                 "Only POST is supported");
         response.set(boost::beast::http::field::allow, "POST");
@@ -536,7 +523,7 @@ BeastResponse handleListLinks(const BeastRequest& req,
         return url_shortener::makeApiErrorResponse(req,
                                                    config,
                                                    is_tls,
-                                                   400,
+                                                   toUnsigned(boost::beast::http::status::bad_request),
                                                    "invalid_request",
                                                    "malformed query string");
     }
@@ -552,22 +539,20 @@ BeastResponse handleListLinks(const BeastRequest& req,
     commands::args_builder args;
     for (const query_param& param : params) {
         if (!is_valid_arg_name(param.name)) {
-            return url_shortener::makeApiErrorResponse(
-                req,
-                config,
-                is_tls,
-                400,
-                "invalid_request",
-                "invalid parameter name");
+            return url_shortener::makeApiErrorResponse(req,
+                                                       config,
+                                                       is_tls,
+                                                       toUnsigned(boost::beast::http::status::bad_request),
+                                                       "invalid_request",
+                                                       "invalid parameter name");
         }
         if (args.has(param.name)) {
-            return url_shortener::makeApiErrorResponse(
-                req,
-                config,
-                is_tls,
-                400,
-                "invalid_request",
-                param.name + ": duplicate");
+            return url_shortener::makeApiErrorResponse(req,
+                                                       config,
+                                                       is_tls,
+                                                       toUnsigned(boost::beast::http::status::bad_request),
+                                                       "invalid_request",
+                                                       param.name + ": duplicate");
         }
         if (param.name == "offset" || param.name == "limit") {
             if (const auto token = canonical_integer_token(param.value)) {
@@ -586,12 +571,9 @@ BeastResponse handleListLinks(const BeastRequest& req,
         req,
         config,
         is_tls,
-        execute_resource_command(config,
-                                 "link.list",
-                                 args.str(),
-                                 requestIdFromRequest(req),
-                                 command_api_caller(config, context.peer)),
-        200);
+        execute_resource_command(
+            config, "link.list", args.str(), requestIdFromRequest(req), command_api_caller(config, context.peer)),
+        toUnsigned(boost::beast::http::status::ok));
 }
 
 BeastResponse handleGetLinkById(const BeastRequest& req,
@@ -664,13 +646,12 @@ BeastResponse handlePatchLink(const BeastRequest& req,
     if (url_shortener::hasJsonField(req.body(), "enabled")) {
         enabled = url_shortener::extractJsonBoolField(req.body(), "enabled");
         if (!enabled.has_value()) {
-            return url_shortener::makeApiErrorResponse(
-                req,
-                config,
-                is_tls,
-                400,
-                "invalid_enabled",
-                "enabled must be boolean");
+            return url_shortener::makeApiErrorResponse(req,
+                                                       config,
+                                                       is_tls,
+                                                       toUnsigned(boost::beast::http::status::bad_request),
+                                                       "invalid_enabled",
+                                                       "enabled must be boolean");
         }
     }
 
@@ -684,13 +665,12 @@ BeastResponse handlePatchLink(const BeastRequest& req,
         const auto token =
             url_shortener::extractJsonValueToken(req.body(), "expires_at");
         if (!token.has_value()) {
-            return url_shortener::makeApiErrorResponse(
-                req,
-                config,
-                is_tls,
-                400,
-                "invalid_expires_at",
-                "expires_at must be RFC3339 UTC or null");
+            return url_shortener::makeApiErrorResponse(req,
+                                                       config,
+                                                       is_tls,
+                                                       toUnsigned(boost::beast::http::status::bad_request),
+                                                       "invalid_expires_at",
+                                                       "expires_at must be RFC3339 UTC or null");
         }
         if (*token == "null") {
             expires_is_null = true;
@@ -703,13 +683,12 @@ BeastResponse handlePatchLink(const BeastRequest& req,
             expires = *parsed;
         }
         else {
-            return url_shortener::makeApiErrorResponse(
-                req,
-                config,
-                is_tls,
-                400,
-                "invalid_expires_at",
-                "expires_at must be RFC3339 UTC or null");
+            return url_shortener::makeApiErrorResponse(req,
+                                                       config,
+                                                       is_tls,
+                                                       toUnsigned(boost::beast::http::status::bad_request),
+                                                       "invalid_expires_at",
+                                                       "expires_at must be RFC3339 UTC or null");
         }
     }
 
@@ -720,23 +699,21 @@ BeastResponse handlePatchLink(const BeastRequest& req,
         const auto raw_tags =
             url_shortener::extractJsonStringArrayField(req.body(), "tags");
         if (!raw_tags.has_value()) {
-            return url_shortener::makeApiErrorResponse(
-                req,
-                config,
-                is_tls,
-                400,
-                "invalid_tags",
-                "tags must be string array");
+            return url_shortener::makeApiErrorResponse(req,
+                                                       config,
+                                                       is_tls,
+                                                       toUnsigned(boost::beast::http::status::bad_request),
+                                                       "invalid_tags",
+                                                       "tags must be string array");
         }
         auto normalized = *raw_tags;
         if (!validateTags(normalized)) {
-            return url_shortener::makeApiErrorResponse(
-                req,
-                config,
-                is_tls,
-                400,
-                "invalid_tags",
-                "tags violate constraints");
+            return url_shortener::makeApiErrorResponse(req,
+                                                       config,
+                                                       is_tls,
+                                                       toUnsigned(boost::beast::http::status::bad_request),
+                                                       "invalid_tags",
+                                                       "tags violate constraints");
         }
         tags = std::move(normalized);
     }
@@ -747,13 +724,12 @@ BeastResponse handlePatchLink(const BeastRequest& req,
         auto parsed = url_shortener::extractJsonFlatObjectStringField(
             req.body(), "metadata");
         if (!parsed.has_value() || !validateMetadata(*parsed)) {
-            return url_shortener::makeApiErrorResponse(
-                req,
-                config,
-                is_tls,
-                400,
-                "invalid_metadata",
-                "metadata must be flat object with string values");
+            return url_shortener::makeApiErrorResponse(req,
+                                                       config,
+                                                       is_tls,
+                                                       toUnsigned(boost::beast::http::status::bad_request),
+                                                       "invalid_metadata",
+                                                       "metadata must be flat object with string values");
         }
         metadata = std::move(parsed);
     }
@@ -775,22 +751,20 @@ BeastResponse handlePatchLink(const BeastRequest& req,
         else {
             auto campaign = extractCampaign(req.body());
             if (!campaign.has_value()) {
-                return url_shortener::makeApiErrorResponse(
-                    req,
-                    config,
-                    is_tls,
-                    400,
-                    "invalid_campaign",
-                    "campaign must be object or null");
+                return url_shortener::makeApiErrorResponse(req,
+                                                           config,
+                                                           is_tls,
+                                                           toUnsigned(boost::beast::http::status::bad_request),
+                                                           "invalid_campaign",
+                                                           "campaign must be object or null");
             }
             if (!validateCampaign(campaign)) {
-                return url_shortener::makeApiErrorResponse(
-                    req,
-                    config,
-                    is_tls,
-                    400,
-                    "invalid_campaign",
-                    "campaign fields exceed limits");
+                return url_shortener::makeApiErrorResponse(req,
+                                                           config,
+                                                           is_tls,
+                                                           toUnsigned(boost::beast::http::status::bad_request),
+                                                           "invalid_campaign",
+                                                           "campaign fields exceed limits");
             }
             commands::args_builder campaign_args;
             if (raw_campaign.has_value()) {
@@ -847,13 +821,11 @@ BeastResponse handlePatchLink(const BeastRequest& req,
         }
     }
 
-    return resource_response(
-        req,
-        config,
-        is_tls,
-        execute_resource_command(
-            config, "link.update", args.str(), requestIdFromRequest(req)),
-        200);
+    return resource_response(req,
+                             config,
+                             is_tls,
+                             execute_resource_command(config, "link.update", args.str(), requestIdFromRequest(req)),
+                             toUnsigned(boost::beast::http::status::ok));
 }
 
 BeastResponse handleDeleteLink(const BeastRequest& req,
@@ -872,13 +844,11 @@ BeastResponse handleDeleteLink(const BeastRequest& req,
     // management plane.
     commands::args_builder args;
     args.add_string("slug", pathValue(context, "slug"));
-    return resource_response(
-        req,
-        config,
-        is_tls,
-        execute_resource_command(
-            config, "link.delete", args.str(), requestIdFromRequest(req)),
-        200);
+    return resource_response(req,
+                             config,
+                             is_tls,
+                             execute_resource_command(config, "link.delete", args.str(), requestIdFromRequest(req)),
+                             toUnsigned(boost::beast::http::status::ok));
 }
 
 BeastResponse handlePreviewLink(const BeastRequest& req,
@@ -905,13 +875,12 @@ BeastResponse handlePlaceholderFeature(const BeastRequest& req,
     if (!link.has_value()) {
         return linkNotFound(req, config, is_tls);
     }
-    return url_shortener::makeApiErrorResponse(
-        req,
-        config,
-        is_tls,
-        501,
-        "feature_not_enabled",
-        "Feature placeholder only; implementation deferred");
+    return url_shortener::makeApiErrorResponse(req,
+                                               config,
+                                               is_tls,
+                                               toUnsigned(boost::beast::http::status::not_implemented),
+                                               "feature_not_enabled",
+                                               "Feature placeholder only; implementation deferred");
 }
 
 BeastResponse handleLinkStats(const BeastRequest& req,

@@ -4,6 +4,7 @@
 
 namespace url_shortener
 {
+
 namespace storage
 {
 class IVisitorProfileRepository;

@@ -1,10 +1,11 @@
+#include "url_shortener/admin/http/admin_auth_endpoints.hpp"
+
 #include <cctype>
+
 #include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
-
-#include "url_shortener/admin/http/admin_auth_endpoints.hpp"
 
 #include <openssl/crypto.h>
 
@@ -14,16 +15,14 @@
 #include "url_shortener/commands/command_registry.hpp"
 #include "url_shortener/commands/envelope.hpp"
 #include "url_shortener/commands/json_scan.hpp"
+#include "url_shortener/core/http_status.hpp"
 #include "url_shortener/core/utils.hpp"
 #include "url_shortener/http/request_handlers.hpp"
 #include "url_shortener/security/control_set.hpp"
 
-namespace url_shortener
-{
-namespace admin
-{
-
-namespace bhttp = boost::beast::http;
+using namespace url_shortener::admin;
+using namespace url_shortener::http;
+namespace beast_http = boost::beast::http;
 
 namespace
 {
@@ -40,10 +39,7 @@ namespace
  * @param clear `true` to emit a clearing cookie (`Max-Age=0`, empty value).
  * @return The cookie header value.
  */
-std::string set_cookie_value(const std::string& raw_token,
-                             const AdminConfig& admin,
-                             bool is_tls,
-                             bool clear)
+std::string setCookieValue(const std::string& raw_token, const AdminConfig& admin, bool is_tls, bool clear)
 {
     std::string out = "admin_session=";
     if (!clear) {
@@ -65,36 +61,34 @@ std::string set_cookie_value(const std::string& raw_token,
  * @param csrf_token Derived CSRF token.
  * @return The JSON body.
  */
-std::string identity_json(const std::string& username,
-                          ControlSet role,
-                          const std::string& csrf_token)
+std::string identityJson(const std::string& username, ControlSet role, const std::string& csrf_token)
 {
     std::string out = "{\"username\":";
-    out += jsonString(username);
+    out += url_shortener::jsonString(username);
     out += ",\"role\":";
-    out += jsonString(adminRoleString(role));
+    out += url_shortener::jsonString(adminRoleString(role));
     out += ",\"permissions\":[";
     bool first = true;
     for (const std::string& perm : permissionsForRole(role)) {
         if (!first) {
-            out += ",";
+            out += ',';
         }
         first = false;
-        out += jsonString(perm);
+        out += url_shortener::jsonString(perm);
     }
     out += "],\"csrf_token\":";
-    out += jsonString(csrf_token);
-    out += "}";
+    out += url_shortener::jsonString(csrf_token);
+    out += '}';
     return out;
 }
 
-std::string peer_label(const std::optional<boost::asio::ip::address>& peer)
+std::string peerLabel(const std::optional<boost::asio::ip::address>& peer)
 {
     return peer.has_value() ? peer->to_string() : std::string("unknown");
 }
 
 /**
- * @brief Zeroises a decoded login password in place when it goes out of scope.
+ * @brief Zeroes a decoded login password in place when it goes out of scope.
  *
  * The decoded plaintext credential must never outlive the login call on any
  * return path (success, bad credentials, rate-limited, missing field), so this
@@ -111,31 +105,32 @@ public:
      * @param secret The decoded password holder; must outlive this guard.
      */
     explicit LoginSecretScrubber(std::optional<std::string>& secret)
-        : secret_(secret)
+        : _secret(secret)
     {
     }
 
     ~LoginSecretScrubber()
     {
-        if (secret_.has_value() && !secret_->empty()) {
-            OPENSSL_cleanse(&(*secret_)[0], secret_->size());
+        if (_secret.has_value() && !_secret->empty()) {
+            OPENSSL_cleanse(_secret->data(), _secret->size());
         }
     }
 
     LoginSecretScrubber(const LoginSecretScrubber&) = delete;
     LoginSecretScrubber& operator=(const LoginSecretScrubber&) = delete;
+    LoginSecretScrubber(LoginSecretScrubber&&) = delete;
+    LoginSecretScrubber& operator=(LoginSecretScrubber&&) = delete;
 
 private:
     ///< The decoded password holder; borrowed, not owned.
-    std::optional<std::string>& secret_;
+    std::optional<std::string>& _secret;
 };
 
 }  // namespace
 
-std::optional<std::string> decodeLoginStringField(
-    std::string_view body,
-    std::string_view key,
-    const commands::scan_limits& limits)
+std::optional<std::string> url_shortener::admin::decodeLoginStringField(std::string_view body,
+                                                  std::string_view key,
+                                                  const commands::scan_limits& limits)
 {
     // Decode exactly as the command layer decodes a string argument
     // (commands::ArgsView::get_string -> decode_json_string), so a credential
@@ -147,8 +142,7 @@ std::optional<std::string> decodeLoginStringField(
     if (!scanned.ok) {
         return std::nullopt;
     }
-    const commands::json_member* member =
-        commands::find_member(scanned.members, key);
+    const commands::json_member* member = commands::find_member(scanned.members, key);
     if (member == nullptr || member->kind != commands::json_kind::string) {
         return std::nullopt;
     }
@@ -160,8 +154,7 @@ std::optional<std::string> decodeLoginStringField(
     return commands::decode_json_string(member->raw);
 }
 
-std::optional<std::string> injectCsrfToken(const std::string& result_json,
-                                           const std::string& csrf_token)
+std::optional<std::string> url_shortener::admin::injectCsrfToken(const std::string& result_json, const std::string& csrf_token)
 {
     const commands::scan_result scanned = commands::scan_object(result_json);
     if (!scanned.ok) {
@@ -175,54 +168,58 @@ std::optional<std::string> injectCsrfToken(const std::string& result_json,
             continue;
         }
         out += jsonString(member.key);
-        out += ":";
+        out += ':';
         out += member.raw;  // exact source text of the value (never re-parsed)
-        out += ",";
+        out += ',';
     }
     out += "\"csrf_token\":";
     out += jsonString(csrf_token);
-    out += "}";
+    out += '}';
     return out;
 }
 
 AdminAuthEndpoints::AdminAuthEndpoints(AdminAuthService& auth,
                                        commands::CommandRegistry& registry,
                                        const AdminConfig& admin)
-    : auth_(auth)
-    , registry_(registry)
-    , admin_(admin)
+    : _auth(auth)
+    , _registry(registry)
+    , _admin(admin)
 {
 }
 
-http::BeastResponse AdminAuthEndpoints::login(
-    const http::BeastRequest& req,
-    const ServerConfig& config,
-    bool is_tls,
-    const std::optional<boost::asio::ip::address>& peer) const
+BeastResponse AdminAuthEndpoints::login(const BeastRequest& req,
+                                        const ServerConfig& config,
+                                        bool is_tls,
+                                        const std::optional<boost::asio::ip::address>& peer) const
 {
     // Host allowlist even on the session-exempt login path (R3).
-    const auto host_hdr = req[bhttp::field::host];
-    std::string host(host_hdr.data(), host_hdr.size());
-    for (char& c : host) {
-        c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    const auto host_header = req.find(beast_http::field::host);
+    std::string host = host_header == req.end() ? std::string{} : std::string(host_header->value());
+    for (char& character : host) {
+        character = static_cast<char>(std::tolower(static_cast<unsigned char>(character)));
     }
-    if (!isAllowedAdminAuthority(admin_, host)) {
-        return url_shortener::makeApiErrorResponse(
-            req, config, is_tls, 401, "not_authenticated", "not authenticated");
+    if (!isAllowedAdminAuthority(_admin, host)) {
+        return url_shortener::makeApiErrorResponse(req,
+                                                   config,
+                                                   is_tls,
+                                                   url_shortener::toUnsigned(beast_http::status::unauthorized),
+                                                   "not_authenticated",
+                                                   "not authenticated");
     }
 
     // Content-Type: application/json on login too (defence in depth,
     // T-133b/R5): blocks a cross-site HTML form login-CSRF. Checked before
     // parsing.
-    const auto content_type = req[bhttp::field::content_type];
-    if (!detail::is_application_json(
-            std::string_view(content_type.data(), content_type.size())))
-    {
+    const auto content_type_header = req.find(beast_http::field::content_type);
+    const std::string_view content_type = content_type_header == req.end()
+        ? std::string_view{}
+        : std::string_view(content_type_header->value());
+    if (!detail::isApplicationJson(content_type)) {
         return url_shortener::makeApiErrorResponse(
             req,
             config,
             is_tls,
-            415,
+            url_shortener::toUnsigned(beast_http::status::unsupported_media_type),
             "unsupported_media_type",
             "Content-Type must be application/json");
     }
@@ -233,10 +230,8 @@ http::BeastResponse AdminAuthEndpoints::login(
     const std::string& body = req.body();
     commands::scan_limits limits;
     limits.max_bytes = config.max_request_body_bytes;
-    const std::optional<std::string> username =
-        decodeLoginStringField(body, "username", limits);
-    std::optional<std::string> password =
-        decodeLoginStringField(body, "password", limits);
+    const std::optional<std::string> username = decodeLoginStringField(body, "username", limits);
+    std::optional<std::string> password = decodeLoginStringField(body, "password", limits);
     // Wipe the decoded password plaintext on every return path below (T-188).
     const LoginSecretScrubber scrub(password);
     // Reject an over-long (decoded) username BEFORE any credential work, with
@@ -245,21 +240,32 @@ http::BeastResponse AdminAuthEndpoints::login(
     // comfortably above any real username and above the audit field cap.
     static constexpr std::size_t k_max_username_len = 256;
     if (username && username->size() > k_max_username_len) {
-        return url_shortener::makeApiErrorResponse(
-            req, config, is_tls, 401, "not_authenticated", "not authenticated");
+        return url_shortener::makeApiErrorResponse(req,
+                                                   config,
+                                                   is_tls,
+                                                   url_shortener::toUnsigned(beast_http::status::unauthorized),
+                                                   "not_authenticated",
+                                                   "not authenticated");
     }
     if (!username || !password) {
         // Missing fields are an indistinguishable auth failure (no field
         // detail, R8/credential enumeration).
-        return url_shortener::makeApiErrorResponse(
-            req, config, is_tls, 401, "not_authenticated", "not authenticated");
+        return url_shortener::makeApiErrorResponse(req,
+                                                   config,
+                                                   is_tls,
+                                                   url_shortener::toUnsigned(beast_http::status::unauthorized),
+                                                   "not_authenticated",
+                                                   "not authenticated");
     }
 
-    const LoginOutcome outcome =
-        auth_.login(peer_label(peer), *username, *password);
+    const LoginOutcome outcome = _auth.login(peerLabel(peer), *username, *password);
     if (outcome.rate_limited) {
-        return url_shortener::makeApiErrorResponse(
-            req, config, is_tls, 429, "rate_limited", "too many requests");
+        return url_shortener::makeApiErrorResponse(req,
+                                                   config,
+                                                   is_tls,
+                                                   url_shortener::toUnsigned(beast_http::status::too_many_requests),
+                                                   "rate_limited",
+                                                   "too many requests");
     }
     if (outcome.busy) {
         // The login throttle could not record this attempt (backend/lock
@@ -267,13 +273,12 @@ http::BeastResponse AdminAuthEndpoints::login(
         // whether or not the password was correct — the credential check never
         // ran (close-review R2-L3). Same envelope as the admin dispatch
         // exception boundary; no `Set-Cookie`.
-        return url_shortener::makeApiErrorResponse(
-            req,
-            config,
-            is_tls,
-            503,
-            "busy",
-            "service temporarily unavailable");
+        return url_shortener::makeApiErrorResponse(req,
+                                                   config,
+                                                   is_tls,
+                                                   url_shortener::toUnsigned(beast_http::status::service_unavailable),
+                                                   "busy",
+                                                   "service temporarily unavailable");
     }
     if (!outcome.ok) {
         // Credential failure: a fixed, indistinguishable `401` (ADR 0004 §2
@@ -286,54 +291,46 @@ http::BeastResponse AdminAuthEndpoints::login(
         return url_shortener::makeApiErrorResponse(req,
                                                    config,
                                                    is_tls,
-                                                   401,
+                                                   url_shortener::toUnsigned(beast_http::status::unauthorized),
                                                    "not_authenticated",
                                                    "invalid credentials");
     }
 
     // Success: the raw token goes ONLY into the Set-Cookie header, never the
     // body (ADR 0004 §2). The body carries the identity + derived CSRF token.
-    const std::string csrf =
-        deriveCsrfToken(admin_.csrf_key, outcome.session_id);
-    http::BeastResponse res = url_shortener::makeResponse(
-        req,
-        config,
-        is_tls,
-        200,
-        identity_json(outcome.username, outcome.role, csrf),
-        "application/json");
-    res.set(
-        bhttp::field::set_cookie,
-        set_cookie_value(outcome.raw_token, admin_, is_tls, /*clear=*/false));
+    const std::string csrf = deriveCsrfToken(_admin.csrf_key, outcome.session_id);
+    http::BeastResponse res = url_shortener::makeResponse(req,
+                                                          config,
+                                                          is_tls,
+                                                          url_shortener::toUnsigned(beast_http::status::ok),
+                                                          identityJson(outcome.username, outcome.role, csrf),
+                                                          "application/json");
+    res.set(beast_http::field::set_cookie, setCookieValue(outcome.raw_token, _admin, is_tls, /*clear=*/false));
     res.set("X-Content-Type-Options", "nosniff");
     return res;
 }
 
-http::BeastResponse AdminAuthEndpoints::logout(
-    const http::BeastRequest& req,
-    const ServerConfig& config,
-    bool is_tls,
-    const AdminAuthDecision& decision,
-    const std::optional<boost::asio::ip::address>& peer) const
+BeastResponse AdminAuthEndpoints::logout(const http::BeastRequest& req,
+                                         const ServerConfig& config,
+                                         bool is_tls,
+                                         const AdminAuthDecision& decision,
+                                         const std::optional<boost::asio::ip::address>& peer) const
 {
     // The middleware already validated the session + CSRF (logout is a mutating
     // method) and handed us the raw token and the session caller. The service
     // records the `logout` audit event with a hashed peer (ADR 0004 §8).
-    auth_.logout(
-        decision.raw_token, peer_label(peer), decision.caller.principal);
-    http::BeastResponse res =
-        url_shortener::makeResponse(req, config, is_tls, 204, "", "");
-    res.set(bhttp::field::set_cookie,
-            set_cookie_value("", admin_, is_tls, /*clear=*/true));
+    _auth.logout(decision.raw_token, peerLabel(peer), decision.caller.principal);
+    http::BeastResponse res = url_shortener::makeResponse(
+        req, config, is_tls, url_shortener::toUnsigned(beast_http::status::no_content), "", "");
+    res.set(beast_http::field::set_cookie, setCookieValue("", _admin, is_tls, /*clear=*/true));
     res.set("X-Content-Type-Options", "nosniff");
     return res;
 }
 
-http::BeastResponse AdminAuthEndpoints::me(
-    const http::BeastRequest& req,
-    const ServerConfig& config,
-    bool is_tls,
-    const AdminAuthDecision& decision) const
+BeastResponse AdminAuthEndpoints::me(const BeastRequest& req,
+                                     const ServerConfig& config,
+                                     bool is_tls,
+                                     const AdminAuthDecision& decision) const
 {
     // Execute auth.me as the session caller (it carries no secret), then
     // augment with the derived CSRF token the SPA needs for later mutations.
@@ -342,30 +339,27 @@ http::BeastResponse AdminAuthEndpoints::me(
     request.id = requestIdFromRequest(req);
     request.command = "auth.me";
     request.args_json = "{}";
-    const commands::CommandResponse response =
-        registry_.execute(decision.caller, request);
+    const commands::CommandResponse response = _registry.execute(decision.caller, request);
     if (!response.ok) {
-        return url_shortener::makeApiErrorResponse(
-            req, config, is_tls, 500, "internal_error", "internal error");
+        return url_shortener::makeApiErrorResponse(req,
+                                                   config,
+                                                   is_tls,
+                                                   url_shortener::toUnsigned(beast_http::status::internal_server_error),
+                                                   "internal_error",
+                                                   "internal error");
     }
 
     // Augment the object result with the derived CSRF token the SPA needs. The
     // result_json is a trusted `{...}` object from the auth.me handler, but it
     // is reconstructed brace-aware (never spliced by a raw `}` search) so a
     // nested object or a string value containing `}` cannot corrupt the body.
-    const std::optional<std::string> injected =
-        injectCsrfToken(response.result_json, decision.csrf_token);
-    std::string body = injected.has_value()
+    const std::optional<std::string> injected = injectCsrfToken(response.result_json, decision.csrf_token);
+    const std::string body = injected.has_value()
         ? *injected
-        : identity_json(decision.caller.principal,
-                        decision.caller.control_set,
-                        decision.csrf_token);
+        : identityJson(decision.caller.principal, decision.caller.control_set, decision.csrf_token);
 
     http::BeastResponse res = url_shortener::makeResponse(
-        req, config, is_tls, 200, body, "application/json");
+        req, config, is_tls, url_shortener::toUnsigned(beast_http::status::ok), body, "application/json");
     res.set("X-Content-Type-Options", "nosniff");
     return res;
 }
-
-}  // namespace admin
-}  // namespace url_shortener

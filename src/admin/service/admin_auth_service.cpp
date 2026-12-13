@@ -1,7 +1,7 @@
+#include "url_shortener/admin/service/admin_auth_service.hpp"
+
 #include <chrono>
 #include <utility>
-
-#include "url_shortener/admin/service/admin_auth_service.hpp"
 
 #include "url_shortener/admin/http/admin_http_util.hpp"
 #include "url_shortener/admin/service/persistent_audit_sink.hpp"
@@ -63,8 +63,7 @@ LoginThrottleOutcome check_login_throttle(IRateLimiter& limiter,
                                           std::uint32_t window_seconds)
 {
     RateLimitError error = RateLimitError::none;
-    const RateLimitDecision decision =
-        limiter.Allow(key, limit, std::chrono::seconds(window_seconds), &error);
+    const RateLimitDecision decision = limiter.Allow(key, limit, std::chrono::seconds(window_seconds), &error);
     if (error != RateLimitError::none) {
         // Could not record the attempt. Fail CLOSED for login (not the generic
         // fail-open), so a backend/lock error never yields a free uncounted
@@ -98,10 +97,7 @@ std::vector<std::string> permissionsForRole(ControlSet role)
     // `url_pairs:write`, `exports:create_raw`, `console_users:manage`, and the
     // now Admin-only `audit_log:read` (Task 07.0, T-192) — is appended only for
     // Admins.
-    std::vector<std::string> perms = {"analytics:read",
-                                      "url_pairs:read",
-                                      "settings:read",
-                                      "exports:create_aggregate"};
+    std::vector<std::string> perms = {"analytics:read", "url_pairs:read", "settings:read", "exports:create_aggregate"};
     if (role == ControlSet::Admin) {
         perms.push_back("url_pairs:write");
         perms.push_back("visitor_profiles:read");
@@ -125,8 +121,7 @@ AdminAuthService::AdminAuthService(AuthBrokerService& broker,
 {
 }
 
-void AdminAuthService::setAuditTrail(PersistentAuditSink& sink,
-                                     std::string ip_hash_salt)
+void AdminAuthService::setAuditTrail(PersistentAuditSink& sink, std::string ip_hash_salt)
 {
     audit_sink_ = &sink;
     ip_hash_salt_ = std::move(ip_hash_salt);
@@ -169,9 +164,8 @@ storage::AdminAuditRecord make_event_record(const std::string& peer,
                                             const std::string& result)
 {
     storage::AdminAuditRecord row;
-    row.occurred_at = std::chrono::duration_cast<std::chrono::seconds>(
-                          std::chrono::system_clock::now().time_since_epoch())
-                          .count();
+    row.occurred_at =
+        std::chrono::duration_cast<std::chrono::seconds>(std::chrono::system_clock::now().time_since_epoch()).count();
     row.console_user = username;
     row.transport = "admin";
     row.action = action;
@@ -186,9 +180,7 @@ storage::AdminAuditRecord make_event_record(const std::string& peer,
 
 }  // namespace
 
-LoginOutcome AdminAuthService::login(const std::string& peer,
-                                     const std::string& username,
-                                     const std::string& password)
+LoginOutcome AdminAuthService::login(const std::string& peer, const std::string& username, const std::string& password)
 {
     LoginOutcome outcome;
 
@@ -201,15 +193,9 @@ LoginOutcome AdminAuthService::login(const std::string& peer,
         const std::string per_user_key = "admin_login:" + peer + ":" + username;
         const std::string per_peer_key = "admin_login_peer:" + peer;
         const LoginThrottleOutcome user_tc =
-            check_login_throttle(login_limiter_,
-                                 per_user_key,
-                                 login_rate_limit_,
-                                 login_rate_window_seconds_);
+            check_login_throttle(login_limiter_, per_user_key, login_rate_limit_, login_rate_window_seconds_);
         const LoginThrottleOutcome peer_tc =
-            check_login_throttle(login_limiter_,
-                                 per_peer_key,
-                                 login_rate_limit_,
-                                 login_rate_window_seconds_);
+            check_login_throttle(login_limiter_, per_peer_key, login_rate_limit_, login_rate_window_seconds_);
 
         // Fail CLOSED when either dimension's bookkeeping could not be recorded
         // (close-review R2-L3): refuse with `busy` BEFORE any credential check,
@@ -219,34 +205,24 @@ LoginOutcome AdminAuthService::login(const std::string& peer,
         // password was correct (the credential check never runs). No audit row
         // is written here: the audit append shares the contended store, and a
         // best-effort attempt would add no signal.
-        if (user_tc == LoginThrottleOutcome::backend_error
-            || peer_tc == LoginThrottleOutcome::backend_error)
-        {
+        if (user_tc == LoginThrottleOutcome::backend_error || peer_tc == LoginThrottleOutcome::backend_error) {
             outcome.busy = true;
             return outcome;
         }
-        if (user_tc == LoginThrottleOutcome::over_limit
-            || peer_tc == LoginThrottleOutcome::over_limit)
-        {
+        if (user_tc == LoginThrottleOutcome::over_limit || peer_tc == LoginThrottleOutcome::over_limit) {
             outcome.rate_limited = true;
             if (audit_sink_ != nullptr) {
                 // Username-free, and bounded to at most one row per peer per
                 // throttle window so a spray cannot flood the trail (T-144).
                 const std::string peer_hash = hash_peer(peer, ip_hash_salt_);
                 storage::AdminAuditRecord row =
-                    make_event_record(peer,
-                                      std::string(),
-                                      ip_hash_salt_,
-                                      "login.throttled",
-                                      "rate_limited");
+                    make_event_record(peer, std::string(), ip_hash_salt_, "login.throttled", "rate_limited");
                 // One shared dedup-key construction with the middleware: prefer
                 // the hashed peer, fall back to the raw peer when hashing is
                 // disabled (empty salt), so a spray is still bounded per peer.
-                audit_sink_->recordTransportEventBounded(
-                    row,
-                    boundedAuditDedupKey(
-                        "login.throttled", peer_hash, peer, {}),
-                    static_cast<std::int64_t>(login_rate_window_seconds_));
+                audit_sink_->recordTransportEventBounded(row,
+                                                         boundedAuditDedupKey("login.throttled", peer_hash, peer, {}),
+                                                         static_cast<std::int64_t>(login_rate_window_seconds_));
             }
             return outcome;
         }
@@ -258,8 +234,8 @@ LoginOutcome AdminAuthService::login(const std::string& peer,
     CreateSessionResult created = broker_.createSession(username, password);
     if (!created.ok || !created.session || !created.user) {
         if (audit_sink_ != nullptr) {
-            audit_sink_->recordTransportEvent(make_event_record(
-                peer, username, ip_hash_salt_, "login.failure", "failure"));
+            audit_sink_->recordTransportEvent(
+                make_event_record(peer, username, ip_hash_salt_, "login.failure", "failure"));
         }
         return outcome;  // indistinguishable failure (ok == false)
     }
@@ -270,21 +246,18 @@ LoginOutcome AdminAuthService::login(const std::string& peer,
     outcome.session_id = created.session->id;
     outcome.role = created.user->controlSet;
     if (audit_sink_ != nullptr) {
-        audit_sink_->recordTransportEvent(make_event_record(
-            peer, outcome.username, ip_hash_salt_, "login.success", "success"));
+        audit_sink_->recordTransportEvent(
+            make_event_record(peer, outcome.username, ip_hash_salt_, "login.success", "success"));
     }
     return outcome;
 }
 
-void AdminAuthService::logout(const std::string& raw_token,
-                              const std::string& peer,
-                              const std::string& username)
+void AdminAuthService::logout(const std::string& raw_token, const std::string& peer, const std::string& username)
 {
     broker_.revokeToken(raw_token);
     if (audit_sink_ != nullptr) {
         // Logout is authenticated (one per session), so it is not rate-bounded.
-        audit_sink_->recordTransportEvent(make_event_record(
-            peer, username, ip_hash_salt_, "logout", "success"));
+        audit_sink_->recordTransportEvent(make_event_record(peer, username, ip_hash_salt_, "logout", "success"));
     }
 }
 
@@ -299,10 +272,8 @@ SessionView AdminAuthService::introspect(const std::string& raw_token)
     view.username = result.user->username;
     view.session_id = result.session->id;
     view.role = result.user->controlSet;
-    view.created_at_epoch = detail::to_epoch(result.session->createdAt);
-    view.last_used_at_epoch = result.session->lastUsedAt
-        ? detail::to_epoch(*result.session->lastUsedAt)
-        : -1;
+    view.created_at_epoch = detail::toEpoch(result.session->createdAt);
+    view.last_used_at_epoch = result.session->lastUsedAt ? detail::toEpoch(*result.session->lastUsedAt) : -1;
     return view;
 }
 

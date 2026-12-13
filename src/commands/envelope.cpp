@@ -9,6 +9,7 @@
 #include <url_shortener/commands/envelope.hpp>
 #include <url_shortener/commands/error_codes.hpp>
 #include <url_shortener/commands/json_scan.hpp>
+#include <url_shortener/core/http_status.hpp>
 #include <url_shortener/core/utils.hpp>
 
 namespace url_shortener::commands
@@ -563,7 +564,7 @@ parse_response_result parse_response(std::string_view text)
 unsigned http_status_for(const CommandResponse& response)
 {
     if (response.ok) {
-        return 200;
+        return toUnsigned(boost::beast::http::status::ok);
     }
     return error_info_for(response.error.code).http_status;
 }

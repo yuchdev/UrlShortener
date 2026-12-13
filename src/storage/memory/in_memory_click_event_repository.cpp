@@ -5,6 +5,7 @@
 #include <string>
 #include <unordered_map>
 
+#include "url_shortener/core/http_status.hpp"
 #include "url_shortener/storage/memory/in_memory_click_event_repository.hpp"
 
 namespace url_shortener::storage::memory
@@ -55,7 +56,8 @@ bool InMemoryClickEventRepository::GetAggregateStats(
             continue;
         if (e.occurred_at < query.from || e.occurred_at >= query.to)
             continue;
-        const bool is_success = e.status_code >= 300 && e.status_code < 400;
+        const bool is_success =
+            boost::beast::http::to_status_class(e.status_code) == boost::beast::http::status_class::redirection;
         stats->total_attempts++;
         if (is_success)
             stats->successful_redirects++;

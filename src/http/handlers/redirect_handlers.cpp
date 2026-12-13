@@ -141,11 +141,11 @@ BeastResponse unusableTargetError(const BeastRequest& req,
                                   const std::string& slug,
                                   const std::optional<Link>& link)
 {
-    emitClickEvent(req, config, slug, link, 500);
+    emitClickEvent(req, config, slug, link, toUnsigned(bhttp::status::internal_server_error));
     return url_shortener::makeApiErrorResponse(req,
                                                config,
                                                is_tls,
-                                               500,
+                                               toUnsigned(bhttp::status::internal_server_error),
                                                "internal_error",
                                                "Link temporarily unavailable");
 }
@@ -159,25 +159,25 @@ BeastResponse linkStateError(const BeastRequest& req,
     if (link.has_value()) {
         const auto status = url_shortener::resolveLinkStatus(*link);
         if (status == LinkStatus::deleted) {
-            emitClickEvent(req, config, slug, link, 404);
+            emitClickEvent(req, config, slug, link, toUnsigned(bhttp::status::not_found));
             return url_shortener::makeApiErrorResponse(
-                req, config, is_tls, 404, "link_deleted", "Link not found");
+                req, config, is_tls, toUnsigned(bhttp::status::not_found), "link_deleted", "Link not found");
         }
         if (status == LinkStatus::disabled) {
-            emitClickEvent(req, config, slug, link, 410);
+            emitClickEvent(req, config, slug, link, toUnsigned(bhttp::status::gone));
             return url_shortener::makeApiErrorResponse(
-                req, config, is_tls, 410, "link_disabled", "Link is disabled");
+                req, config, is_tls, toUnsigned(bhttp::status::gone), "link_disabled", "Link is disabled");
         }
         if (status == LinkStatus::expired) {
-            emitClickEvent(req, config, slug, link, 410);
+            emitClickEvent(req, config, slug, link, toUnsigned(bhttp::status::gone));
             return url_shortener::makeApiErrorResponse(
-                req, config, is_tls, 410, "link_expired", "Link has expired");
+                req, config, is_tls, toUnsigned(bhttp::status::gone), "link_expired", "Link has expired");
         }
     }
 
-    emitClickEvent(req, config, slug, link, 404);
+    emitClickEvent(req, config, slug, link, toUnsigned(bhttp::status::not_found));
     return url_shortener::makeApiErrorResponse(
-        req, config, is_tls, 404, "not_found", "Link not found");
+        req, config, is_tls, toUnsigned(bhttp::status::not_found), "not_found", "Link not found");
 }
 
 }  // namespace
@@ -189,9 +189,9 @@ BeastResponse handlePrefixedRedirect(const BeastRequest& req,
 {
     const auto slug = pathValue(context, "slug");
     if (!url_shortener::isValidSlug(slug)) {
-        emitClickEvent(req, config, slug, std::nullopt, 404);
+        emitClickEvent(req, config, slug, std::nullopt, toUnsigned(bhttp::status::not_found));
         return url_shortener::makeApiErrorResponse(
-            req, config, is_tls, 404, "not_found", "Short code not found");
+            req, config, is_tls, toUnsigned(bhttp::status::not_found), "not_found", "Short code not found");
     }
 
     const auto link = app::LinkBackend::store().findBySlug(slug);
@@ -204,13 +204,12 @@ BeastResponse handlePrefixedRedirect(const BeastRequest& req,
     if (!url_shortener::passwordGuardCheck(*link, req)
         || !url_shortener::rateLimitGuardAllow(*link, req))
     {
-        return url_shortener::makeApiErrorResponse(
-            req,
-            config,
-            is_tls,
-            429,
-            "feature_not_enabled",
-            "Request blocked by policy hook");
+        return url_shortener::makeApiErrorResponse(req,
+                                                   config,
+                                                   is_tls,
+                                                   toUnsigned(bhttp::status::too_many_requests),
+                                                   "feature_not_enabled",
+                                                   "Request blocked by policy hook");
     }
 
     // Defense in depth: never write a control-byte-bearing target into the
@@ -224,8 +223,7 @@ BeastResponse handlePrefixedRedirect(const BeastRequest& req,
     incrementRedirectStats(*link);
 
     const auto redirect_status = url_shortener::redirectStatusFor(*link);
-    emitClickEvent(
-        req, config, slug, link, static_cast<uint16_t>(redirect_status));
+    emitClickEvent(req, config, slug, link, static_cast<uint16_t>(toUnsigned(redirect_status)));
     return redirectResponse(req, *link, redirect_status);
 }
 
@@ -259,13 +257,12 @@ BeastResponse handleRootRedirect(const BeastRequest& req,
     if (!url_shortener::passwordGuardCheck(*link, req)
         || !url_shortener::rateLimitGuardAllow(*link, req))
     {
-        return url_shortener::makeApiErrorResponse(
-            req,
-            config,
-            is_tls,
-            429,
-            "feature_not_enabled",
-            "Request blocked by policy hook");
+        return url_shortener::makeApiErrorResponse(req,
+                                                   config,
+                                                   is_tls,
+                                                   toUnsigned(bhttp::status::too_many_requests),
+                                                   "feature_not_enabled",
+                                                   "Request blocked by policy hook");
     }
 
     // Defense in depth: never write a control-byte-bearing target into the
@@ -279,8 +276,7 @@ BeastResponse handleRootRedirect(const BeastRequest& req,
     incrementRedirectStats(*link);
 
     const auto redirect_status = url_shortener::redirectStatusFor(*link);
-    emitClickEvent(
-        req, config, slug, link, static_cast<uint16_t>(redirect_status));
+    emitClickEvent(req, config, slug, link, static_cast<uint16_t>(toUnsigned(redirect_status)));
     return redirectResponse(req, *link, redirect_status);
 }
 

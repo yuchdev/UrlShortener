@@ -1,5 +1,6 @@
 #include <url_shortener/http/handlers/observability_handlers.hpp>
 
+#include <url_shortener/core/http_status.hpp>
 #include <url_shortener/http/request_handlers.hpp>
 
 namespace url_shortener {
@@ -13,12 +14,7 @@ BeastResponse handleHealthz(
 {
     (void)context;
     return url_shortener::makeResponse(
-        req,
-        config,
-        is_tls,
-        200,
-        "ok\n",
-        "text/plain");
+        req, config, is_tls, toUnsigned(boost::beast::http::status::ok), "ok\n", "text/plain");
 }
 
 BeastResponse handleReadyz(
@@ -29,12 +25,7 @@ BeastResponse handleReadyz(
 {
     (void)context;
     return url_shortener::makeResponse(
-        req,
-        config,
-        is_tls,
-        200,
-        "ok\n",
-        "text/plain");
+        req, config, is_tls, toUnsigned(boost::beast::http::status::ok), "ok\n", "text/plain");
 }
 
 BeastResponse handleMetrics(
@@ -45,12 +36,7 @@ BeastResponse handleMetrics(
 {
     (void)context;
     return url_shortener::makeResponse(
-        req,
-        config,
-        is_tls,
-        200,
-        url_shortener::renderMetrics(),
-        "text/plain");
+        req, config, is_tls, toUnsigned(boost::beast::http::status::ok), url_shortener::renderMetrics(), "text/plain");
 }
 
 } // namespace http

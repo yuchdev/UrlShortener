@@ -1,10 +1,14 @@
 #include "url_shortener/analytics/click_event.hpp"
 
+#include "url_shortener/core/http_status.hpp"
+
 namespace url_shortener::analytics {
 
 bool ClickEvent::Validate(AnalyticsError* error) const
 {
-    const bool status_ok = (status_code >= 300 && status_code <= 399) || status_code == 404 || status_code == 410;
+    namespace bhttp = boost::beast::http;
+    const bool status_ok = bhttp::to_status_class(status_code) == bhttp::status_class::redirection
+        || status_code == toUnsigned(bhttp::status::not_found) || status_code == toUnsigned(bhttp::status::gone);
     const bool time_ok = occurred_at != Timestamp{};
     if (event_id.empty() || !time_ok || slug.empty() || domain.empty() || !status_ok) {
         if (error) {

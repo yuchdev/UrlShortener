@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <sstream>
 
+#include <url_shortener/core/http_status.hpp>
 #include <url_shortener/http/router.hpp>
 
 namespace url_shortener
@@ -199,8 +200,8 @@ BeastResponse Router::dispatch(
         // Allow header is set on the response the (format-agnostic) error
         // handler produces, so the router stays decoupled from the body
         // format while still meeting the HTTP contract.
-        BeastResponse response =
-            error_handler_(req, config, is_tls, 405, "invalid_method", message);
+        BeastResponse response = error_handler_(
+            req, config, is_tls, toUnsigned(bhttp::status::method_not_allowed), "invalid_method", message);
         std::string allow;
         for (const auto& method_name : allowed_methods) {
             if (!allow.empty()) {
@@ -212,8 +213,7 @@ BeastResponse Router::dispatch(
         return response;
     }
 
-    return error_handler_(
-        req, config, is_tls, 404, "not_found", "Route not found");
+    return error_handler_(req, config, is_tls, toUnsigned(bhttp::status::not_found), "not_found", "Route not found");
 }
 
 std::vector<RouteEntryView> Router::routes() const

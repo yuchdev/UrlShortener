@@ -8,6 +8,7 @@
 #include "url_shortener/commands/command_descriptor.hpp"
 #include "url_shortener/core/clock.hpp"
 #include "url_shortener/core/config.hpp"
+#include "url_shortener/core/http_status.hpp"
 #include "url_shortener/http/handler_types.hpp"
 
 namespace url_shortener::admin
@@ -39,7 +40,7 @@ struct AdminAuthDecision
 
     ///< HTTP status for the short-circuit error; meaningful when
     ///< `!authorized`.
-    unsigned status = 401;
+    unsigned status = toUnsigned(boost::beast::http::status::unauthorized);
 
     ///< Machine-readable error code (`not_authenticated` / `csrf_failed` /
     ///< `unsupported_media_type`); meaningful when `!authorized`.

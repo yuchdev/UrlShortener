@@ -1,18 +1,20 @@
-#include <algorithm>
+#include "url_shortener/admin/http/admin_session_middleware.hpp"
+
 #include <cctype>
 #include <cstdint>
+
+#include <algorithm>
 #include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
-
-#include "url_shortener/admin/http/admin_session_middleware.hpp"
 
 #include "url_shortener/admin/http/admin_csrf.hpp"
 #include "url_shortener/admin/http/admin_http_util.hpp"
 #include "url_shortener/admin/service/admin_auth_service.hpp"
 #include "url_shortener/admin/service/persistent_audit_sink.hpp"
 #include "url_shortener/analytics/client_id_hasher.hpp"
+#include "url_shortener/core/http_status.hpp"
 #include "url_shortener/storage/admin_audit_record.hpp"
 
 namespace url_shortener
@@ -37,11 +39,7 @@ namespace bhttp = boost::beast::http;
  */
 std::string to_lower(std::string s)
 {
-    std::transform(s.begin(),
-                   s.end(),
-                   s.begin(),
-                   [](unsigned char c)
-                   { return static_cast<char>(std::tolower(c)); });
+    std::transform(s.begin(), s.end(), s.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
     return s;
 }
 
@@ -77,36 +75,29 @@ IClock& defaultAdminClock()
 
 bool isMutatingMethod(bhttp::verb method)
 {
-    return method == bhttp::verb::post || method == bhttp::verb::patch
-        || method == bhttp::verb::put || method == bhttp::verb::delete_;
+    return method == bhttp::verb::post || method == bhttp::verb::patch || method == bhttp::verb::put
+        || method == bhttp::verb::delete_;
 }
 
-bool isAllowedAdminAuthority(const AdminConfig& admin,
-                             const std::string& authority)
+bool isAllowedAdminAuthority(const AdminConfig& admin, const std::string& authority)
 {
     if (authority.empty()) {
         return false;
     }
     const std::string port = std::to_string(admin.port);
-    const std::vector<std::string> allowed = {"127.0.0.1:" + port,
-                                              "[::1]:" + port,
-                                              "localhost:" + port,
-                                              admin.bind_address + ":" + port};
-    return std::find(allowed.begin(), allowed.end(), authority)
-        != allowed.end();
+    const std::vector<std::string> allowed = {
+        "127.0.0.1:" + port, "[::1]:" + port, "localhost:" + port, admin.bind_address + ":" + port};
+    return std::find(allowed.begin(), allowed.end(), authority) != allowed.end();
 }
 
-AdminSessionMiddleware::AdminSessionMiddleware(AdminAuthService& auth,
-                                               const AdminConfig& admin,
-                                               const IClock& clock)
+AdminSessionMiddleware::AdminSessionMiddleware(AdminAuthService& auth, const AdminConfig& admin, const IClock& clock)
     : auth_(auth)
     , admin_(admin)
     , clock_(clock)
 {
 }
 
-void AdminSessionMiddleware::setAuditTrail(PersistentAuditSink& sink,
-                                           std::string ip_hash_salt)
+void AdminSessionMiddleware::setAuditTrail(PersistentAuditSink& sink, std::string ip_hash_salt)
 {
     audit_sink_ = &sink;
     ip_hash_salt_ = std::move(ip_hash_salt);
@@ -120,9 +111,7 @@ std::string AdminSessionMiddleware::sessionCookie(const http::BeastRequest& req)
     std::size_t pos = 0;
     while (pos < cookies.size()) {
         // Skip leading spaces / semicolons between cookie pairs.
-        while (pos < cookies.size()
-               && (cookies[pos] == ' ' || cookies[pos] == ';'))
-        {
+        while (pos < cookies.size() && (cookies[pos] == ' ' || cookies[pos] == ';')) {
             ++pos;
         }
         std::size_t end = cookies.find(';', pos);
@@ -130,9 +119,7 @@ std::string AdminSessionMiddleware::sessionCookie(const http::BeastRequest& req)
             end = cookies.size();
         }
         std::string_view pair = cookies.substr(pos, end - pos);
-        if (pair.size() > k_name.size()
-            && pair.substr(0, k_name.size()) == k_name)
-        {
+        if (pair.size() > k_name.size() && pair.substr(0, k_name.size()) == k_name) {
             return std::string(pair.substr(k_name.size()));
         }
         pos = end + 1;
@@ -140,10 +127,9 @@ std::string AdminSessionMiddleware::sessionCookie(const http::BeastRequest& req)
     return {};
 }
 
-AdminAuthDecision AdminSessionMiddleware::authorize(
-    const http::BeastRequest& req,
-    const std::optional<boost::asio::ip::address>& peer,
-    bool is_tls) const
+AdminAuthDecision AdminSessionMiddleware::authorize(const http::BeastRequest& req,
+                                                    const std::optional<boost::asio::ip::address>& peer,
+                                                    bool is_tls) const
 {
     (void)is_tls;
 
@@ -159,9 +145,7 @@ AdminAuthDecision AdminSessionMiddleware::authorize(
     // no cookie, inactive/expired session) there is no trustworthy user, so it
     // stays empty. This closes the gap where a CSRF-refused request from a
     // VALID session was audited with an empty `console_user`.
-    const auto emit_denied =
-        [&](const std::string& reason, const std::string& console_user)
-    {
+    const auto emit_denied = [&](const std::string& reason, const std::string& console_user) {
         if (audit_sink_ == nullptr) {
             return;
         }
@@ -172,12 +156,11 @@ AdminAuthDecision AdminSessionMiddleware::authorize(
             if (!ip_hash_salt_.empty()) {
                 analytics::ClientIdHashConfig cfg;
                 cfg.salt = ip_hash_salt_;
-                peer_hash =
-                    analytics::ClientIdHasher::Hash(peer_raw, cfg, nullptr);
+                peer_hash = analytics::ClientIdHasher::Hash(peer_raw, cfg, nullptr);
             }
         }
         storage::AdminAuditRecord row;
-        row.occurred_at = detail::to_epoch(clock_.now());
+        row.occurred_at = detail::toEpoch(clock_.now());
         row.console_user = console_user;  // sanitised/bounded by the sink
         row.transport = "admin";
         row.action = "permission_denied";
@@ -186,8 +169,7 @@ AdminAuthDecision AdminSessionMiddleware::authorize(
         if (!peer_hash.empty()) {
             row.source_ip_hash = peer_hash;
         }
-        row.metadata_json =
-            PersistentAuditSink::buildMetadataJson({{"reason", reason}});
+        row.metadata_json = PersistentAuditSink::buildMetadataJson({{"reason", reason}});
         // One shared dedup-key construction with AdminAuthService: prefer the
         // hashed peer, fall back to the raw peer when hashing is disabled
         // (R16). The validated session user (empty for a pre-session denial) is
@@ -197,16 +179,13 @@ AdminAuthDecision AdminSessionMiddleware::authorize(
         // (D2).
         audit_sink_->recordTransportEventBounded(
             row,
-            boundedAuditDedupKey(
-                "denied", peer_hash, peer_raw, reason, console_user),
+            boundedAuditDedupKey("denied", peer_hash, peer_raw, reason, console_user),
             static_cast<std::int64_t>(admin_.login_rate_window_seconds));
     };
-    const auto deny =
-        [&](unsigned status,
-            const char* code,
-            const char* msg,
-            const std::string& console_user = {}) -> AdminAuthDecision
-    {
+    const auto deny = [&](unsigned status,
+                          const char* code,
+                          const char* msg,
+                          const std::string& console_user = {}) -> AdminAuthDecision {
         decision.status = status;
         decision.error_code = code;
         decision.message = msg;
@@ -219,53 +198,46 @@ AdminAuthDecision AdminSessionMiddleware::authorize(
     //    unauthenticated for this listener. Kept within the ADR §7 code
     //    vocabulary (not_authenticated).
     const auto host_hdr = req[bhttp::field::host];
-    const std::string host =
-        to_lower(std::string(host_hdr.data(), host_hdr.size()));
+    const std::string host = to_lower(std::string(host_hdr.data(), host_hdr.size()));
     if (!isAllowedAdminAuthority(admin_, host)) {
-        return deny(401, "not_authenticated", "not authenticated");
+        return deny(toUnsigned(bhttp::status::unauthorized), "not_authenticated", "not authenticated");
     }
 
     // 2. Session: introspect the cookie (pre-bump, so idle is meaningful).
     const std::string raw_token = sessionCookie(req);
     if (raw_token.empty()) {
-        return deny(401, "not_authenticated", "not authenticated");
+        return deny(toUnsigned(bhttp::status::unauthorized), "not_authenticated", "not authenticated");
     }
     const SessionView view = auth_.introspect(raw_token);
     if (!view.active) {
-        return deny(401, "not_authenticated", "not authenticated");
+        return deny(toUnsigned(bhttp::status::unauthorized), "not_authenticated", "not authenticated");
     }
 
-    const long long now = detail::to_epoch(clock_.now());
+    const long long now = detail::toEpoch(clock_.now());
 
     // 3. Idle check (T-130/R1) against the PRE-BUMP activity timestamp. A
     //    never-used session measures idle from creation. Boundary: a session
     //    exactly at the limit (delta == window) is still valid; only a strict
     //    overshoot expires.
-    const long long baseline = view.last_used_at_epoch >= 0
-        ? view.last_used_at_epoch
-        : view.created_at_epoch;
+    const long long baseline = view.last_used_at_epoch >= 0 ? view.last_used_at_epoch : view.created_at_epoch;
     if (now - baseline > static_cast<long long>(admin_.session_idle_seconds)) {
-        return deny(401, "not_authenticated", "not authenticated");
+        return deny(toUnsigned(bhttp::status::unauthorized), "not_authenticated", "not authenticated");
     }
 
     // 3b. Absolute-expiry check against session creation (defense in depth; the
     //     broker also enforces absolute expiry independently via the session's
     //     expires_at). Enforced here too so it is deterministically testable
     //     with the injected clock.
-    if (now - view.created_at_epoch
-        > static_cast<long long>(admin_.session_absolute_seconds))
-    {
-        return deny(401, "not_authenticated", "not authenticated");
+    if (now - view.created_at_epoch > static_cast<long long>(admin_.session_absolute_seconds)) {
+        return deny(toUnsigned(bhttp::status::unauthorized), "not_authenticated", "not authenticated");
     }
 
     // 4. Mutating-method defences: content-type (T-133b/R5), origin/referer
     //    (R3), CSRF (T-133/R4).
     if (isMutatingMethod(req.method())) {
         const auto content_type = req[bhttp::field::content_type];
-        if (!detail::is_application_json(
-                std::string_view(content_type.data(), content_type.size())))
-        {
-            return deny(415,
+        if (!detail::isApplicationJson(std::string_view(content_type.data(), content_type.size()))) {
+            return deny(toUnsigned(bhttp::status::unsupported_media_type),
                         "unsupported_media_type",
                         "Content-Type must be application/json",
                         view.username);
@@ -276,28 +248,23 @@ AdminAuthDecision AdminSessionMiddleware::authorize(
         const auto origin_hdr = req[bhttp::field::origin];
         std::string present_authority;
         if (!origin_hdr.empty()) {
-            present_authority = authority_of(
-                std::string_view(origin_hdr.data(), origin_hdr.size()));
+            present_authority = authority_of(std::string_view(origin_hdr.data(), origin_hdr.size()));
         }
         else {
             const auto referer_hdr = req[bhttp::field::referer];
             if (!referer_hdr.empty()) {
-                present_authority = authority_of(
-                    std::string_view(referer_hdr.data(), referer_hdr.size()));
+                present_authority = authority_of(std::string_view(referer_hdr.data(), referer_hdr.size()));
             }
         }
-        if (!present_authority.empty()
-            && !isAllowedAdminAuthority(admin_, present_authority))
-        {
+        if (!present_authority.empty() && !isAllowedAdminAuthority(admin_, present_authority)) {
             return deny(
-                401, "not_authenticated", "not authenticated", view.username);
+                toUnsigned(bhttp::status::unauthorized), "not_authenticated", "not authenticated", view.username);
         }
 
         const auto csrf_hdr = req["X-CSRF-Token"];
         const std::string presented(csrf_hdr.data(), csrf_hdr.size());
         if (!verifyCsrfToken(admin_.csrf_key, view.session_id, presented)) {
-            return deny(
-                403, "csrf_failed", "csrf validation failed", view.username);
+            return deny(toUnsigned(bhttp::status::forbidden), "csrf_failed", "csrf validation failed", view.username);
         }
     }
 

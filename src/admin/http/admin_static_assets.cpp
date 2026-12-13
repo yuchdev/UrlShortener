@@ -1,17 +1,17 @@
+#include "url_shortener/admin/http/admin_static_assets.hpp"
+
 #include <cctype>
+
 #include <filesystem>
 #include <fstream>
 #include <sstream>
 #include <string_view>
 #include <vector>
 
-#include "url_shortener/admin/http/admin_static_assets.hpp"
-
+#include "url_shortener/core/http_status.hpp"
 #include "url_shortener/http/request_handlers.hpp"
 
-namespace url_shortener
-{
-namespace admin
+namespace url_shortener::admin
 {
 
 namespace fs = std::filesystem;
@@ -42,14 +42,16 @@ bool percent_decode_once(std::string_view in, std::string* out)
         if (i + 2 >= in.size()) {
             return false;
         }
-        const auto hex = [](char c) -> int
-        {
-            if (c >= '0' && c <= '9')
+        const auto hex = [](char c) -> int {
+            if (c >= '0' && c <= '9') {
                 return c - '0';
-            if (c >= 'a' && c <= 'f')
+            }
+            if (c >= 'a' && c <= 'f') {
                 return c - 'a' + 10;
-            if (c >= 'A' && c <= 'F')
+            }
+            if (c >= 'A' && c <= 'F') {
                 return c - 'A' + 10;
+            }
             return -1;
         };
         const int hi = hex(in[i + 1]);
@@ -72,30 +74,42 @@ bool percent_decode_once(std::string_view in, std::string* out)
 std::string content_type_for(const fs::path& path)
 {
     const std::string ext = path.extension().string();
-    if (ext == ".html")
+    if (ext == ".html") {
         return "text/html; charset=utf-8";
-    if (ext == ".js" || ext == ".mjs")
+    }
+    if (ext == ".js" || ext == ".mjs") {
         return "text/javascript; charset=utf-8";
-    if (ext == ".css")
+    }
+    if (ext == ".css") {
         return "text/css; charset=utf-8";
-    if (ext == ".json" || ext == ".map")
+    }
+    if (ext == ".json" || ext == ".map") {
         return "application/json";
-    if (ext == ".svg")
+    }
+    if (ext == ".svg") {
         return "image/svg+xml";
-    if (ext == ".png")
+    }
+    if (ext == ".png") {
         return "image/png";
-    if (ext == ".jpg" || ext == ".jpeg")
+    }
+    if (ext == ".jpg" || ext == ".jpeg") {
         return "image/jpeg";
-    if (ext == ".ico")
+    }
+    if (ext == ".ico") {
         return "image/x-icon";
-    if (ext == ".webp")
+    }
+    if (ext == ".webp") {
         return "image/webp";
-    if (ext == ".woff2")
+    }
+    if (ext == ".woff2") {
         return "font/woff2";
-    if (ext == ".woff")
+    }
+    if (ext == ".woff") {
         return "font/woff";
-    if (ext == ".txt")
+    }
+    if (ext == ".txt") {
         return "text/plain; charset=utf-8";
+    }
     return "application/octet-stream";
 }
 
@@ -124,23 +138,21 @@ void apply_security_headers(http::BeastResponse& res, bool is_html)
 }  // namespace
 
 AdminStaticAssetsHandler::AdminStaticAssetsHandler(std::string assets_dir)
-    : assets_dir_(std::move(assets_dir))
+    : _assets_dir(std::move(assets_dir))
 {
 }
 
-http::BeastResponse AdminStaticAssetsHandler::serve(
-    const http::BeastRequest& req,
-    const ServerConfig& config,
-    bool is_tls) const
+http::BeastResponse AdminStaticAssetsHandler::serve(const http::BeastRequest& req,
+                                                    const ServerConfig& config,
+                                                    bool is_tls) const
 {
     if (req.method() != bhttp::verb::get && req.method() != bhttp::verb::head) {
-        http::BeastResponse res = url_shortener::makeApiErrorResponse(
-            req,
-            config,
-            is_tls,
-            405,
-            "invalid_method",
-            "Only GET and HEAD are supported");
+        http::BeastResponse res = url_shortener::makeApiErrorResponse(req,
+                                                                      config,
+                                                                      is_tls,
+                                                                      toUnsigned(bhttp::status::method_not_allowed),
+                                                                      "invalid_method",
+                                                                      "Only GET and HEAD are supported");
         res.set(bhttp::field::allow, "GET, HEAD");
         apply_security_headers(res, /*is_html=*/false);
         return res;
@@ -161,10 +173,9 @@ http::BeastResponse AdminStaticAssetsHandler::serve(
         sub.remove_prefix(1);
     }
 
-    const auto not_found = [&]()
-    {
+    const auto not_found = [&]() {
         http::BeastResponse res = url_shortener::makeApiErrorResponse(
-            req, config, is_tls, 404, "not_found", "Not found");
+            req, config, is_tls, toUnsigned(bhttp::status::not_found), "not_found", "Not found");
         // A refusal still carries the base security headers (T-139/R11): a 404
         // body must not be MIME-sniffed or framed.
         apply_security_headers(res, /*is_html=*/false);
@@ -176,10 +187,8 @@ http::BeastResponse AdminStaticAssetsHandler::serve(
     if (!percent_decode_once(sub, &decoded)) {
         return not_found();
     }
-    if (decoded.find('%') != std::string::npos
-        || decoded.find('\0') != std::string::npos
-        || decoded.find('\\') != std::string::npos)
-    {
+    if (decoded.find('%') != std::string::npos || decoded.find('\0') != std::string::npos
+        || decoded.find('\\') != std::string::npos) {
         return not_found();
     }
 
@@ -212,13 +221,12 @@ http::BeastResponse AdminStaticAssetsHandler::serve(
     const bool under_assets = decoded.rfind("assets/", 0) == 0;
 
     std::error_code ec;
-    const fs::path root = fs::weakly_canonical(fs::path(assets_dir_), ec);
+    const fs::path root = fs::weakly_canonical(fs::path(_assets_dir), ec);
     if (ec) {
         return not_found();
     }
 
-    fs::path candidate =
-        is_spa_fallback ? root : fs::weakly_canonical(root / decoded, ec);
+    fs::path candidate = is_spa_fallback ? root : fs::weakly_canonical(root / decoded, ec);
     if (ec) {
         return not_found();
     }
@@ -231,10 +239,8 @@ http::BeastResponse AdminStaticAssetsHandler::serve(
         // TOCTOU, threat model T-138). Compare path prefixes component-wise.
         const std::string root_s = root.string();
         const std::string cand_s = candidate.string();
-        const bool inside = cand_s.size() >= root_s.size()
-            && cand_s.compare(0, root_s.size(), root_s) == 0
-            && (cand_s.size() == root_s.size()
-                || cand_s[root_s.size()] == fs::path::preferred_separator);
+        const bool inside = cand_s.size() >= root_s.size() && cand_s.compare(0, root_s.size(), root_s) == 0
+            && (cand_s.size() == root_s.size() || cand_s[root_s.size()] == fs::path::preferred_separator);
         if (!inside) {
             return not_found();
         }
@@ -262,13 +268,12 @@ http::BeastResponse AdminStaticAssetsHandler::serve(
     const bool is_html = ctype.rfind("text/html", 0) == 0;
 
     http::BeastResponse res =
-        url_shortener::makeResponse(req, config, is_tls, 200, body, ctype);
+        url_shortener::makeResponse(req, config, is_tls, toUnsigned(bhttp::status::ok), body, ctype);
     apply_security_headers(res, is_html);
     // Fingerprinted bundles are immutable; index.html / SPA fallback must be
     // revalidated so a deploy is picked up.
     if (under_assets && !serve_index) {
-        res.set(bhttp::field::cache_control,
-                "public, max-age=31536000, immutable");
+        res.set(bhttp::field::cache_control, "public, max-age=31536000, immutable");
     }
     else {
         res.set(bhttp::field::cache_control, "no-cache");
@@ -283,5 +288,4 @@ http::BeastResponse AdminStaticAssetsHandler::serve(
     return res;
 }
 
-}  // namespace admin
-}  // namespace url_shortener
+}  // namespace url_shortener::admin

@@ -114,10 +114,10 @@ public:
      * @param peer The TCP peer, used only as a throttle-key dimension.
      * @return The login response.
      */
-    http::BeastResponse login(const http::BeastRequest& req,
-                              const ServerConfig& config,
-                              bool is_tls,
-                              const std::optional<boost::asio::ip::address>& peer) const;
+    [[nodiscard]] http::BeastResponse login(const http::BeastRequest& req,
+                                            const ServerConfig& config,
+                                            bool is_tls,
+                                            const std::optional<boost::asio::ip::address>& peer) const;
 
     /**
      * @brief `POST /admin/api/v1/auth/logout` (session + CSRF required).
@@ -134,11 +134,11 @@ public:
      * (HMAC'd, never stored raw); never an authorization input.
      * @return A `204` response clearing the cookie.
      */
-    http::BeastResponse logout(const http::BeastRequest& req,
-                               const ServerConfig& config,
-                               bool is_tls,
-                               const AdminAuthDecision& decision,
-                               const std::optional<boost::asio::ip::address>& peer) const;
+    [[nodiscard]] http::BeastResponse logout(const http::BeastRequest& req,
+                                             const ServerConfig& config,
+                                             bool is_tls,
+                                             const AdminAuthDecision& decision,
+                                             const std::optional<boost::asio::ip::address>& peer) const;
 
     /**
      * @brief `GET /admin/api/v1/auth/me` (session required).
@@ -153,20 +153,20 @@ public:
      * and csrf token).
      * @return The `auth.me` response.
      */
-    http::BeastResponse me(const http::BeastRequest& req,
-                           const ServerConfig& config,
-                           bool is_tls,
-                           const AdminAuthDecision& decision) const;
+    [[nodiscard]] http::BeastResponse me(const http::BeastRequest& req,
+                                         const ServerConfig& config,
+                                         bool is_tls,
+                                         const AdminAuthDecision& decision) const;
 
 private:
     ///< Transport-auth service; not owned, must outlive this object.
-    AdminAuthService& auth_;
+    AdminAuthService& _auth;
 
     ///< The one command registry (for `auth.me`); not owned.
-    commands::CommandRegistry& registry_;
+    commands::CommandRegistry& _registry;
 
     ///< Admin config (cookie attributes, csrf key); copied.
-    AdminConfig admin_;
+    AdminConfig _admin;
 };
 
 }  // namespace admin

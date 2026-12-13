@@ -28,6 +28,19 @@ rules, not general advice. Each entry should name what enforces it (a CMake
 target, a clang-tidy check, a CI gate, a review checklist item) so the rule is
 auditable rather than aspirational.
 
+* **HTTP status codes:** Hardcoding HTTP status codes in C++ implementation is
+  forbidden. This includes numeric literals (`404`) and intermediate numeric
+  constants (`k_status_not_found`). Use `boost::beast::http::status`
+  enumerators directly. When an existing interface or persisted value requires
+  a number, convert at the point of use with
+  `url_shortener::toUnsigned(boost::beast::http::status)` or
+  `url_shortener::toInt(boost::beast::http::status)` from
+  `url_shortener/core/http_status.hpp`. Add a `static_cast` only to narrow the
+  result further, for example to `uint16_t`. Check status classes with
+  `boost::beast::http::to_status_class` instead of numeric ranges. Numeric
+  codes remain appropriate in protocol examples, documentation, SQL text, and
+  tests that independently verify wire behavior. Enforced during code review.
+
 ## This document design
 
 ### Purpose
@@ -182,18 +195,42 @@ Namespaces provide a method for preventing name conflicts in large programs, and
 * Do not use a class simply to group static members, use a namespace and functions instead
 * Namespaces should have unique names based on the project name
 * C++11 inline namespaces can be particularly confusing because names aren't actually restricted to the namespace where they are declared. Avoid them if possible
-* Do not use `using namespace` in `*.cpp` files. It pollutes the namespace of the including code and can cause unexpected name collisions. E.g. standard library `<vector>` may interfere with vectors from OpenCV and other computer vision libraries
-* Never use `using` directives or declarations in a header file that is included by another header file
-* Prefer using-declarations (`using std::string`) to using-directives (`using namespace std`) in `*.cpp` files
+* In `*.cpp` files, prefer a `using` declaration or directive over enclosing function and method definitions in a `namespace { ... }` block, e.g. `using namespace url_shortener::admin;`. It keeps definitions at zero indentation and makes the file's dependencies explicit at the top. "Prefer" means the tooling warns and the developer decides: the `urlshortener-prefer-using-namespace` clang-tidy check (project plugin in `tools/clang_tidy_plugin/`, run through `tools/clang_tidy.sh`) reports a named namespace block that encloses function definitions; a developer who keeps the block on purpose silences it with `// NOLINT(urlshortener-prefer-using-namespace)` on the `namespace` line. Anonymous namespaces and `std` specializations are not reported
+* With such a `using`, define **methods** with the class qualifier (`int Widget::area() const`), and define **free functions** with the fully qualified name (`bool url_shortener::admin::isMutatingMethod(...)`). An unqualified free-function definition does not define the declared function: it silently declares a *new* function in the global namespace, and the build fails only at link time. A qualified definition also turns any signature mismatch with the header into a compile error instead of a silent overload. Enforced by `-Wmissing-prototypes` in `.clang-tidy` (`ExtraArgs`)
+* Prefer using-declarations (`using std::string`) to using-directives (`using namespace std`) for names from outside the project, especially the standard library and other large libraries: `<vector>` may interfere with vectors from OpenCV and other computer vision libraries
+* Never use `using` declarations or directives at namespace scope in header files (`*.h`, `*.hpp`): every file that includes the header inherits them. Type aliases (`using Name = Type;`) and class-member using-declarations (inheriting constructors `using Base::Base;`, `using Base::method;`) are not affected. Enforced at global scope by the `google-global-names-in-headers` clang-tidy check; a `using` inside a `namespace` block in a header is caught only in review
 
 Examples:
 
 ```C++
-// Do not use:
-using namespace std;
+// @file: export_routes.cpp
+#include "url_shortener/admin/export_routes.hpp"
 
-// Use instead:
+#include <string>
+
+using namespace url_shortener::admin;
 using std::string;
+
+// Method: the class qualifier is enough
+string ExportRoutes::describe() const
+{
+    // ...
+}
+
+// Free function: fully qualified, or it would define ::isMutatingMethod
+bool url_shortener::admin::isMutatingMethod(boost::beast::http::verb method)
+{
+    // ...
+}
+```
+
+```C++
+// Do not use in a header:
+using namespace std;
+using std::string;
+
+// Use instead: qualify names in headers
+std::string describe() const;
 ```
 
 * When definitions in a `.cpp` file do not need to be referenced outside that file, give them internal linkage by placing them in an unnamed namespace or declaring them static

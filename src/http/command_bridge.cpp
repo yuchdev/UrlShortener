@@ -8,6 +8,7 @@
 #include <url_shortener/composition/command_runtime.hpp>
 #include <url_shortener/composition/link_backend_bootstrap.hpp>
 #include <url_shortener/core/config.hpp>
+#include <url_shortener/core/http_status.hpp>
 #include <url_shortener/http/command_bridge.hpp>
 #include <url_shortener/http/request_handlers.hpp>
 #include <url_shortener/http/tracking_throttle.hpp>
@@ -120,8 +121,12 @@ std::optional<BeastResponse> apply_create_throttle(const BeastRequest& req,
     if (!decision.allowed && rl_error == RateLimitError::none) {
         // Over limit: peer-free counter only (no log flooding, no PII).
         metricsRegistry().create_throttle_rejected_total.fetch_add(1);
-        return url_shortener::makeApiErrorResponse(
-            req, config, is_tls, 429, "rate_limited", "Too many requests");
+        return url_shortener::makeApiErrorResponse(req,
+                                                   config,
+                                                   is_tls,
+                                                   toUnsigned(boost::beast::http::status::too_many_requests),
+                                                   "rate_limited",
+                                                   "Too many requests");
     }
     if (rl_error != RateLimitError::none) {
         // Limiter failure -> fail open (Redis-down convention). Count every
@@ -183,8 +188,12 @@ BeastResponse resource_response(const BeastRequest& req,
     // A job-carrying response is never produced by a resource route; a resource
     // route has no job-rendering path, so surface it as internal (T-63).
     if (response.ok && response.job.has_value()) {
-        return url_shortener::makeApiErrorResponse(
-            req, config, is_tls, 500, "internal_error", "internal error");
+        return url_shortener::makeApiErrorResponse(req,
+                                                   config,
+                                                   is_tls,
+                                                   toUnsigned(boost::beast::http::status::internal_server_error),
+                                                   "internal_error",
+                                                   "internal error");
     }
     if (response.ok) {
         return url_shortener::makeResponse(req,
@@ -404,8 +413,12 @@ std::optional<BeastResponse> apply_tracking_throttle(
         // Over limit: peer-free counter only (no log flooding, no PII). A
         // generic 429 that reflects no request input.
         metricsRegistry().create_throttle_rejected_total.fetch_add(1);
-        return url_shortener::makeApiErrorResponse(
-            req, config, is_tls, 429, "rate_limited", "Too many requests");
+        return url_shortener::makeApiErrorResponse(req,
+                                                   config,
+                                                   is_tls,
+                                                   toUnsigned(boost::beast::http::status::too_many_requests),
+                                                   "rate_limited",
+                                                   "Too many requests");
     }
     if (rl_error != RateLimitError::none) {
         // Limiter failure -> fail open (Redis-down convention); count it, never

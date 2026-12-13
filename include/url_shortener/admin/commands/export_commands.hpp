@@ -8,10 +8,11 @@ class IClock;
 
 namespace url_shortener
 {
+
 namespace analytics
 {
 class IClickEventRepository;
-}
+}  // namespace analytics
 
 namespace commands
 {

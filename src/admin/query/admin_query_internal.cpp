@@ -1,5 +1,6 @@
 #include "admin_query_internal.hpp"
 
+#include "url_shortener/core/http_status.hpp"
 #include "url_shortener/http/request_handlers.hpp"
 
 namespace url_shortener
@@ -26,7 +27,7 @@ http::BeastResponse invalid(const http::BeastRequest& req,
                             const std::string& message)
 {
     return url_shortener::makeApiErrorResponse(
-        req, config, is_tls, 400, "invalid_request", message);
+        req, config, is_tls, toUnsigned(boost::beast::http::status::bad_request), "invalid_request", message);
 }
 
 std::optional<long long> parse_nonneg_int(const std::string& value)

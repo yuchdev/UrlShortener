@@ -3,6 +3,14 @@
 # misc-non-private-member-variables-in-classes: the options don't do anything
 # modernize-use-trailing-return-type: the coding standard prefers leading return
 # types and allows trailing ones only where the leading form is illegible
+# google-build-using-namespace: using-directives are allowed in .cpp files and
+# function scope; namespace-scope using in headers is still caught by
+# google-global-names-in-headers
+# llvm-prefer-static-over-anonymous-namespace: the coding standard allows an
+# unnamed namespace (or static) for internal linkage
+# urlshortener-*: project checks from the plugin in tools/clang_tidy_plugin/,
+# enabled by "*" when clang-tidy runs through tools/clang_tidy.sh (which passes
+# --load). Without the plugin they are simply absent.
 Checks: "*,\
   -google-readability-todo,\
   -altera-*,\
@@ -12,8 +20,17 @@ Checks: "*,\
   -llvm-include-order,\
   -llvmlibc-*,\
   -misc-non-private-member-variables-in-classes,\
-  -modernize-use-trailing-return-type"
+  -modernize-use-trailing-return-type,\
+  -google-build-using-namespace,\
+  -llvm-prefer-static-over-anonymous-namespace"
 WarningsAsErrors: ''
+# -Wmissing-prototypes: with `using namespace X;` in a .cpp file, an unqualified
+# free-function definition silently defines a new global function instead of
+# X::f (coding standard, "Namespaces"); this flags it as
+# clang-diagnostic-missing-prototypes. Unnamed-namespace and static helpers
+# and qualified definitions are not flagged.
+ExtraArgs:
+  - '-Wmissing-prototypes'
 CheckOptions:
   - key: 'bugprone-argument-comment.StrictMode'
     value: 'true'
@@ -178,8 +195,6 @@ CheckOptions:
     value: 'lower_case'
   - key: 'readability-identifier-naming.ParameterPackCase'
     value: 'lower_case'
-  - key: 'readability-identifier-naming.'
-    value: '_'
 # Not specified by the standard; kept from the previous configuration
   - key: 'readability-identifier-naming.MacroDefinitionCase'
     value: 'UPPER_CASE'

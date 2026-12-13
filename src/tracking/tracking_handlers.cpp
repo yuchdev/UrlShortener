@@ -6,6 +6,7 @@
 
 #include <boost/beast/http.hpp>
 #include <url_shortener/core/config.hpp>
+#include <url_shortener/core/http_status.hpp>
 #include <url_shortener/core/utils.hpp>
 #include <url_shortener/http/request_handlers.hpp>
 #include <url_shortener/http/tracking_throttle.hpp>
@@ -48,7 +49,7 @@ BeastResponse accepted_response(const BeastRequest& req,
                                 const ::ServerConfig& config,
                                 bool is_tls)
 {
-    return url_shortener::makeResponse(req, config, is_tls, 204, "", "");
+    return url_shortener::makeResponse(req, config, is_tls, toUnsigned(bhttp::status::no_content), "", "");
 }
 
 /**
@@ -136,7 +137,7 @@ BeastResponse handle(TrackingItemKind kind,
     if (content_type.find("application/json") == std::string::npos) {
         metrics.rejected.fetch_add(1, std::memory_order_relaxed);
         return reject_response(
-            req, config, is_tls, 415, "unsupported_media_type");
+            req, config, is_tls, toUnsigned(bhttp::status::unsupported_media_type), "unsupported_media_type");
     }
 
     // 2. Tracking-route body cap (<= max_request_body_bytes; the session
@@ -146,7 +147,7 @@ BeastResponse handle(TrackingItemKind kind,
     const std::string& body = req.body();
     if (body.size() > config.fingerprint.tracking_max_body_bytes) {
         metrics.rejected.fetch_add(1, std::memory_order_relaxed);
-        return reject_response(req, config, is_tls, 413, "payload_too_large");
+        return reject_response(req, config, is_tls, toUnsigned(bhttp::status::payload_too_large), "payload_too_large");
     }
 
     // 3. GPC/DNT consent backstop, BEFORE the throttle and the remaining
@@ -166,7 +167,7 @@ BeastResponse handle(TrackingItemKind kind,
         extractJsonStringField(body, "slug");
     if (!slug.has_value() || !isValidSlug(*slug)) {
         metrics.rejected.fetch_add(1, std::memory_order_relaxed);
-        return reject_response(req, config, is_tls, 400, "invalid_request");
+        return reject_response(req, config, is_tls, toUnsigned(bhttp::status::bad_request), "invalid_request");
     }
 
     // 5. Provider: allowlisted when present; absent falls back to the
@@ -178,7 +179,7 @@ BeastResponse handle(TrackingItemKind kind,
     if (provider_field.has_value()) {
         if (!is_allowed_provider(*provider_field)) {
             metrics.rejected.fetch_add(1, std::memory_order_relaxed);
-            return reject_response(req, config, is_tls, 400, "invalid_request");
+            return reject_response(req, config, is_tls, toUnsigned(bhttp::status::bad_request), "invalid_request");
         }
         provider = *provider_field;
     }
@@ -199,7 +200,7 @@ BeastResponse handle(TrackingItemKind kind,
             extractJsonIntegerField(body, "collected_at");
         if (!collected_field.has_value()) {
             metrics.rejected.fetch_add(1, std::memory_order_relaxed);
-            return reject_response(req, config, is_tls, 400, "invalid_request");
+            return reject_response(req, config, is_tls, toUnsigned(bhttp::status::bad_request), "invalid_request");
         }
         collected_at = *collected_field;
         const long long now = static_cast<long long>(std::time(nullptr));
@@ -207,7 +208,7 @@ BeastResponse handle(TrackingItemKind kind,
             || collected_at > now + k_max_collected_skew_seconds)
         {
             metrics.rejected.fetch_add(1, std::memory_order_relaxed);
-            return reject_response(req, config, is_tls, 400, "invalid_request");
+            return reject_response(req, config, is_tls, toUnsigned(bhttp::status::bad_request), "invalid_request");
         }
     }
 

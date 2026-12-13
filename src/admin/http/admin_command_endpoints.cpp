@@ -27,6 +27,7 @@
 #include "url_shortener/commands/error_codes.hpp"
 #include "url_shortener/commands/json_scan.hpp"
 #include "url_shortener/core/clock.hpp"
+#include "url_shortener/core/http_status.hpp"
 #include "url_shortener/core/utils.hpp"
 #include "url_shortener/http/command_bridge.hpp"
 #include "url_shortener/http/query_params.hpp"
@@ -200,7 +201,7 @@ http::BeastResponse invalid(const http::BeastRequest& req,
                             const std::string& message)
 {
     return url_shortener::makeApiErrorResponse(
-        req, config, is_tls, 400, "invalid_request", message);
+        req, config, is_tls, toUnsigned(bhttp::status::bad_request), "invalid_request", message);
 }
 
 http::BeastResponse internal(const http::BeastRequest& req,
@@ -208,7 +209,7 @@ http::BeastResponse internal(const http::BeastRequest& req,
                              bool is_tls)
 {
     return url_shortener::makeApiErrorResponse(
-        req, config, is_tls, 500, "internal_error", "internal error");
+        req, config, is_tls, toUnsigned(bhttp::status::internal_server_error), "internal_error", "internal error");
 }
 
 /**
@@ -516,7 +517,7 @@ http::BeastResponse methodNotAllowed(const http::BeastRequest& req,
                                      const std::set<bhttp::verb>& allowed)
 {
     http::BeastResponse response = url_shortener::makeApiErrorResponse(
-        req, config, is_tls, 405, "method_not_allowed", "method not allowed");
+        req, config, is_tls, toUnsigned(bhttp::status::method_not_allowed), "method_not_allowed", "method not allowed");
     std::string allow;
     for (bhttp::verb method : allowed) {
         const std::string token = methodToken(method);
@@ -1062,7 +1063,7 @@ bool AdminCommandEndpoints::applyRateLimit(IRateLimiter& limiter,
         return true;
     }
     http::BeastResponse response = url_shortener::makeApiErrorResponse(
-        req, config, is_tls, 429, "rate_limited", "too many requests");
+        req, config, is_tls, toUnsigned(bhttp::status::too_many_requests), "rate_limited", "too many requests");
     // Retry-After: whole seconds until the fixed window resets, from the
     // decision's reset_at (never below 1 while the window is still open).
     long long retry = std::chrono::duration_cast<std::chrono::seconds>(
@@ -1252,7 +1253,7 @@ http::BeastResponse AdminCommandEndpoints::runListRoute(
     out.page = page.page;
     out.page_size = page.page_size;
     return url_shortener::makeResponse(
-        req, config, is_tls, 200, out.serialize(), "application/json");
+        req, config, is_tls, toUnsigned(bhttp::status::ok), out.serialize(), "application/json");
 }
 
 http::BeastResponse AdminCommandEndpoints::runObjectRoute(
@@ -1399,7 +1400,7 @@ http::BeastResponse AdminCommandEndpoints::runObjectRoute(
         return internal(req, config, is_tls);
     }
     return url_shortener::makeResponse(
-        req, config, is_tls, 200, response.result_json, "application/json");
+        req, config, is_tls, toUnsigned(bhttp::status::ok), response.result_json, "application/json");
 }
 
 namespace
@@ -1652,7 +1653,7 @@ http::BeastResponse AdminCommandEndpoints::runMutationRoute(
         return internal(req, config, is_tls);
     }
     return url_shortener::makeResponse(
-        req, config, is_tls, 200, response.result_json, "application/json");
+        req, config, is_tls, toUnsigned(bhttp::status::ok), response.result_json, "application/json");
 }
 
 namespace
@@ -1868,7 +1869,7 @@ http::BeastResponse AdminCommandEndpoints::runAuditListRoute(
     out.page = page.page;
     out.page_size = page.page_size;
     return url_shortener::makeResponse(
-        req, config, is_tls, 200, out.serialize(), "application/json");
+        req, config, is_tls, toUnsigned(bhttp::status::ok), out.serialize(), "application/json");
 }
 
 http::BeastResponse AdminCommandEndpoints::runJobRoute(
@@ -2030,7 +2031,7 @@ http::BeastResponse AdminCommandEndpoints::runJobRoute(
         jsonString(std::string(commands::job_state_name(response.job->state)));
     out += "}";
     return url_shortener::makeResponse(
-        req, config, is_tls, 202, out, "application/json");
+        req, config, is_tls, toUnsigned(bhttp::status::accepted), out, "application/json");
 }
 
 http::BeastResponse AdminCommandEndpoints::runExportResultRoute(
@@ -2094,7 +2095,7 @@ http::BeastResponse AdminCommandEndpoints::runExportResultRoute(
     if (access == ExportResultAccess::denied) {
         write_retrieval_audit(false);
         return url_shortener::makeApiErrorResponse(
-            req, config, is_tls, 404, "not_found", "export job not found");
+            req, config, is_tls, toUnsigned(bhttp::status::not_found), "not_found", "export job not found");
     }
 
     // 2. Allowed: fetch the record via `job.get {id}` and return it verbatim
@@ -2117,7 +2118,7 @@ http::BeastResponse AdminCommandEndpoints::runExportResultRoute(
         // retrieval row (no body was read, and the owner was entitled — not a
         // refusal).
         return url_shortener::makeApiErrorResponse(
-            req, config, is_tls, 404, "not_found", "export job not found");
+            req, config, is_tls, toUnsigned(bhttp::status::not_found), "not_found", "export job not found");
     }
     if (response.job.has_value()) {
         return internal(req, config, is_tls);
@@ -2145,18 +2146,17 @@ http::BeastResponse AdminCommandEndpoints::runExportResultRoute(
     if (!writeTerminalExportAudit(
             job_id, scanned, request.id, caller, source_ip_hash))
     {
-        return url_shortener::makeApiErrorResponse(
-            req,
-            config,
-            is_tls,
-            503,
-            "busy",
-            "service temporarily unavailable");
+        return url_shortener::makeApiErrorResponse(req,
+                                                   config,
+                                                   is_tls,
+                                                   toUnsigned(bhttp::status::service_unavailable),
+                                                   "busy",
+                                                   "service temporarily unavailable");
     }
 
     write_retrieval_audit(true);
     return url_shortener::makeResponse(
-        req, config, is_tls, 200, response.result_json, "application/json");
+        req, config, is_tls, toUnsigned(bhttp::status::ok), response.result_json, "application/json");
 }
 
 bool AdminCommandEndpoints::writeTerminalExportAudit(

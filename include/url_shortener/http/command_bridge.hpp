@@ -11,16 +11,16 @@
 #include <url_shortener/commands/envelope.hpp>
 #include <url_shortener/commands/error_codes.hpp>
 #include <url_shortener/composition/command_runtime.hpp>
+#include <url_shortener/core/http_status.hpp>
 #include <url_shortener/http/handler_types.hpp>
 
 // The single bridge between the legacy REST resource routes and the unified
 // command model (milestone 0006 contract C1): the one place in `src/http/` that
 // obtains a registry, runs a command on behalf of a resource route, and renders
 // the `CommandResponse` back into the exact HTTP status, JSON body and error
-// strings those routes return today (contract C3). It includes Beast only
-// transitively (via `handler_types.hpp`) and pulls in no persistence-layer
-// header at all, so the command layer stays free of transport-storage coupling
-// (success criterion 3).
+// strings those routes return today (contract C3). It pulls in no
+// persistence-layer header, so the command layer stays free of
+// transport-storage coupling (success criterion 3).
 
 namespace url_shortener
 {
@@ -208,7 +208,7 @@ BeastResponse resource_response(const BeastRequest& req,
                                 const ::ServerConfig& config,
                                 bool is_tls,
                                 const commands::CommandResponse& response,
-                                unsigned success_status = 200);
+                                unsigned success_status = toUnsigned(boost::beast::http::status::ok));
 
 /**
  * @brief Runs one command for a resource route against an explicit registry

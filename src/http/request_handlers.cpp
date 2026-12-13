@@ -17,6 +17,7 @@
 #include <url_shortener/analytics/click_event_queue.hpp>
 #include <url_shortener/app/link_backend.hpp>
 #include <url_shortener/core/config.hpp>
+#include <url_shortener/core/http_status.hpp>
 #include <url_shortener/core/utils.hpp>
 #include <url_shortener/http/request_handlers.hpp>
 #include <url_shortener/http/route_registry.hpp>
@@ -320,8 +321,8 @@ void recordHttpMetric(const bhttp::request<bhttp::string_body>& req,
                       const unsigned status)
 {
     auto& metrics = metricsRegistry();
-    const std::string key = "method=" + std::string(req.method_string())
-        + ",route=" + route_label + ",status_class=" + statusClass(status);
+    const std::string key =
+        "method=" + std::string(req.method_string()) + ",route=" + route_label + ",status_class=" + statusClass(status);
     std::lock_guard lock(metrics.mutex);
     metrics.http_requests_total[key] += 1;
 }
@@ -513,11 +514,9 @@ bhttp::response<bhttp::string_body> handleApplicationRequest(
     if (req.method() == bhttp::verb::get) {
         auto data = UriMapSingleton::getInstance().getData(uri);
         if (data.has_value()) {
-            return makeResponse(
-                req, config, is_tls, 200, data->first + "\n", data->second);
+            return makeResponse(req, config, is_tls, toUnsigned(bhttp::status::ok), data->first + "\n", data->second);
         }
-        return makeResponse(
-            req, config, is_tls, 404, "URI not found\n", "text/plain");
+        return makeResponse(req, config, is_tls, toUnsigned(bhttp::status::not_found), "URI not found\n", "text/plain");
     }
 
     if (req.method() == bhttp::verb::post) {
@@ -525,21 +524,17 @@ bhttp::response<bhttp::string_body> handleApplicationRequest(
             ? "application/octet-stream"
             : std::string(req[bhttp::field::content_type]);
         UriMapSingleton::getInstance().saveData(uri, req.body(), content_type);
-        return makeResponse(
-            req, config, is_tls, 200, "URI saved\n", "text/plain");
+        return makeResponse(req, config, is_tls, toUnsigned(bhttp::status::ok), "URI saved\n", "text/plain");
     }
 
     if (req.method() == bhttp::verb::delete_) {
         if (UriMapSingleton::getInstance().deleteData(uri)) {
-            return makeResponse(
-                req, config, is_tls, 200, "Data deleted\n", "text/plain");
+            return makeResponse(req, config, is_tls, toUnsigned(bhttp::status::ok), "Data deleted\n", "text/plain");
         }
-        return makeResponse(
-            req, config, is_tls, 404, "URI not found\n", "text/plain");
+        return makeResponse(req, config, is_tls, toUnsigned(bhttp::status::not_found), "URI not found\n", "text/plain");
     }
 
-    return makeResponse(
-        req, config, is_tls, 400, "Invalid method\n", "text/plain");
+    return makeResponse(req, config, is_tls, toUnsigned(bhttp::status::bad_request), "Invalid method\n", "text/plain");
 }
 
 bhttp::response<bhttp::string_body> handleShortenerRequest(

@@ -160,6 +160,14 @@ update stats best-effort, return redirect response. Management-plane logic stays
 the `/api/v1/links` handlers. The redirect path does not depend on the command layer
 (enforced by test `commands__80_redirect_isolation_test`).
 
+HTTP status codes are never hardcoded in C++ code, either as numeric literals
+(`404`) or as intermediate numeric constants (`k_status_not_found`). Use the
+Boost.Beast enumerators (`boost::beast::http::status::not_found`) directly. Where
+an interface needs a number, such as `makeResponse`, error tables, or analytics
+events, convert at the point of use with `url_shortener::toUnsigned(status)` or
+`url_shortener::toInt(status)` from `include/url_shortener/core/http_status.hpp`. For status-class checks, use
+`boost::beast::http::to_status_class` instead of numeric ranges.
+
 ### 3.4 Storage and analytics
 
 `composition::InitLinkBackend` selects the storage backend from `StorageConfig` at

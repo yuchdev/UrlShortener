@@ -10,6 +10,7 @@
 #include <boost/optional/optional.hpp>
 #include <openssl/ssl.h>
 #include <url_shortener/core/config.hpp>
+#include <url_shortener/core/http_status.hpp>
 #include <url_shortener/core/utils.hpp>
 #include <url_shortener/http/http_server.hpp>
 #include <url_shortener/http/http_session.hpp>
@@ -88,13 +89,12 @@ http::response<http::string_body> makeBodyTooLargeResponse(
     bool is_tls,
     bool is_tracking)
 {
-    return makeApiErrorResponse(
-        req,
-        config,
-        is_tls,
-        413,
-        "payload_too_large",
-        is_tracking ? "invalid tracking request" : "request body too large");
+    return makeApiErrorResponse(req,
+                                config,
+                                is_tls,
+                                toUnsigned(http::status::payload_too_large),
+                                "payload_too_large",
+                                is_tracking ? "invalid tracking request" : "request body too large");
 }
 }  // namespace
 
@@ -205,7 +205,7 @@ void PlainSession::onRead(const beast::error_code& ec, std::size_t)
         res_ = makeApiErrorResponse(req_,
                                     config_,
                                     false,
-                                    414,
+                                    toUnsigned(http::status::uri_too_long),
                                     "target_too_large",
                                     "request target too large");
     }
@@ -383,7 +383,7 @@ void TlsSession::onRead(const beast::error_code& ec, std::size_t)
         res_ = makeApiErrorResponse(req_,
                                     config_,
                                     true,
-                                    414,
+                                    toUnsigned(http::status::uri_too_long),
                                     "target_too_large",
                                     "request target too large");
     }

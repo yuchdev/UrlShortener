@@ -7,7 +7,7 @@ namespace url_shortener
 namespace commands
 {
 class CommandRegistry;
-}
+}  // namespace commands
 
 namespace admin
 {

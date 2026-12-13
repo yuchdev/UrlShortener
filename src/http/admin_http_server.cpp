@@ -12,6 +12,7 @@
 #include <boost/beast/core.hpp>
 #include <boost/beast/http.hpp>
 
+#include "url_shortener/core/http_status.hpp"
 #include "url_shortener/http/admin_io_backoff.hpp"
 #include "url_shortener/http/request_handlers.hpp"
 #include "url_shortener/observability/logger_factory.hpp"
@@ -91,7 +92,7 @@ private:
             res_ = makeApiErrorResponse(req_,
                                         config_,
                                         false,
-                                        413,
+                                        toUnsigned(bhttp::status::payload_too_large),
                                         "payload_too_large",
                                         "request body too large");
             admin::decorateAdminApiResponse(res_);
@@ -122,7 +123,7 @@ private:
             res_ = makeApiErrorResponse(req_,
                                         config_,
                                         false,
-                                        414,
+                                        toUnsigned(bhttp::status::uri_too_long),
                                         "target_too_large",
                                         "request target too large");
             admin::decorateAdminApiResponse(res_);
@@ -135,7 +136,7 @@ private:
             res_ = makeApiErrorResponse(req_,
                                         config_,
                                         false,
-                                        413,
+                                        toUnsigned(bhttp::status::payload_too_large),
                                         "payload_too_large",
                                         "request body too large");
             admin::decorateAdminApiResponse(res_);
@@ -170,7 +171,7 @@ private:
                 res_ = makeApiErrorResponse(req_,
                                             config_,
                                             false,
-                                            503,
+                                            toUnsigned(bhttp::status::service_unavailable),
                                             "busy",
                                             "service temporarily unavailable");
                 // The exception escaped dispatch, so this 503 never passed

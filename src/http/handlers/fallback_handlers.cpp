@@ -1,5 +1,6 @@
 #include <url_shortener/http/handlers/fallback_handlers.hpp>
 
+#include <url_shortener/core/http_status.hpp>
 #include <url_shortener/http/request_handlers.hpp>
 
 #include <string>
@@ -38,12 +39,7 @@ BeastResponse handleFallbackUriStore(
     (void)context;
     if (isReservedFallbackPath(req)) {
         return url_shortener::makeApiErrorResponse(
-            req,
-            config,
-            is_tls,
-            404,
-            "not_found",
-            "Route not found");
+            req, config, is_tls, toUnsigned(boost::beast::http::status::not_found), "not_found", "Route not found");
     }
     // Keep the legacy URI-store implementation centralized in
     // handleApplicationRequest while router migration completes.

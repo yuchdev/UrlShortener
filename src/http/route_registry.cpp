@@ -3,6 +3,7 @@
 #include <utility>
 #include <vector>
 
+#include <url_shortener/core/http_status.hpp>
 #include <url_shortener/http/route_registry.hpp>
 
 namespace url_shortener
@@ -195,73 +196,80 @@ std::vector<RouteResponseDoc> responsesFor(const std::string& method,
                                            const bool placeholder)
 {
     if (placeholder) {
-        return {{501, "Feature placeholder is not enabled."}};
+        return {{toUnsigned(boost::beast::http::status::not_implemented), "Feature placeholder is not enabled."}};
     }
     if (method == "GET" && path == "/api/v1/links") {
-        return {{200, "Links listed."}, {400, "Invalid request."}};
+        return {{toUnsigned(boost::beast::http::status::ok), "Links listed."},
+                {toUnsigned(boost::beast::http::status::bad_request), "Invalid request."}};
     }
     if (method == "POST" && path == "/api/v1/links") {
-        return {{201, "Link created."}, {400, "Invalid request."}};
+        return {{toUnsigned(boost::beast::http::status::created), "Link created."},
+                {toUnsigned(boost::beast::http::status::bad_request), "Invalid request."}};
     }
     if (method == "POST" && path == "/api/v1/short-urls") {
-        return {{201, "Compatibility link created."},
-                {400, "Invalid request."}};
+        return {{toUnsigned(boost::beast::http::status::created), "Compatibility link created."},
+                {toUnsigned(boost::beast::http::status::bad_request), "Invalid request."}};
     }
     if (method == "GET" && path == "/api/v1/commands") {
-        return {{200, "Registered commands listed."},
-                {400, "Malformed or unknown query parameter."},
-                {403, "Not authorized."},
-                {405, "Command API disabled (Allow: POST)."}};
+        return {{toUnsigned(boost::beast::http::status::ok), "Registered commands listed."},
+                {toUnsigned(boost::beast::http::status::bad_request), "Malformed or unknown query parameter."},
+                {toUnsigned(boost::beast::http::status::forbidden), "Not authorized."},
+                {toUnsigned(boost::beast::http::status::method_not_allowed), "Command API disabled (Allow: POST)."}};
     }
     if (method == "POST" && path == "/api/v1/commands") {
-        return {{200, "Command executed; response envelope returned."},
-                {400, "Invalid request envelope."},
-                {404, "Command API disabled or unknown command."},
-                {415, "Content-Type must be application/json."}};
+        return {
+            {toUnsigned(boost::beast::http::status::ok), "Command executed; response envelope returned."},
+            {toUnsigned(boost::beast::http::status::bad_request), "Invalid request envelope."},
+            {toUnsigned(boost::beast::http::status::not_found), "Command API disabled or unknown command."},
+            {toUnsigned(boost::beast::http::status::unsupported_media_type), "Content-Type must be application/json."}};
     }
     if (method == "GET" && path == "/api/v1/jobs") {
-        return {{200, "Jobs listed."},
-                {400, "Malformed or invalid query parameter."},
-                {404, "Command API disabled."}};
+        return {{toUnsigned(boost::beast::http::status::ok), "Jobs listed."},
+                {toUnsigned(boost::beast::http::status::bad_request), "Malformed or invalid query parameter."},
+                {toUnsigned(boost::beast::http::status::not_found), "Command API disabled."}};
     }
     if (method == "GET" && path == "/api/v1/jobs/{id}") {
-        return {{200, "Job record returned."},
-                {404, "Command API disabled or unknown job."}};
+        return {{toUnsigned(boost::beast::http::status::ok), "Job record returned."},
+                {toUnsigned(boost::beast::http::status::not_found), "Command API disabled or unknown job."}};
     }
     if (method == "POST" && path == "/api/v1/jobs/{id}/cancel") {
-        return {{200, "Cancellation requested; job record returned."},
-                {403, "Not authorized."},
-                {404, "Command API disabled or unknown job."},
-                {415, "Content-Type must be application/json."}};
+        return {
+            {toUnsigned(boost::beast::http::status::ok), "Cancellation requested; job record returned."},
+            {toUnsigned(boost::beast::http::status::forbidden), "Not authorized."},
+            {toUnsigned(boost::beast::http::status::not_found), "Command API disabled or unknown job."},
+            {toUnsigned(boost::beast::http::status::unsupported_media_type), "Content-Type must be application/json."}};
     }
     if (path == "/api/v1/tracking/fingerprint"
         || path == "/api/v1/tracking/redirect-beacon")
     {
-        return {{204,
-                 "Accepted for best-effort processing (also returned when "
-                 "dropped on overflow or by the GPC/DNT backstop)."},
-                {400, "Invalid slug grammar, provider, or timestamp."},
-                {413, "Request body exceeds the tracking body cap."},
-                {415, "Content-Type must be application/json."},
-                {429, "Per-peer rate limit exceeded."}};
+        return {
+            {toUnsigned(boost::beast::http::status::no_content),
+             "Accepted for best-effort processing (also returned when "
+             "dropped on overflow or by the GPC/DNT backstop)."},
+            {toUnsigned(boost::beast::http::status::bad_request), "Invalid slug grammar, provider, or timestamp."},
+            {toUnsigned(boost::beast::http::status::payload_too_large), "Request body exceeds the tracking body cap."},
+            {toUnsigned(boost::beast::http::status::unsupported_media_type), "Content-Type must be application/json."},
+            {toUnsigned(boost::beast::http::status::too_many_requests), "Per-peer rate limit exceeded."}};
     }
     if (path == "/r/{slug}" || path == "/{slug}") {
-        return {{301, "Permanent redirect."},
-                {302, "Temporary redirect."},
-                {404, "Link not found."},
-                {410, "Link inactive."}};
+        return {{toUnsigned(boost::beast::http::status::moved_permanently), "Permanent redirect."},
+                {toUnsigned(boost::beast::http::status::found), "Temporary redirect."},
+                {toUnsigned(boost::beast::http::status::not_found), "Link not found."},
+                {toUnsigned(boost::beast::http::status::gone), "Link inactive."}};
     }
     if (path == "/healthz" || path == "/readyz" || path == "/metrics") {
-        return {{200, "Successful response."}};
+        return {{toUnsigned(boost::beast::http::status::ok), "Successful response."}};
     }
     if (path == "/{path}" || path == "/") {
-        return {{200, "URI-store operation succeeded."},
-                {404, "URI not found."}};
+        return {{toUnsigned(boost::beast::http::status::ok), "URI-store operation succeeded."},
+                {toUnsigned(boost::beast::http::status::not_found), "URI not found."}};
     }
     if (method == "DELETE") {
-        return {{200, "Resource deleted."}, {404, "Resource not found."}};
+        return {{toUnsigned(boost::beast::http::status::ok), "Resource deleted."},
+                {toUnsigned(boost::beast::http::status::not_found), "Resource not found."}};
     }
-    return {{200, "Successful response."}, {404, "Resource not found."}};
+    return {{toUnsigned(boost::beast::http::status::ok), "Successful response."},
+            {toUnsigned(boost::beast::http::status::not_found), "Resource not found."}};
 }
 
 RouteDescriptor route(std::string method,

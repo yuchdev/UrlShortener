@@ -9,6 +9,7 @@
 
 #include <boost/beast/http.hpp>
 #include <url_shortener/core/config.hpp>
+#include <url_shortener/core/http_status.hpp>
 #include <url_shortener/core/types.hpp>
 
 namespace url_shortener
