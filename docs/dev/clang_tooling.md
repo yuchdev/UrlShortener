@@ -4,16 +4,18 @@ This document explains every setting in the repository's [`.clang-format`](../..
 [`.clang-tidy`](../../.clang-tidy), and the project's clang-tidy plugin. The configuration implements the
 [C++ Coding Standard](cpp_coding_standard.md); the *Reason* column names the rule a setting enforces.
 
-> **Keep in sync.** The document and the configuration must describe the same state. Change both in
-> the same commit. The CTest test `docs__07_clang_tooling_doc_matches_configs`
-> (`tests/unit/docs/07_clang_tooling_doc_matches_configs.py`) fails when a setting, check, option or
-> value is in one but not the other.
+> **Keep in sync.** Change the `.clang-format` and `.clang-tidy` tables with their configuration files.
+> The CTest test `docs__07_clang_tooling_doc_matches_configs`
+> (`tests/unit/docs/07_clang_tooling_doc_matches_configs.py`) compares their configuration columns,
+> including lists and nested settings, in both directions. It does not check explanatory prose or
+> the plugin documentation.
 
 ## Contents
 
 - [Toolchain](#toolchain)
 - [clang-format](#clang-format)
   - [Include categories](#include-categories)
+  - [Raw string formats](#raw-string-formats)
 - [clang-tidy](#clang-tidy)
   - [Top-level settings](#top-level-settings)
   - [Checks](#checks)
@@ -34,7 +36,7 @@ This document explains every setting in the repository's [`.clang-format`](../..
 
 Every key in `.clang-format`. Nested `BraceWrapping` keys are written `BraceWrapping.<Key>`; they apply because
 `BreakBeforeBraces` is `Custom`. Keys marked *no effect here* configure other languages (Java, JavaScript,
-Objective-C) and are kept from the Chromium base style.
+Objective-C) and are kept from the Chromium base style. Square brackets in the Value column denote ordered lists.
 
 <!-- table:clang-format -->
 | Setting | Value | Effect | Reason |
@@ -103,7 +105,7 @@ Objective-C) and are kept from the Chromium base style.
 | `DisableFormat` | `false` | Formatting is enabled. | — |
 | `ExperimentalAutoDetectBinPacking` | `false` | No automatic bin-packing detection. | Deterministic output |
 | `FixNamespaceComments` | `true` | Adds/fixes `}  // namespace x` closing comments. | Readable namespace ends |
-| `ForEachMacros` | `foreach`, `Q_FOREACH`, `BOOST_FOREACH` | Macros formatted like a `for` loop. | Qt/Boost loop macros |
+| `ForEachMacros` | [`foreach`, `Q_FOREACH`, `BOOST_FOREACH`] | Macros formatted like a `for` loop. | Qt/Boost loop macros |
 | `IncludeBlocks` | `Regroup` | Include groups are merged, sorted and re-split by `IncludeCategories` priority, with a blank line between groups. | C++ Coding Standard, Header Files (include order) |
 | `IncludeCategories` | *(block)* | Priority of each include kind; see the include-categories table. | C++ Coding Standard, Header Files (include order) |
 | `IncludeIsMainRegex` | `''` | The related header is the one whose stem equals the source file stem (priority 0, first). | C++ Coding Standard, Header Files (related header first) |
@@ -162,11 +164,11 @@ Objective-C) and are kept from the Chromium base style.
 | `SpacesInSquareBrackets` | `false` | `a[i]`, no spaces inside brackets. | — |
 | `SpaceBeforeSquareBrackets` | `false` | `a[i]`, no space before `[`. | — |
 | `Standard` | `Auto` | Language standard is detected from the code (project is C++17). | — |
-| `StatementMacros` | `Q_UNUSED`, `QT_REQUIRE_VERSION` | Macros treated as full statements. | Qt macros |
+| `StatementMacros` | [`Q_UNUSED`, `QT_REQUIRE_VERSION`] | Macros treated as full statements. | Qt macros |
 | `TabWidth` | `8` | Width assumed for existing tab characters. | — |
 | `UseCRLF` | `false` | Line endings are LF. | Cross-platform repo |
 | `UseTab` | `Never` | Tabs are never written; only spaces. | C++ Coding Standard, Formatting (no tabs) |
-| `WhitespaceSensitiveMacros` | `STRINGIZE`, `PP_STRINGIZE`, `BOOST_PP_STRINGIZE` | Arguments of these stringizing macros are never reformatted. | Preserves stringized text |
+| `WhitespaceSensitiveMacros` | [`STRINGIZE`, `PP_STRINGIZE`, `BOOST_PP_STRINGIZE`] | Arguments of these stringizing macros are never reformatted. | Preserves stringized text |
 
 ### Include categories
 
@@ -200,6 +202,17 @@ Result, as in the standard's example:
 #include "url_shortener/core/utils.hpp"           // project
 ```
 
+### Raw string formats
+
+The order of entries and of each list is significant. `*(none)*` means the
+field is absent from that entry.
+
+<!-- table:clang-format-raw-strings -->
+| Language | Delimiters | EnclosingFunctions | CanonicalDelimiter | BasedOnStyle |
+|---|---|---|---|---|
+| `Cpp` | `cc`, `CC`, `cpp`, `Cpp`, `CPP`, `c++`, `C++` | *(none)* | `''` | `google` |
+| `TextProto` | `pb`, `PB`, `proto`, `PROTO` | `EqualsProto`, `EquivToProto`, `PARSE_PARTIAL_TEXT_PROTO`, `PARSE_TEST_PROTO`, `PARSE_TEXT_PROTO`, `ParseTextOrDie`, `ParseTextProtoOrDie`, `ParseTestProto`, `ParsePartialTestProto` | `''` | `google` |
+
 ## clang-tidy
 
 ### Top-level settings
@@ -208,7 +221,7 @@ Result, as in the standard's example:
 | Setting | Value | Effect | Reason |
 |---|---|---|---|
 | `WarningsAsErrors` | `''` | No check is promoted to an error; all findings are warnings. | Developers decide; no build break |
-| `ExtraArgs` | `-Wmissing-prototypes` | Compiler flag added to every clang-tidy run: reports a non-`static` free function defined without a previous declaration as `clang-diagnostic-missing-prototypes`. | C++ Coding Standard, Namespaces: with `using namespace X;` an unqualified definition silently creates `::f` instead of `X::f` |
+| `ExtraArgs` | [`-Wmissing-prototypes`] | Compiler flag added to every clang-tidy run: reports a non-`static` free function defined without a previous declaration as `clang-diagnostic-missing-prototypes`. | C++ Coding Standard, Namespaces: with `using namespace X;` an unqualified definition silently creates `::f` instead of `X::f` |
 
 ### Checks
 

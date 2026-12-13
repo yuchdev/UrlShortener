@@ -12,14 +12,8 @@
  * constant is introduced.
  */
 
-// Load the standard-library configuration before checking _LIBCPP_VERSION.
-#include <iosfwd>
-
-#ifdef _LIBCPP_VERSION
-// Boost's string_view uses std::ostream without including <ostream>.
-// libc++ needs the definition before Beast's status header is included.
+// Boost's string_view uses std::ostream without including <ostream> in some versions.
 #include <ostream>
-#endif
 
 #include <boost/beast/http/status.hpp>
 

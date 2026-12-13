@@ -33,7 +33,7 @@ function(fetch_soci_sqlite_and_postgres)
     GIT_REPOSITORY https://github.com/SOCI/soci.git
     GIT_TAG v4.1.4
     GIT_SHALLOW TRUE
-    GIT_SUBMODULES ""
+    GIT_SUBMODULES 3rdparty/fmt
   )
 
   FetchContent_MakeAvailable(soci)
