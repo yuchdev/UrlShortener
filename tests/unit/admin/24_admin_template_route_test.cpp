@@ -1,5 +1,6 @@
 #define BOOST_TEST_MODULE admin_template_route_test
 #include <chrono>
+#include <memory>
 #include <optional>
 #include <string>
 
@@ -104,15 +105,18 @@ commands::CommandDescriptor updateCmd()
 
 struct Fixture
 {
-    commands::CommandRegistry registry;
+    std::shared_ptr<commands::CommandRegistry> registry =
+        std::make_shared<commands::CommandRegistry>();
     ServerConfig config;
-    ManualClock clock {std::chrono::system_clock::from_time_t(1'700'000'000)};
+    std::shared_ptr<ManualClock> clock =
+        std::make_shared<ManualClock>(
+            std::chrono::system_clock::from_time_t(1'700'000'000));
 
     Fixture()
     {
-        registry.add(getCmd());
-        registry.add(exactCmd());
-        registry.add(updateCmd());
+        registry->add(getCmd());
+        registry->add(exactCmd());
+        registry->add(updateCmd());
     }
 
     AdminCommandEndpoints build()

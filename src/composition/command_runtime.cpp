@@ -1,6 +1,7 @@
 #include <cstddef>
 #include <functional>
 #include <memory>
+#include <stdexcept>
 #include <string>
 #include <utility>
 
@@ -348,6 +349,15 @@ CommandRuntime build_command_runtime(const ServerConfig& server,
     runtime.create_rate_limiter = backend.createRateLimiter();
 
     return runtime;
+}
+
+std::shared_ptr<commands::CommandRegistry> shareRegistry(const std::shared_ptr<CommandRuntime>& runtime)
+{
+    if (!runtime || !runtime->registry) {
+        throw std::invalid_argument("shareRegistry: runtime or its registry is null");
+    }
+    // Aliasing constructor: points at the registry, owns the whole runtime.
+    return std::shared_ptr<commands::CommandRegistry>(runtime, runtime->registry.get());
 }
 
 }  // namespace composition

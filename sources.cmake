@@ -525,6 +525,8 @@ set(URL_SHORTENER_SOURCES
       tests/unit/admin/84_export_job_registry_test.cpp
       tests/unit/admin/90_admin_io_backoff_test.cpp
       tests/unit/admin/91_admin_route_registry_coverage_test.cpp
+      tests/unit/admin/92_admin_ownership_safety_test.cpp
+      tests/unit/admin/93_admin_auth_endpoints_test.cpp
   )
 
   set(ADMIN_INTEGRATION_SOURCES
@@ -568,6 +570,7 @@ set(URL_SHORTENER_SOURCES
       tests/integration/admin/87_export_transport_isolation_test.cpp
       tests/integration/admin/88_export_rate_budget_test.cpp
       tests/integration/admin/89_export_analytics_parity_test.cpp
+      tests/integration/admin/90_admin_stack_test.cpp
   )
 
   # Public tracking ingest handler integration tests (Task 06.0 subtask 03/05).
@@ -750,6 +753,7 @@ set(URL_SHORTENER_SOURCES
       ${CMAKE_CURRENT_SOURCE_DIR}/src/admin/http/admin_static_assets.cpp
       ${CMAKE_CURRENT_SOURCE_DIR}/src/admin/http/admin_auth_endpoints.cpp
       ${CMAKE_CURRENT_SOURCE_DIR}/src/admin/http/admin_router_builder.cpp
+      ${CMAKE_CURRENT_SOURCE_DIR}/src/admin/admin_stack.cpp
       ${CMAKE_CURRENT_SOURCE_DIR}/src/admin/service/admin_auth_service.cpp
       ${CMAKE_CURRENT_SOURCE_DIR}/src/admin/service/admin_auth_store.cpp
       ${CMAKE_CURRENT_SOURCE_DIR}/src/admin/service/persistent_audit_sink.cpp

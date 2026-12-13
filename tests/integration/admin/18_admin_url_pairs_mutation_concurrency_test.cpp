@@ -106,9 +106,10 @@ struct Harness
     InMemoryRateLimiter limiter {clock};
     ServerConfig config;
     app::LinkBackendHandle backend;
-    admin::AdminAuthService svc {broker, limiter, 1000, 60};
-    composition::CommandRuntime admin_runtime;
-    composition::CommandRuntime public_runtime;
+    std::shared_ptr<admin::AdminAuthService> svc =
+        std::make_shared<admin::AdminAuthService>(broker, limiter, 1000, 60);
+    std::shared_ptr<composition::CommandRuntime> admin_runtime;
+    std::shared_ptr<composition::CommandRuntime> public_runtime;
     std::optional<admin::AdminRouter> router;
 
     Harness()
@@ -127,12 +128,13 @@ struct Harness
 
         composition::CommandRuntimeOptions admin_opts;
         admin_opts.admin = admin::AdminRuntimeServices {&broker};
-        admin_runtime =
-            composition::build_command_runtime(config, backend, admin_opts);
-        public_runtime = composition::build_command_runtime(
-            config, backend, composition::CommandRuntimeOptions {});
+        admin_runtime = std::make_shared<composition::CommandRuntime>(
+            composition::build_command_runtime(config, backend, admin_opts));
+        public_runtime = std::make_shared<composition::CommandRuntime>(
+            composition::build_command_runtime(
+                config, backend, composition::CommandRuntimeOptions {}));
         router.emplace(admin::AdminRouterBuilder::buildAdminRouter(
-            svc, *admin_runtime.registry, config.admin));
+            svc, composition::shareRegistry(admin_runtime), config.admin));
     }
 
     void createLink(const std::string& slug, const std::string& url)
@@ -145,7 +147,7 @@ struct Harness
         req.id = "setup";
         req.command = "link.create";
         req.args_json = args.str();
-        BOOST_REQUIRE(public_runtime.registry->execute(localAdmin(), req).ok);
+        BOOST_REQUIRE(public_runtime->registry->execute(localAdmin(), req).ok);
     }
 
     bhttp::response<bhttp::string_body> dispatch(
@@ -267,7 +269,7 @@ BOOST_AUTO_TEST_CASE(admin_toggle_concurrent_with_public_resolve_and_update)
         upd.id = "u";
         upd.command = "link.update";
         upd.args_json = update_args.str();
-        if (!h.public_runtime.registry->execute(localAdmin(), upd).ok) {
+        if (!h.public_runtime->registry->execute(localAdmin(), upd).ok) {
             reader_failed = true;
             break;
         }

@@ -1,5 +1,6 @@
 #define BOOST_TEST_MODULE admin_identity_rate_budget_test
 #include <chrono>
+#include <memory>
 #include <string>
 
 #include <boost/beast/http.hpp>
@@ -48,14 +49,17 @@ commands::CommandDescriptor readCmd(const char* name)
 
 struct Fixture
 {
-    commands::CommandRegistry registry;
+    std::shared_ptr<commands::CommandRegistry> registry =
+        std::make_shared<commands::CommandRegistry>();
     ServerConfig config;
-    ManualClock clock {std::chrono::system_clock::from_time_t(1'700'000'000)};
+    std::shared_ptr<ManualClock> clock =
+        std::make_shared<ManualClock>(
+            std::chrono::system_clock::from_time_t(1'700'000'000));
 
     Fixture()
     {
-        registry.add(readCmd("id.read"));
-        registry.add(readCmd("plain.read"));
+        registry->add(readCmd("id.read"));
+        registry->add(readCmd("plain.read"));
         // Tighter identity budget than the generic read budget (default 120).
         config.admin.admin_identity_rate_limit = 1;
         config.admin.admin_identity_rate_window_seconds = 60;

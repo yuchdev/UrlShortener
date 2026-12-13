@@ -1,5 +1,6 @@
 #define BOOST_TEST_MODULE admin_audit_route_test
 #include <chrono>
+#include <memory>
 #include <optional>
 #include <string>
 
@@ -42,14 +43,19 @@ namespace
 struct Fixture
 {
     InMemoryAdminAuditRepository repo;
-    PersistentAuditSink sink {repo, observability::Logger("test_audit")};
-    commands::CommandRegistry registry;
+    std::shared_ptr<PersistentAuditSink> sink =
+        std::make_shared<PersistentAuditSink>(
+            repo, observability::Logger("test_audit"));
+    std::shared_ptr<commands::CommandRegistry> registry =
+        std::make_shared<commands::CommandRegistry>();
     ServerConfig config;
-    ManualClock clock {std::chrono::system_clock::from_time_t(1'700'000'000)};
+    std::shared_ptr<ManualClock> clock =
+        std::make_shared<ManualClock>(
+            std::chrono::system_clock::from_time_t(1'700'000'000));
 
     Fixture()
     {
-        registry.add(admin::makeAuditListDescriptor(repo));
+        registry->add(admin::makeAuditListDescriptor(repo));
         // Seed one readable row so a default read returns an item.
         std::string error;
         AdminAuditRecord r;
@@ -63,7 +69,7 @@ struct Fixture
 
     AdminCommandEndpoints build()
     {
-        return {registry, config.admin, clock, &sink};
+        return {registry, config.admin, clock, sink};
     }
 
     commands::CallerContext admin() const

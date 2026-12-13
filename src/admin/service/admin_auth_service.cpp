@@ -121,9 +121,9 @@ AdminAuthService::AdminAuthService(AuthBrokerService& broker,
 {
 }
 
-void AdminAuthService::setAuditTrail(PersistentAuditSink& sink, std::string ip_hash_salt)
+void AdminAuthService::setAuditTrail(std::shared_ptr<PersistentAuditSink> sink, std::string ip_hash_salt)
 {
-    audit_sink_ = &sink;
+    audit_sink_ = std::move(sink);
     ip_hash_salt_ = std::move(ip_hash_salt);
 }
 

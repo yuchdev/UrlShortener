@@ -89,12 +89,13 @@ struct Harness
     InMemoryRateLimiter limiter {clock};
     ServerConfig config;
     app::LinkBackendHandle backend;
-    admin::AdminAuthService svc {broker, limiter, 1000, 60};
+    std::shared_ptr<admin::AdminAuthService> svc =
+        std::make_shared<admin::AdminAuthService>(broker, limiter, 1000, 60);
     // The admin runtime (serves the url-pairs list) and a separate public
     // runtime (the "public side" create/read), BOTH over the same backend - so
     // they share the one process-wide link store, exactly as production does.
-    composition::CommandRuntime admin_runtime;
-    composition::CommandRuntime public_runtime;
+    std::shared_ptr<composition::CommandRuntime> admin_runtime;
+    std::shared_ptr<composition::CommandRuntime> public_runtime;
     std::optional<admin::AdminRouter> router;
 
     Harness()
@@ -112,12 +113,13 @@ struct Harness
 
         composition::CommandRuntimeOptions admin_opts;
         admin_opts.admin = admin::AdminRuntimeServices {&broker};
-        admin_runtime =
-            composition::build_command_runtime(config, backend, admin_opts);
-        public_runtime = composition::build_command_runtime(
-            config, backend, composition::CommandRuntimeOptions {});
+        admin_runtime = std::make_shared<composition::CommandRuntime>(
+            composition::build_command_runtime(config, backend, admin_opts));
+        public_runtime = std::make_shared<composition::CommandRuntime>(
+            composition::build_command_runtime(
+                config, backend, composition::CommandRuntimeOptions {}));
         router.emplace(admin::AdminRouterBuilder::buildAdminRouter(
-            svc, *admin_runtime.registry, config.admin));
+            svc, composition::shareRegistry(admin_runtime), config.admin));
     }
 
     std::string login()
@@ -176,7 +178,7 @@ BOOST_AUTO_TEST_CASE(admin_list_concurrent_with_public_create_and_read)
                 create.id = "w";
                 create.command = "link.create";
                 create.args_json = create_args.str();
-                if (!h.public_runtime.registry->execute(caller, create).ok) {
+                if (!h.public_runtime->registry->execute(caller, create).ok) {
                     writer_failed = true;
                     return;
                 }
@@ -188,7 +190,7 @@ BOOST_AUTO_TEST_CASE(admin_list_concurrent_with_public_create_and_read)
                 get.id = "r";
                 get.command = "link.get";
                 get.args_json = get_args.str();
-                if (!h.public_runtime.registry->execute(caller, get).ok) {
+                if (!h.public_runtime->registry->execute(caller, get).ok) {
                     writer_failed = true;
                     return;
                 }
@@ -239,7 +241,8 @@ BOOST_AUTO_TEST_CASE(admin_list_concurrent_with_public_create_and_read)
     count.id = "c";
     count.command = "link.list";
     count.args_json = count_args.str();
-    const auto counted = h.admin_runtime.registry->execute(localAdmin(), count);
+    const auto counted =
+        h.admin_runtime->registry->execute(localAdmin(), count);
     BOOST_REQUIRE(counted.ok);
     BOOST_TEST(
         counted.result_json.find("\"total\":" + std::to_string(k_creates))

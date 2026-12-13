@@ -76,8 +76,9 @@ struct Harness
     InMemoryRateLimiter limiter {clock};
     ServerConfig config;
     app::LinkBackendHandle backend;
-    admin::AdminAuthService svc {broker, limiter, 100, 60};
-    composition::CommandRuntime runtime;
+    std::shared_ptr<admin::AdminAuthService> svc =
+        std::make_shared<admin::AdminAuthService>(broker, limiter, 100, 60);
+    std::shared_ptr<composition::CommandRuntime> runtime;
     std::optional<admin::AdminRouter> router;
 
     Harness()
@@ -91,9 +92,10 @@ struct Harness
 
         composition::CommandRuntimeOptions opts;
         opts.admin = admin::AdminRuntimeServices {&broker};
-        runtime = composition::build_command_runtime(config, backend, opts);
+        runtime = std::make_shared<composition::CommandRuntime>(
+            composition::build_command_runtime(config, backend, opts));
         router.emplace(admin::AdminRouterBuilder::buildAdminRouter(
-            svc, *runtime.registry, config.admin));
+            svc, composition::shareRegistry(runtime), config.admin));
     }
 
     // Create a link directly through the shared registry as a local Admin
@@ -112,7 +114,7 @@ struct Harness
         req.id = "setup";
         req.command = "link.create";
         req.args_json = args.str();
-        const auto res = runtime.registry->execute(caller, req);
+        const auto res = runtime->registry->execute(caller, req);
         BOOST_REQUIRE_MESSAGE(res.ok,
                               "link.create failed: " + res.error.message);
     }

@@ -60,7 +60,7 @@ BOOST_AUTO_TEST_CASE(
         row.transport = "admin";
         row.action = "concurrent.ping";
         row.result = "ok";
-        h.sink.recordTransportEvent(row);
+        h.sink->recordTransportEvent(row);
     }
     BOOST_TEST(h.adminAuditCount("concurrent.ping")
                == static_cast<std::size_t>(pings));

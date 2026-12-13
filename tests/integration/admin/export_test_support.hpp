@@ -14,6 +14,7 @@
 #include <chrono>
 #include <cstdint>
 #include <functional>
+#include <memory>
 #include <optional>
 #include <string>
 #include <thread>
@@ -133,12 +134,12 @@ struct ExportHarness
     // failure-injecting fake) when one is passed to the constructor. Bound
     // before `sink` so `sink` can reference it.
     storage::IAdminAuditRepository& auditRepo;
-    admin::PersistentAuditSink sink;
-    SystemClock clock;
-    InMemoryRateLimiter limiter {clock};
+    std::shared_ptr<admin::PersistentAuditSink> sink;
+    std::shared_ptr<SystemClock> clock = std::make_shared<SystemClock>();
+    InMemoryRateLimiter limiter {*clock};
     ServerConfig config;
     app::LinkBackendHandle backend;
-    composition::CommandRuntime runtime;
+    std::shared_ptr<composition::CommandRuntime> runtime;
     std::optional<admin::AdminCommandEndpoints> ep;
 
     explicit ExportHarness(
@@ -146,7 +147,7 @@ struct ExportHarness
         const std::function<void(ServerConfig&)>& configure = {},
         storage::IAdminAuditRepository* audit_repo = nullptr)
         : auditRepo(audit_repo != nullptr ? *audit_repo : adminAudit)
-        , sink(auditRepo, logger)
+        , sink(std::make_shared<admin::PersistentAuditSink>(auditRepo, logger))
     {
         createAuthSchema(db);
         users.createUser(
@@ -164,11 +165,12 @@ struct ExportHarness
             services.audit = &auditRepo;
         }
         opts.admin = services;
-        runtime = composition::build_command_runtime(config, backend, opts);
-        ep.emplace(*runtime.registry,
+        runtime = std::make_shared<composition::CommandRuntime>(
+            composition::build_command_runtime(config, backend, opts));
+        ep.emplace(composition::shareRegistry(runtime),
                    config.admin,
                    clock,
-                   wire_audit ? &sink : nullptr);
+                   wire_audit ? sink : nullptr);
     }
 
     static commands::CallerContext caller(ControlSet role,

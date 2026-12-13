@@ -243,6 +243,25 @@ CommandRuntime build_command_runtime(const ServerConfig& server,
                                      const CommandRuntimeOptions& options = {});
 
 /**
+ * @brief Returns a registry handle that keeps the **whole** owning
+ * @ref CommandRuntime alive.
+ *
+ * The registry's handlers borrow the runtime's other members (link service,
+ * lister, table catalog, admin analytics service, ...), so sharing only
+ * `runtime->registry` would let a holder keep the registry alive past those
+ * dependencies. This uses the `std::shared_ptr` aliasing constructor: the
+ * returned pointer points at the registry but shares ownership of @p runtime,
+ * honouring the "keep the whole struct alive as a unit" contract above. Used by
+ * the admin listener (ADR 0004 §1) so @ref admin::AdminRouter can co-own its
+ * registry safely.
+ * @param runtime The owning runtime; must be non-null with a non-null
+ * registry.
+ * @return A non-null registry handle co-owning @p runtime.
+ * @throws std::invalid_argument when @p runtime or its registry is null.
+ */
+std::shared_ptr<commands::CommandRegistry> shareRegistry(const std::shared_ptr<CommandRuntime>& runtime);
+
+/**
  * @brief Publishes the one process-wide @ref CommandRuntime every transport
  * executes against, taking shared ownership of @p runtime for as long as it
  * stays installed.

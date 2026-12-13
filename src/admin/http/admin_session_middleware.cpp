@@ -4,6 +4,8 @@
 #include <cstdint>
 
 #include <algorithm>
+#include <memory>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -73,6 +75,13 @@ IClock& defaultAdminClock()
     return clock;
 }
 
+std::shared_ptr<const IClock> defaultAdminClockPtr()
+{
+    // Non-deleting handle over the program-lifetime static clock.
+    static const std::shared_ptr<const IClock> handle(&defaultAdminClock(), [](const IClock*) {});
+    return handle;
+}
+
 bool isMutatingMethod(bhttp::verb method)
 {
     return method == bhttp::verb::post || method == bhttp::verb::patch || method == bhttp::verb::put
@@ -90,16 +99,24 @@ bool isAllowedAdminAuthority(const AdminConfig& admin, const std::string& author
     return std::find(allowed.begin(), allowed.end(), authority) != allowed.end();
 }
 
-AdminSessionMiddleware::AdminSessionMiddleware(AdminAuthService& auth, const AdminConfig& admin, const IClock& clock)
-    : auth_(auth)
+AdminSessionMiddleware::AdminSessionMiddleware(std::shared_ptr<AdminAuthService> auth,
+                                               const AdminConfig& admin,
+                                               std::shared_ptr<const IClock> clock)
+    : auth_(std::move(auth))
     , admin_(admin)
-    , clock_(clock)
+    , clock_(std::move(clock))
 {
+    if (!auth_) {
+        throw std::invalid_argument("AdminSessionMiddleware: auth service is null");
+    }
+    if (!clock_) {
+        throw std::invalid_argument("AdminSessionMiddleware: clock is null");
+    }
 }
 
-void AdminSessionMiddleware::setAuditTrail(PersistentAuditSink& sink, std::string ip_hash_salt)
+void AdminSessionMiddleware::setAuditTrail(std::shared_ptr<PersistentAuditSink> sink, std::string ip_hash_salt)
 {
-    audit_sink_ = &sink;
+    audit_sink_ = std::move(sink);
     ip_hash_salt_ = std::move(ip_hash_salt);
 }
 
@@ -160,7 +177,7 @@ AdminAuthDecision AdminSessionMiddleware::authorize(const http::BeastRequest& re
             }
         }
         storage::AdminAuditRecord row;
-        row.occurred_at = detail::toEpoch(clock_.now());
+        row.occurred_at = detail::toEpoch(clock_->now());
         row.console_user = console_user;  // sanitised/bounded by the sink
         row.transport = "admin";
         row.action = "permission_denied";
@@ -208,12 +225,12 @@ AdminAuthDecision AdminSessionMiddleware::authorize(const http::BeastRequest& re
     if (raw_token.empty()) {
         return deny(toUnsigned(bhttp::status::unauthorized), "not_authenticated", "not authenticated");
     }
-    const SessionView view = auth_.introspect(raw_token);
+    const SessionView view = auth_->introspect(raw_token);
     if (!view.active) {
         return deny(toUnsigned(bhttp::status::unauthorized), "not_authenticated", "not authenticated");
     }
 
-    const long long now = detail::toEpoch(clock_.now());
+    const long long now = detail::toEpoch(clock_->now());
 
     // 3. Idle check (T-130/R1) against the PRE-BUMP activity timestamp. A
     //    never-used session measures idle from creation. Boundary: a session
@@ -270,7 +287,7 @@ AdminAuthDecision AdminSessionMiddleware::authorize(const http::BeastRequest& re
 
     // 5. Authorized. control_set comes ONLY from the session (R15). Bump
     //    activity so the idle window resets.
-    auth_.touch(raw_token);
+    auth_->touch(raw_token);
     decision.authorized = true;
     decision.caller.principal = view.username;
     decision.caller.control_set = view.role;

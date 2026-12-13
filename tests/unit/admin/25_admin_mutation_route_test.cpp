@@ -88,11 +88,14 @@ commands::CommandDescriptor updateCmd()
 
 struct Fixture
 {
-    commands::CommandRegistry registry;
+    std::shared_ptr<commands::CommandRegistry> registry =
+        std::make_shared<commands::CommandRegistry>();
     ServerConfig config;
-    ManualClock clock {std::chrono::system_clock::from_time_t(1'700'000'000)};
+    std::shared_ptr<ManualClock> clock =
+        std::make_shared<ManualClock>(
+            std::chrono::system_clock::from_time_t(1'700'000'000));
 
-    Fixture() { registry.add(updateCmd()); }
+    Fixture() { registry->add(updateCmd()); }
 
     AdminCommandEndpoints build()
     {
@@ -279,7 +282,7 @@ BOOST_AUTO_TEST_CASE(oversized_tag_array_rejected_by_argspec_one_audit_row)
 {
     Fixture f;
     CapturingAuditSink sink;
-    f.registry.set_audit_sink(alias(sink));
+    f.registry->set_audit_sink(alias(sink));
     auto ep = buildWithCap(f);  // 16 KiB body cap
 
     // 4097 empty-string tags: ~12 KiB of body (under the 16 KiB cap and the
@@ -313,7 +316,7 @@ BOOST_AUTO_TEST_CASE(nul_in_key_and_value_never_reaches_store_or_audit)
 {
     Fixture f;
     CapturingAuditSink sink;
-    f.registry.set_audit_sink(alias(sink));
+    f.registry->set_audit_sink(alias(sink));
     auto ep = buildWithCap(f);
 
     // NUL in a key: the sanctioned scanner rejects the key -> 400, no command,

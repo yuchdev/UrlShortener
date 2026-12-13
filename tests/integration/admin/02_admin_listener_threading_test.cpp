@@ -71,8 +71,9 @@ struct Stack
     InMemoryRateLimiter limiter {clock};
     ServerConfig config;
     app::LinkBackendHandle backend;
-    admin::AdminAuthService svc {broker, limiter, 100, 60};
-    composition::CommandRuntime runtime;
+    std::shared_ptr<admin::AdminAuthService> svc =
+        std::make_shared<admin::AdminAuthService>(broker, limiter, 100, 60);
+    std::shared_ptr<composition::CommandRuntime> runtime;
 
     Stack()
     {
@@ -83,13 +84,14 @@ struct Stack
         config.admin.port = 0;  // OS-assigned ephemeral port
         composition::CommandRuntimeOptions opts;
         opts.admin = admin::AdminRuntimeServices {&broker};
-        runtime = composition::build_command_runtime(config, backend, opts);
+        runtime = std::make_shared<composition::CommandRuntime>(
+            composition::build_command_runtime(config, backend, opts));
     }
 
     admin::AdminRouter makeRouter()
     {
         return admin::AdminRouterBuilder::buildAdminRouter(
-            svc, *runtime.registry, config.admin);
+            svc, composition::shareRegistry(runtime), config.admin);
     }
 };
 

@@ -82,11 +82,12 @@ struct Harness
     InMemoryRateLimiter limiter {clock};
     ServerConfig config;
     app::LinkBackendHandle backend;
-    admin::AdminAuthService svc {broker, limiter, 100, 60};
+    std::shared_ptr<admin::AdminAuthService> svc =
+        std::make_shared<admin::AdminAuthService>(broker, limiter, 100, 60);
     storage::InMemoryVisitorProfileRepository visitors;
     storage::inmemory::InMemoryAdminAuditRepository audit_trail;
-    std::optional<admin::PersistentAuditSink> sink;
-    composition::CommandRuntime runtime;
+    std::shared_ptr<admin::PersistentAuditSink> sink;
+    std::shared_ptr<composition::CommandRuntime> runtime;
     std::optional<admin::AdminRouter> router;
 
     Harness()
@@ -109,7 +110,8 @@ struct Harness
         v.first_seen_at = 1000;
         visitors.setProfiles({v});
 
-        sink.emplace(audit_trail, observability::Logger("test_audit"));
+        sink = std::make_shared<admin::PersistentAuditSink>(
+            audit_trail, observability::Logger("test_audit"));
 
         composition::CommandRuntimeOptions opts;
         admin::AdminRuntimeServices services;
@@ -117,12 +119,13 @@ struct Harness
         services.audit = &audit_trail;
         services.visitor_profiles = &visitors;
         opts.admin = services;
-        runtime = composition::build_command_runtime(config, backend, opts);
+        runtime = std::make_shared<composition::CommandRuntime>(
+            composition::build_command_runtime(config, backend, opts));
         router.emplace(admin::AdminRouterBuilder::buildAdminRouter(
             svc,
-            *runtime.registry,
+            composition::shareRegistry(runtime),
             config.admin,
-            &sink.value(),
+            sink,
             config.analytics_client_hash_salt));
     }
 

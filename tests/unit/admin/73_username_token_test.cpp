@@ -1,5 +1,6 @@
 #define BOOST_TEST_MODULE admin_username_token_test
 #include <chrono>
+#include <memory>
 #include <optional>
 #include <string>
 
@@ -66,19 +67,22 @@ struct Fixture
     AuthAuditLogRepository audit {db};
     AuthSessionRepository sessions {db};
     UserManagementService svc {users, hasher, audit, sessions, db};
-    commands::CommandRegistry registry;
+    std::shared_ptr<commands::CommandRegistry> registry =
+        std::make_shared<commands::CommandRegistry>();
     ServerConfig config;
-    ManualClock clock {std::chrono::system_clock::from_time_t(1'700'000'000)};
+    std::shared_ptr<ManualClock> clock =
+        std::make_shared<ManualClock>(
+            std::chrono::system_clock::from_time_t(1'700'000'000));
 
     Fixture()
     {
         createSchema(db);
-        registry.add(admin::makeUserListDescriptor(svc));
-        registry.add(admin::makeUserCreateDescriptor(svc));
-        registry.add(admin::makeUserDisableDescriptor(svc));
-        registry.add(admin::makeUserEnableDescriptor(svc));
-        registry.add(admin::makeUserResetPasswordDescriptor(svc));
-        registry.add(admin::makeUserSetRoleDescriptor(svc));
+        registry->add(admin::makeUserListDescriptor(svc));
+        registry->add(admin::makeUserCreateDescriptor(svc));
+        registry->add(admin::makeUserDisableDescriptor(svc));
+        registry->add(admin::makeUserEnableDescriptor(svc));
+        registry->add(admin::makeUserResetPasswordDescriptor(svc));
+        registry->add(admin::makeUserSetRoleDescriptor(svc));
     }
 
     AdminCommandEndpoints build()

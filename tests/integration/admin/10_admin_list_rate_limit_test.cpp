@@ -1,5 +1,6 @@
 #define BOOST_TEST_MODULE admin_list_rate_limit_test
 #include <chrono>
+#include <memory>
 #include <optional>
 #include <string>
 
@@ -79,11 +80,14 @@ struct Harness
     InMemoryRateLimiter login_limiter {login_clock};
     ServerConfig config;
     app::LinkBackendHandle backend;
-    admin::AdminAuthService svc {broker, login_limiter, 1000, 60};
-    composition::CommandRuntime runtime;
+    std::shared_ptr<admin::AdminAuthService> svc =
+        std::make_shared<admin::AdminAuthService>(
+            broker, login_limiter, 1000, 60);
+    std::shared_ptr<composition::CommandRuntime> runtime;
     // Drives the list limiter window (and session idle "now"); advanced by
     // hand.
-    ManualClock admin_clock {std::chrono::system_clock::now()};
+    std::shared_ptr<ManualClock> admin_clock =
+        std::make_shared<ManualClock>(std::chrono::system_clock::now());
     std::optional<admin::AdminRouter> router;
 
     Harness()
@@ -99,9 +103,15 @@ struct Harness
 
         composition::CommandRuntimeOptions opts;
         opts.admin = admin::AdminRuntimeServices {&broker};
-        runtime = composition::build_command_runtime(config, backend, opts);
+        runtime = std::make_shared<composition::CommandRuntime>(
+            composition::build_command_runtime(config, backend, opts));
         router.emplace(admin::AdminRouterBuilder::buildAdminRouter(
-            svc, *runtime.registry, config.admin, nullptr, "", admin_clock));
+            svc,
+            composition::shareRegistry(runtime),
+            config.admin,
+            nullptr,
+            "",
+            admin_clock));
     }
 
     static bhttp::request<bhttp::string_body> req(bhttp::verb method,
@@ -167,7 +177,7 @@ BOOST_AUTO_TEST_CASE(over_limit_is_429_and_window_resets)
     BOOST_TEST(limited[bhttp::field::cache_control] == "no-store");
 
     // Advancing past the window reopens it.
-    h.admin_clock.advance(std::chrono::seconds(k_window + 1));
+    h.admin_clock->advance(std::chrono::seconds(k_window + 1));
     const auto after = h.list(token);
     BOOST_REQUIRE_EQUAL(after.result_int(), 200);
 }

@@ -535,28 +535,48 @@ http::BeastResponse methodNotAllowed(const http::BeastRequest& req,
     return response;
 }
 
+/**
+ * @brief Returns @p clock unchanged, or throws when it is null.
+ *
+ * Runs inside the member-initializer list so the null check happens before any
+ * owned limiter dereferences the clock.
+ * @param clock The injected clock handle.
+ * @return @p clock, guaranteed non-null.
+ * @throws std::invalid_argument when @p clock is null.
+ */
+std::shared_ptr<const IClock> requireClock(std::shared_ptr<const IClock> clock)
+{
+    if (!clock) {
+        throw std::invalid_argument("AdminCommandEndpoints: clock is null");
+    }
+    return clock;
+}
+
 }  // namespace
 
 AdminCommandEndpoints::AdminCommandEndpoints(
-    commands::CommandRegistry& registry,
+    std::shared_ptr<commands::CommandRegistry> registry,
     const AdminConfig& admin,
-    const IClock& clock,
-    PersistentAuditSink* audit_sink,
+    std::shared_ptr<const IClock> clock,
+    std::shared_ptr<PersistentAuditSink> audit_sink,
     std::string ip_hash_salt)
-    : registry_(registry)
-    , route_limiter_(std::make_unique<InMemoryRateLimiter>(clock))
-    , mutation_limiter_(std::make_unique<InMemoryRateLimiter>(clock))
-    , clock_(clock)
+    : registry_(std::move(registry))
+    , clock_(requireClock(std::move(clock)))
+    , route_limiter_(std::make_unique<InMemoryRateLimiter>(*clock_))
+    , mutation_limiter_(std::make_unique<InMemoryRateLimiter>(*clock_))
     , list_rate_limit_(admin.admin_list_rate_limit)
     , list_rate_window_seconds_(admin.admin_list_rate_window_seconds)
     , mutation_rate_limit_(admin.admin_mutation_rate_limit)
     , mutation_rate_window_seconds_(admin.admin_mutation_rate_window_seconds)
-    , identity_limiter_(std::make_unique<InMemoryRateLimiter>(clock))
+    , identity_limiter_(std::make_unique<InMemoryRateLimiter>(*clock_))
     , identity_rate_limit_(admin.admin_identity_rate_limit)
     , identity_rate_window_seconds_(admin.admin_identity_rate_window_seconds)
-    , audit_sink_(audit_sink)
+    , audit_sink_(std::move(audit_sink))
     , ip_hash_salt_(std::move(ip_hash_salt))
 {
+    if (!registry_) {
+        throw std::invalid_argument("AdminCommandEndpoints: command registry is null");
+    }
     // Owned here (held by unique_ptr so this object stays move-constructible
     // for the router builder); records each export job's owner/permission (D3).
     export_jobs_ = std::make_unique<ExportJobRegistry>();
@@ -1067,7 +1087,7 @@ bool AdminCommandEndpoints::applyRateLimit(IRateLimiter& limiter,
     // Retry-After: whole seconds until the fixed window resets, from the
     // decision's reset_at (never below 1 while the window is still open).
     long long retry = std::chrono::duration_cast<std::chrono::seconds>(
-                          decision.reset_at - clock_.now())
+                          decision.reset_at - clock_->now())
                           .count();
     if (retry < 1) {
         retry = 1;
@@ -1205,7 +1225,7 @@ http::BeastResponse AdminCommandEndpoints::runListRoute(
     request.command = route.command;
     request.args_json = args.str();
     const commands::CommandResponse response =
-        registry_.execute(caller, request);
+        registry_->execute(caller, request);
 
     // 4b. Identity read audit (T-174): a success or `not_authorized`-denied
     // read writes at most one bounded, values-free row per (session, command)
@@ -1353,7 +1373,7 @@ http::BeastResponse AdminCommandEndpoints::runObjectRoute(
     request.command = route.command;
     request.args_json = args.str();
     const commands::CommandResponse response =
-        registry_.execute(caller, request);
+        registry_->execute(caller, request);
 
     // 4b. Identity read audit (T-174), for an identity object route (e.g.
     // `visitor.get`): success or `not_authorized` writes one bounded,
@@ -1612,7 +1632,7 @@ http::BeastResponse AdminCommandEndpoints::runMutationRoute(
     request.command = route.command;
     request.args_json = args.str();
     const commands::CommandResponse response =
-        registry_.execute(caller, request);
+        registry_->execute(caller, request);
 
     // 5b. Zeroise the adapter-owned buffers that may carry a secret argument
     // VALUE (e.g. a `password` body member): the `args_json` string this
@@ -1807,7 +1827,7 @@ http::BeastResponse AdminCommandEndpoints::runAuditListRoute(
     request.command = "audit.list";
     request.args_json = args.str();
     const commands::CommandResponse response =
-        registry_.execute(caller, request);
+        registry_->execute(caller, request);
 
     // 5b. Audit-of-audit (T-198): a successful OR `not_authorized`-denied read
     //     writes at most ONE bounded, values-free `audit.read` row per session
@@ -1822,7 +1842,7 @@ http::BeastResponse AdminCommandEndpoints::runAuditListRoute(
         if (response.ok || denied) {
             storage::AdminAuditRecord row;
             row.occurred_at = std::chrono::duration_cast<std::chrono::seconds>(
-                                  clock_.now().time_since_epoch())
+                                  clock_->now().time_since_epoch())
                                   .count();
             row.console_user = caller.principal;
             row.transport = "admin";
@@ -1943,7 +1963,7 @@ http::BeastResponse AdminCommandEndpoints::runJobRoute(
     request.command = route.command;
     request.args_json = args.str();
     const commands::CommandResponse response =
-        registry_.execute(caller, request);
+        registry_->execute(caller, request);
 
     // 5a. Zeroise the adapter-owned arg buffers after execute, matching the
     //     mutation route (T-188). Export args carry no secret today, but the
@@ -1973,7 +1993,7 @@ http::BeastResponse AdminCommandEndpoints::runJobRoute(
         fields += "]";
         storage::AdminAuditRecord row;
         row.occurred_at = std::chrono::duration_cast<std::chrono::seconds>(
-                              clock_.now().time_since_epoch())
+                              clock_->now().time_since_epoch())
                               .count();
         row.console_user = caller.principal;
         row.transport = "admin";
@@ -2059,7 +2079,7 @@ http::BeastResponse AdminCommandEndpoints::runExportResultRoute(
         }
         storage::AdminAuditRecord row;
         row.occurred_at = std::chrono::duration_cast<std::chrono::seconds>(
-                              clock_.now().time_since_epoch())
+                              clock_->now().time_since_epoch())
                               .count();
         row.console_user = caller.principal;
         row.transport = "admin";
@@ -2109,7 +2129,7 @@ http::BeastResponse AdminCommandEndpoints::runExportResultRoute(
     request.command = "job.get";
     request.args_json = args.str();
     const commands::CommandResponse response =
-        registry_.execute(caller, request);
+        registry_->execute(caller, request);
 
     if (!response.ok) {
         // The record was evicted from the runner while still in the registry:
@@ -2242,7 +2262,7 @@ bool AdminCommandEndpoints::writeTerminalExportAudit(
 
     storage::AdminAuditRecord row;
     row.occurred_at = std::chrono::duration_cast<std::chrono::seconds>(
-                          clock_.now().time_since_epoch())
+                          clock_->now().time_since_epoch())
                           .count();
     row.console_user = caller.principal;
     row.transport = "admin";
@@ -2300,7 +2320,7 @@ void AdminCommandEndpoints::recordIdentityRead(
     }
     storage::AdminAuditRecord row;
     row.occurred_at = std::chrono::duration_cast<std::chrono::seconds>(
-                          clock_.now().time_since_epoch())
+                          clock_->now().time_since_epoch())
                           .count();
     row.console_user = caller.principal;
     row.transport = "admin";

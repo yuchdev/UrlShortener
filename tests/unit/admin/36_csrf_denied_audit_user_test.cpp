@@ -1,5 +1,6 @@
 #define BOOST_TEST_MODULE csrf_denied_audit_user_test
 #include <chrono>
+#include <memory>
 #include <optional>
 #include <string>
 
@@ -77,10 +78,12 @@ struct Env
     SystemClock clock;
     InMemoryRateLimiter limiter {clock};
     AdminConfig admin;
-    AdminAuthService svc {broker, limiter, 0, 60};
     url_shortener::storage::inmemory::InMemoryAdminAuditRepository auditRepo;
-    PersistentAuditSink sink {
-        auditRepo, url_shortener::observability::Logger("admin_audit_test")};
+    std::shared_ptr<PersistentAuditSink> sink =
+        std::make_shared<PersistentAuditSink>(
+            auditRepo, url_shortener::observability::Logger("admin_audit_test"));
+    std::shared_ptr<AdminAuthService> svc =
+        std::make_shared<AdminAuthService>(broker, limiter, 0, 60);
 
     Env()
     {

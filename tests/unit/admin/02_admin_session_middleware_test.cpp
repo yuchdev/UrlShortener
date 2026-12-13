@@ -1,5 +1,6 @@
 #define BOOST_TEST_MODULE admin_session_middleware_test
 #include <chrono>
+#include <memory>
 #include <optional>
 #include <string>
 
@@ -74,7 +75,8 @@ struct Env
     SystemClock clock;
     InMemoryRateLimiter limiter {clock};
     AdminConfig admin;
-    AdminAuthService svc {broker, limiter, 100, 60};
+    std::shared_ptr<AdminAuthService> svc =
+        std::make_shared<AdminAuthService>(broker, limiter, 100, 60);
 
     Env()
     {
@@ -96,7 +98,7 @@ struct Env
 
     std::string sessionIdFor(const std::string& token)
     {
-        return svc.introspect(token).session_id;
+        return svc->introspect(token).session_id;
     }
 };
 
@@ -169,7 +171,7 @@ void set_created(Env& env, const std::string& sid, long long epoch)
 }
 long long last_used_of(Env& env, const std::string& token)
 {
-    return env.svc.introspect(token).last_used_at_epoch;
+    return env.svc->introspect(token).last_used_at_epoch;
 }
 std::chrono::system_clock::time_point tp(long long epoch)
 {
@@ -189,7 +191,7 @@ BOOST_AUTO_TEST_CASE(idle_boundary_is_inclusive_then_expires)
     env.admin.session_idle_seconds = 1800;
 
     // Exactly at the limit (delta == window): authorized.
-    ManualClock clock_at_limit(tp(t0 + 1800));
+    auto clock_at_limit = std::make_shared<ManualClock>(tp(t0 + 1800));
     AdminSessionMiddleware mw_ok(env.svc, env.admin, clock_at_limit);
     auto req =
         makeReq(bhttp::verb::get, "/admin/api/v1/auth/me", "127.0.0.1:9000");
@@ -198,7 +200,7 @@ BOOST_AUTO_TEST_CASE(idle_boundary_is_inclusive_then_expires)
 
     // One second past: rejected (re-fetch last_used since the OK bumped it).
     set_last_used(env, sid, t0);
-    ManualClock clock_past(tp(t0 + 1801));
+    auto clock_past = std::make_shared<ManualClock>(tp(t0 + 1801));
     AdminSessionMiddleware mw_exp(env.svc, env.admin, clock_past);
     const AdminAuthDecision d = mw_exp.authorize(req, std::nullopt, false);
     BOOST_TEST(!d.authorized);
@@ -218,7 +220,8 @@ BOOST_AUTO_TEST_CASE(absolute_expiry_is_enforced_with_manual_clock)
     env.admin.session_idle_seconds = 1800;
     env.admin.session_absolute_seconds = 28800;
 
-    ManualClock clock(tp(t0 + 28'801));  // one past the absolute window
+    // One past the absolute window.
+    auto clock = std::make_shared<ManualClock>(tp(t0 + 28'801));
     AdminSessionMiddleware mw(env.svc, env.admin, clock);
     auto req =
         makeReq(bhttp::verb::get, "/admin/api/v1/auth/me", "127.0.0.1:9000");
@@ -239,7 +242,7 @@ BOOST_AUTO_TEST_CASE(authorized_bumps_last_used_rejected_does_not)
 
     // Authorized: within idle window -> touch() bumps last_used to real now.
     set_last_used(env, sid, t0);
-    ManualClock clock_ok(tp(t0 + 10));
+    auto clock_ok = std::make_shared<ManualClock>(tp(t0 + 10));
     AdminSessionMiddleware mw_ok(env.svc, env.admin, clock_ok);
     auto req =
         makeReq(bhttp::verb::get, "/admin/api/v1/auth/me", "127.0.0.1:9000");
@@ -249,7 +252,7 @@ BOOST_AUTO_TEST_CASE(authorized_bumps_last_used_rejected_does_not)
 
     // Rejected (idle): last_used must stay at the backdated value.
     set_last_used(env, sid, t0);
-    ManualClock clock_exp(tp(t0 + 5000));
+    auto clock_exp = std::make_shared<ManualClock>(tp(t0 + 5000));
     AdminSessionMiddleware mw_exp(env.svc, env.admin, clock_exp);
     BOOST_REQUIRE(!mw_exp.authorize(req, std::nullopt, false).authorized);
     BOOST_TEST(last_used_of(env, token) == t0);  // not bumped
@@ -313,11 +316,11 @@ BOOST_AUTO_TEST_CASE(login_is_exempt_from_session_gate)
     url_shortener::app::LinkBackendHandle backend;
     url_shortener::composition::CommandRuntimeOptions opts;
     opts.admin = url_shortener::admin::AdminRuntimeServices {&env.broker};
-    auto runtime = url_shortener::composition::build_command_runtime(
-        config, backend, opts);
+    auto runtime = std::make_shared<url_shortener::composition::CommandRuntime>(
+        url_shortener::composition::build_command_runtime(config, backend, opts));
     url_shortener::admin::AdminRouter router =
         url_shortener::admin::AdminRouterBuilder::buildAdminRouter(
-            env.svc, *runtime.registry, env.admin);
+            env.svc, url_shortener::composition::shareRegistry(runtime), env.admin);
 
     // Anonymous login with valid creds -> 200 (not gated).
     bhttp::request<bhttp::string_body> login {

@@ -144,6 +144,92 @@ startup. Admin TLS is not implemented. See
 [`docs/admin-console/security-and-privacy.md`](docs/admin-console/security-and-privacy.md)
 for the security model.
 
+#### 3.2.1 Admin listener ownership
+
+The admin listener's object graph is lifetime-safe by construction. Two mechanisms
+work together. Neither relies on the order of locals in `main.cpp` or in test fixtures.
+
+**1. One owner: `admin::AdminStack`** (`include/url_shortener/admin/core/admin_stack.hpp`).
+`main` holds a single `std::unique_ptr<admin::AdminStack>`, created by
+`AdminStack::create(config, backend, admin_store)` and started with `run()`. The
+class can't be copied or moved, and its constructor is private. It declares its
+members in dependency order, so destruction runs from the listener down to the store:
+
+```
+AdminAuthStore (shared with main's tracking pipeline)
+  └─ SqlAdminAuditRepository ─ PersistentAuditSink (shared_ptr)
+  └─ UserCredentials / AuthSession / AuthAuditLog repositories
+  └─ PasswordHasher, TokenGenerator ─ AuthBrokerService
+  └─ IClock (shared_ptr) ─ login IRateLimiter
+  └─ admin-analytics / visitor / fingerprint / ip repositories
+  └─ UserManagementService
+  └─ composition::CommandRuntime (shared_ptr)
+  └─ admin::AdminAuthService (shared_ptr)
+  └─ AdminHttpServer ─ AdminRouter        <- declared last, destroyed first
+```
+
+`~AdminStack` calls `AdminHttpServer::stop()` first. This joins the admin thread
+before any member it touches is destroyed. The order is written down in exactly
+one small class. Nothing outside it can reorder, reset, or keep a single member alive.
+
+**2. Shared ownership in the HTTP layer.** `AdminSessionMiddleware`,
+`AdminAuthEndpoints`, and `AdminCommandEndpoints` (and so `AdminRouter`) hold
+their collaborators by `std::shared_ptr` instead of by reference:
+
+| Component | Co-owns |
+|---|---|
+| `AdminSessionMiddleware` | `AdminAuthService`, `const IClock`, optional `PersistentAuditSink` |
+| `AdminAuthEndpoints` | `AdminAuthService`, `CommandRegistry` |
+| `AdminCommandEndpoints` | `CommandRegistry`, `const IClock`, optional `PersistentAuditSink` |
+| `AdminAuthService` | optional `PersistentAuditSink` |
+
+- Every constructor, and `AdminRouterBuilder::buildAdminRouter`, throws
+  `std::invalid_argument` on a null required handle. A wiring mistake therefore
+  fails at startup, not later as a use-after-free.
+- The registry handle comes from `composition::shareRegistry(runtime)`. This is an
+  aliasing `shared_ptr` that points at the registry but owns the **whole**
+  `CommandRuntime`. The registry's handlers borrow the runtime's other members
+  (link service, lister, table catalog, analytics service), so keeping only the
+  registry alive would not be enough.
+- The default clock is `admin::defaultAdminClockPtr()`, a non-deleting handle over
+  the program-lifetime static `SystemClock`. Tests inject
+  `std::make_shared<ManualClock>(...)`.
+- `AdminRouter` is **move-only**: copying is deleted, and it moves into
+  `AdminHttpServer`. A router can't be duplicated by accident.
+
+**What stays borrowed, and why that is safe.** `AdminAuthService` still takes
+`AuthBrokerService&` and the login `IRateLimiter&`, and `CommandRuntime` handlers
+take raw pointers to the stack's repositories. Those objects are owned by the
+`AdminStack` and declared before their borrowers. The shared handles never leave
+the stack, because the router is owned by the server and the server by the stack.
+So no outside holder can keep a borrower alive past what it borrows.
+`AdminHttpServer` keeps borrowing `const ServerConfig&`, and `AdminStack` borrows
+the `ServerConfig` and `app::LinkBackendHandle`. All of these live for the whole process in `main`.
+
+**Rules for changes.**
+- Add new admin dependencies as `AdminStack` members, declared before the members
+  that use them.
+- Give new HTTP-layer collaborators to the router as `std::shared_ptr`, with a
+  null check.
+- Never hand out `shareRegistry` or service handles to objects outside the stack.
+- Retention jobs in `main` borrow `admin_stack->auditRepository()` and
+  `auditSink()`. They are declared after `admin_stack`, so they are destroyed first.
+
+Coverage:
+- `admin__92_admin_ownership_safety_test`: null rejection, move-only router,
+  `shareRegistry` lifetime, a router that keeps serving login and `me` after every
+  external handle is released, and no leaked ownership cycle. It also checks
+  that the service, middleware, command endpoints and router co-own their audit
+  sink and clock (including across a move), and that a null sink turns auditing off.
+- `admin__93_admin_auth_endpoints_test`: every `AdminAuthEndpoints` branch
+  (login Host/Content-Type gates, malformed or over-long input, 429, fail-closed
+  503, bad credentials, success cookie attributes; logout; `me` csrf injection,
+  fallback and 500).
+- `admin__90_admin_stack_test`: a real store and listener login and `me`
+  round-trip, null-store rejection, teardown in every order, injected-clock
+  ownership and idle expiry over TCP, deny auditing into the stack's repository,
+  bind failure on a busy port, and consistent accessors.
+
 ### 3.3 Request handling and route metadata
 
 `handleShortenerRequest()` dispatches through the application `Router`. `RouterBuilder`

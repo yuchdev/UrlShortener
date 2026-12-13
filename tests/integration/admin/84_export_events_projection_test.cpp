@@ -34,7 +34,7 @@ BOOST_AUTO_TEST_CASE(export_events_has_no_hash_and_matches_live_read)
     create_req.id = "c84";
     create_req.command = "link.create";
     create_req.args_json = create_args.str();
-    const commands::CommandResponse created = h.runtime.registry->execute(
+    const commands::CommandResponse created = h.runtime->registry->execute(
         ExportHarness::caller(ControlSet::Admin), create_req);
     BOOST_REQUIRE(created.ok);
 
@@ -74,7 +74,7 @@ BOOST_AUTO_TEST_CASE(export_events_has_no_hash_and_matches_live_read)
     req.id = "r1";
     req.command = "analytics.link_events";
     req.args_json = args.str();
-    const commands::CommandResponse live = h.runtime.registry->execute(
+    const commands::CommandResponse live = h.runtime->registry->execute(
         ExportHarness::caller(ControlSet::Admin), req);
     BOOST_REQUIRE(live.ok);
     BOOST_TEST(live.result_json.find("client_id_hash") == std::string::npos);

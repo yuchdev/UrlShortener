@@ -2,9 +2,12 @@
 
 #include <cctype>
 
+#include <memory>
 #include <optional>
+#include <stdexcept>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include <openssl/crypto.h>
@@ -179,13 +182,19 @@ std::optional<std::string> url_shortener::admin::decodeLoginStringField(std::str
     return commands::decode_json_string(member->raw);
 }
 
-AdminAuthEndpoints::AdminAuthEndpoints(AdminAuthService& auth,
-                                       commands::CommandRegistry& registry,
+AdminAuthEndpoints::AdminAuthEndpoints(std::shared_ptr<AdminAuthService> auth,
+                                       std::shared_ptr<url_shortener::commands::CommandRegistry> registry,
                                        const AdminConfig& admin)
-    : _auth(auth)
-    , _registry(registry)
+    : _auth(std::move(auth))
+    , _registry(std::move(registry))
     , _admin(admin)
 {
+    if (!_auth) {
+        throw std::invalid_argument("AdminAuthEndpoints: auth service is null");
+    }
+    if (!_registry) {
+        throw std::invalid_argument("AdminAuthEndpoints: command registry is null");
+    }
 }
 
 BeastResponse AdminAuthEndpoints::login(const BeastRequest& req,
@@ -258,7 +267,7 @@ BeastResponse AdminAuthEndpoints::login(const BeastRequest& req,
                                                    "not authenticated");
     }
 
-    const LoginOutcome outcome = _auth.login(peerLabel(peer), *username, *password);
+    const LoginOutcome outcome = _auth->login(peerLabel(peer), *username, *password);
     if (outcome.rate_limited) {
         return url_shortener::makeApiErrorResponse(req,
                                                    config,
@@ -319,7 +328,7 @@ BeastResponse AdminAuthEndpoints::logout(const http::BeastRequest& req,
     // The middleware already validated the session + CSRF (logout is a mutating
     // method) and handed us the raw token and the session caller. The service
     // records the `logout` audit event with a hashed peer (ADR 0004 §8).
-    _auth.logout(decision.raw_token, peerLabel(peer), decision.caller.principal);
+    _auth->logout(decision.raw_token, peerLabel(peer), decision.caller.principal);
     http::BeastResponse res = url_shortener::makeResponse(
         req, config, is_tls, url_shortener::toUnsigned(beast_http::status::no_content), "", "");
     res.set(beast_http::field::set_cookie, setCookieValue("", _admin, is_tls, /*clear=*/true));
@@ -339,7 +348,7 @@ BeastResponse AdminAuthEndpoints::me(const BeastRequest& req,
     request.id = requestIdFromRequest(req);
     request.command = "auth.me";
     request.args_json = "{}";
-    const commands::CommandResponse response = _registry.execute(decision.caller, request);
+    const commands::CommandResponse response = _registry->execute(decision.caller, request);
     if (!response.ok) {
         return url_shortener::makeApiErrorResponse(req,
                                                    config,

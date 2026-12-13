@@ -118,16 +118,19 @@ commands::CommandDescriptor listCmd()
 
 struct Fixture
 {
-    commands::CommandRegistry registry;
+    std::shared_ptr<commands::CommandRegistry> registry =
+        std::make_shared<commands::CommandRegistry>();
     ServerConfig config;
-    ManualClock clock {std::chrono::system_clock::from_time_t(1'700'000'000)};
+    std::shared_ptr<ManualClock> clock =
+        std::make_shared<ManualClock>(
+            std::chrono::system_clock::from_time_t(1'700'000'000));
     SpyCounters spy;
 
     Fixture()
     {
-        registry.add(detailCmd());
-        registry.add(eventsCmd());
-        registry.add(listCmd());
+        registry->add(detailCmd());
+        registry->add(eventsCmd());
+        registry->add(listCmd());
         g_spy = &spy;
     }
 

@@ -1,6 +1,7 @@
 #define BOOST_TEST_MODULE admin_transport_audit_test
 #include <chrono>
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <string>
 
@@ -76,10 +77,12 @@ struct Env
     SystemClock clock;
     InMemoryRateLimiter limiter {clock};
     AdminConfig admin;
-    AdminAuthService svc {broker, limiter, 100, 60};
     InMemoryAdminAuditRepository audit_repo;
-    PersistentAuditSink sink {audit_repo,
-                              url_shortener::observability::Logger("test")};
+    std::shared_ptr<PersistentAuditSink> sink =
+        std::make_shared<PersistentAuditSink>(
+            audit_repo, url_shortener::observability::Logger("test"));
+    std::shared_ptr<AdminAuthService> svc =
+        std::make_shared<AdminAuthService>(broker, limiter, 100, 60);
 
     Env()
     {
@@ -91,7 +94,7 @@ struct Env
         admin.port = 9000;
         admin.bind_address = "127.0.0.1";
         admin.session_idle_seconds = 1800;
-        svc.setAuditTrail(sink, "test-salt");
+        svc->setAuditTrail(sink, "test-salt");
     }
 
     std::string login()
@@ -150,7 +153,7 @@ BOOST_AUTO_TEST_CASE(logout_writes_a_logout_row_with_hashed_peer)
 {
     Env env;
     const std::string token = env.login();
-    env.svc.logout(token, "127.0.0.1", "alice");
+    env.svc->logout(token, "127.0.0.1", "alice");
 
     AdminAuditQuery q;
     q.action = "logout";
@@ -245,10 +248,10 @@ BOOST_AUTO_TEST_CASE(login_throttle_backend_error_fails_closed_uniformly)
 BOOST_AUTO_TEST_CASE(in_memory_limiter_never_trips_the_busy_path)
 {
     Env env;  // env.svc uses an InMemoryRateLimiter
-    const auto wrong = env.svc.login("10.0.0.8", "alice", "nope");
+    const auto wrong = env.svc->login("10.0.0.8", "alice", "nope");
     BOOST_TEST(!wrong.busy);
     BOOST_TEST(!wrong.ok);
-    const auto ok = env.svc.login("10.0.0.8", "alice", "secret");
+    const auto ok = env.svc->login("10.0.0.8", "alice", "secret");
     BOOST_TEST(!ok.busy);
     BOOST_TEST(ok.ok);
     BOOST_TEST(!ok.raw_token.empty());

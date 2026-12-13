@@ -141,33 +141,34 @@ class PersistentAuditSink;
  * route's declared `path_param_arg` and can never be overridden by a query or
  * body member of the same name (that collision is rejected).
  *
- * Lifetime: borrows the `CommandRegistry` by reference for its whole lifetime;
- * it must outlive this object. The injected clock (used by the owned limiter)
- * must also outlive this object. Owns its translator, route table and rate
- * limiter. Move-constructible so it can be composed into @ref AdminRouter.
+ * Lifetime: **co-owns** the `CommandRegistry`, the clock and the optional audit
+ * sink through `std::shared_ptr`, so none can be destroyed while this object is
+ * alive. The clock member is declared before the owned limiters that borrow it,
+ * so it is released after them. Owns its translator, route table and rate
+ * limiters. Move-constructible so it can be composed into @ref AdminRouter.
  */
 class AdminCommandEndpoints
 {
 public:
     /**
-     * @brief Stores the registry reference, builds the owned read and mutation
+     * @brief Co-owns the registry, builds the owned read and mutation
      * rate limiters over @p clock, and registers the built-in routes for this
      * milestone: `GET /admin/api/v1/url-pairs` -> `link.list`,
      * `GET /admin/api/v1/analytics/overview` -> `analytics.overview`,
      * `GET /admin/api/v1/url-pairs/{slug}` -> `link.get` (template object), and
      * `PATCH /admin/api/v1/url-pairs/{slug}` -> `link.update` (mutation).
-     * @param registry The one command registry (admin runtime); must outlive
-     * this object.
+     * @param registry The one command registry (admin runtime); co-owned, must
+     * be non-null.
      * @param admin The admin config; the read/mutation rate-limit/window values
      * are copied. Not retained by reference.
      * @param clock Clock the owned rate limiters use for their fixed windows;
-     * must outlive this object. Inject a `ManualClock` to drive the windows
-     * deterministically in tests.
+     * co-owned, must be non-null. Inject a shared `ManualClock` to drive the
+     * windows deterministically in tests.
      * @param audit_sink Sink used to write the bounded `audit.read`
      * audit-of-audit row for the `GET /admin/api/v1/audit-log` route (T-198)
      * and the bounded values-free identity read-audit rows (T-174); may be
-     * `nullptr` (then no audit row is written, e.g. in unit tests). Not owned;
-     * must outlive this object when non-null.
+     * null (then no audit row is written, e.g. in unit tests). Co-owned when
+     * set.
      * @param ip_hash_salt HMAC salt used to hash the peer address into the
      * `source_ip_hash` of an identity read-audit / audit-of-audit row (Task
      * 05.0, T-174). The **same** salt and the **same** mechanism
@@ -176,11 +177,12 @@ public:
      * derived hash (not the raw peer) is all that is ever stored. Empty
      * disables the hash (the row then carries no `source_ip_hash`, e.g. in unit
      * tests); copied, not retained by reference.
+     * @throws std::invalid_argument when @p registry or @p clock is null.
      */
-    AdminCommandEndpoints(commands::CommandRegistry& registry,
+    AdminCommandEndpoints(std::shared_ptr<commands::CommandRegistry> registry,
                           const AdminConfig& admin,
-                          const IClock& clock,
-                          PersistentAuditSink* audit_sink = nullptr,
+                          std::shared_ptr<const IClock> clock,
+                          std::shared_ptr<PersistentAuditSink> audit_sink = nullptr,
                           std::string ip_hash_salt = {});
 
     /**
@@ -664,8 +666,14 @@ private:
                             const std::string& source_ip_hash,
                             bool ok) const;
 
-    ///< The one command registry (admin runtime); not owned, must outlive this.
-    commands::CommandRegistry& registry_;
+    ///< The one command registry (admin runtime); co-owned, never null.
+    std::shared_ptr<commands::CommandRegistry> registry_;
+
+    ///< Clock used by the owned limiters and to compute the `Retry-After`
+    ///< seconds from a rate-limit decision's `reset_at`; co-owned, never null.
+    ///< Declared before every limiter that borrows it so it is destroyed after
+    ///< them.
+    std::shared_ptr<const IClock> clock_;
 
     ///< Stateless query<->args translator.
     AdminQueryTranslator translator_;
@@ -703,11 +711,6 @@ private:
     ///< fixed-window, memory-bounded, internally synchronised.
     std::unique_ptr<IRateLimiter> mutation_limiter_;
 
-    ///< Clock used to compute the `Retry-After` seconds from a rate-limit
-    ///< decision's `reset_at`; borrowed, must outlive this object (the same
-    ///< clock the limiter uses).
-    const IClock& clock_;
-
     ///< Per-session admin-read-route request limit (list and object routes)
     ///< within @ref list_rate_window_seconds_; a value of `0` disables the
     ///< throttle. Sourced from `--admin-list-rate-limit` (name retained).
@@ -743,10 +746,10 @@ private:
     std::uint32_t identity_rate_window_seconds_;
 
     ///< Sink for the bounded `audit.read` audit-of-audit row written by the
-    ///< `GET /admin/api/v1/audit-log` route (T-198). Not owned; may be null (no
+    ///< `GET /admin/api/v1/audit-log` route (T-198). Co-owned; may be null (no
     ///< audit-of-audit row is written then). Reached only from the admin
     ///< thread.
-    PersistentAuditSink* audit_sink_;
+    std::shared_ptr<PersistentAuditSink> audit_sink_;
 
     ///< HMAC salt used to hash the peer address into an identity read-audit /
     ///< audit-of-audit row's `source_ip_hash` (Task 05.0, T-174), via the same

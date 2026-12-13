@@ -1,5 +1,6 @@
 #define BOOST_TEST_MODULE admin_mutation_budget_semantics_test
 #include <chrono>
+#include <memory>
 #include <optional>
 #include <string>
 
@@ -88,14 +89,17 @@ commands::CommandDescriptor readCmd()
 
 struct Fixture
 {
-    commands::CommandRegistry registry;
+    std::shared_ptr<commands::CommandRegistry> registry =
+        std::make_shared<commands::CommandRegistry>();
     ServerConfig config;
-    ManualClock clock {std::chrono::system_clock::from_time_t(1'700'000'000)};
+    std::shared_ptr<ManualClock> clock =
+        std::make_shared<ManualClock>(
+            std::chrono::system_clock::from_time_t(1'700'000'000));
 
     Fixture()
     {
-        registry.add(updateCmd());
-        registry.add(readCmd());
+        registry->add(updateCmd());
+        registry->add(readCmd());
     }
 
     AdminCommandEndpoints build()
@@ -208,7 +212,7 @@ BOOST_AUTO_TEST_CASE(window_resets_after_elapsing)
     BOOST_REQUIRE_EQUAL(
         ep.dispatch(r2, f.config, false, admin, "s1")->result_int(), 429);
     // Advance past the window; the budget refills.
-    f.clock.advance(std::chrono::seconds(61));
+    f.clock->advance(std::chrono::seconds(61));
     auto r3 = f.patch("abc");
     BOOST_REQUIRE_EQUAL(
         ep.dispatch(r3, f.config, false, admin, "s1")->result_int(), 200);

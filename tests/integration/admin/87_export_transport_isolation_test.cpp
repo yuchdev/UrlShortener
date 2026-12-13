@@ -56,7 +56,7 @@ BOOST_AUTO_TEST_CASE(export_commands_present_in_admin_runtime)
 {
     ExportHarness h;
     const auto analytics = runCommand(
-        h.runtime,
+        *h.runtime,
         "export.analytics",
         "{\"format\":\"csv\",\"from\":1700000000,\"to\":1700003600}");
     // Registered: it is accepted as a job (or at worst a validation error), but
@@ -65,7 +65,7 @@ BOOST_AUTO_TEST_CASE(export_commands_present_in_admin_runtime)
         (analytics.error.code != commands::CommandErrorCode::unknown_command));
 
     const auto events = runCommand(
-        h.runtime,
+        *h.runtime,
         "export.events",
         "{\"format\":\"csv\",\"from\":1700000000,\"to\":1700003600}");
     BOOST_TEST(

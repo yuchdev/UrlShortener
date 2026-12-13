@@ -1,5 +1,6 @@
 #pragma once
 
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -81,19 +82,27 @@ std::optional<std::string> decodeLoginStringField(std::string_view body,
  * registry command (carries no secret), executed here as the session caller and
  * augmented with the derived `csrf_token`.
  *
- * Lifetime: borrows the auth service and command registry by reference for its
- * whole lifetime; both must outlive this object. Copies the admin config.
+ * Lifetime: **co-owns** the auth service and the command registry through
+ * `std::shared_ptr`, so neither can be destroyed while this object (or the
+ * router holding it) is alive; there is no external "must outlive" contract.
+ * Copies the admin config.
  */
 class AdminAuthEndpoints
 {
 public:
     /**
-     * @brief Stores references to collaborators and copies the admin config.
-     * @param auth The transport-auth service; must outlive this object.
-     * @param registry The one command registry (for `auth.me`); must outlive this object.
+     * @brief Takes shared ownership of the collaborators and copies the admin
+     * config.
+     * @param auth The transport-auth service; co-owned, must be non-null.
+     * @param registry The one command registry (for `auth.me`); co-owned, must
+     * be non-null. Pass a handle that keeps the registry's owning runtime
+     * alive (see `composition::shareRegistry`).
      * @param admin The admin config (cookie attributes, csrf key); copied.
+     * @throws std::invalid_argument when @p auth or @p registry is null.
      */
-    AdminAuthEndpoints(AdminAuthService& auth, commands::CommandRegistry& registry, const AdminConfig& admin);
+    AdminAuthEndpoints(std::shared_ptr<AdminAuthService> auth,
+                       std::shared_ptr<commands::CommandRegistry> registry,
+                       const AdminConfig& admin);
 
     /**
      * @brief `POST /admin/api/v1/auth/login` (session-exempt).
@@ -130,7 +139,7 @@ public:
      * @param decision The authorized middleware decision (carries the raw token
      * and the session caller's username).
      * @param peer The TCP peer, used only for the audit `source_ip_hash`
-     * (HMAC'd, never stored raw); never an authorization input.
+     * HMAC (Hash-based Message Authentication Code), never stored raw; never an authorization input.
      * @return A `204` response clearing the cookie.
      */
     [[nodiscard]] http::BeastResponse logout(const http::BeastRequest& req,
@@ -158,11 +167,11 @@ public:
                                          const AdminAuthDecision& decision) const;
 
 private:
-    ///< Transport-auth service; not owned, must outlive this object.
-    AdminAuthService& _auth;
+    ///< Transport-auth service; co-owned, never null.
+    std::shared_ptr<AdminAuthService> _auth;
 
-    ///< The one command registry (for `auth.me`); not owned.
-    commands::CommandRegistry& _registry;
+    ///< The one command registry (for `auth.me`); co-owned, never null.
+    std::shared_ptr<commands::CommandRegistry> _registry;
 
     ///< Admin config (cookie attributes, csrf key); copied.
     AdminConfig _admin;

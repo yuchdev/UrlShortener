@@ -132,16 +132,18 @@ http::BeastResponse AdminRouter::dispatch(
 }
 
 AdminRouter AdminRouterBuilder::buildAdminRouter(
-    AdminAuthService& auth,
-    commands::CommandRegistry& registry,
+    std::shared_ptr<AdminAuthService> auth,
+    std::shared_ptr<commands::CommandRegistry> registry,
     const AdminConfig& admin,
-    PersistentAuditSink* audit_sink,
+    std::shared_ptr<PersistentAuditSink> audit_sink,
     const std::string& ip_hash_salt,
-    const IClock& clock)
+    std::shared_ptr<const IClock> clock)
 {
+    // Each component validates its own non-null contract (throws
+    // std::invalid_argument), so a null handle fails here, at composition.
     AdminSessionMiddleware middleware(auth, admin, clock);
-    if (audit_sink != nullptr) {
-        middleware.setAuditTrail(*audit_sink, ip_hash_salt);
+    if (audit_sink) {
+        middleware.setAuditTrail(audit_sink, ip_hash_salt);
     }
     return AdminRouter(
         std::move(middleware),

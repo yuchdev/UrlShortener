@@ -108,10 +108,11 @@ struct Harness
     InMemoryRateLimiter limiter {clock};
     ServerConfig config;
     app::LinkBackendHandle backend;
-    admin::AdminAuthService svc {broker, limiter, 1000, 60};
+    std::shared_ptr<admin::AdminAuthService> svc =
+        std::make_shared<admin::AdminAuthService>(broker, limiter, 1000, 60);
     InMemoryAdminAuditRepository audit_repo;
     std::shared_ptr<admin::PersistentAuditSink> sink;
-    composition::CommandRuntime runtime;
+    std::shared_ptr<composition::CommandRuntime> runtime;
     std::optional<admin::AdminRouter> router;
 
     Harness()
@@ -133,9 +134,14 @@ struct Harness
         composition::CommandRuntimeOptions opts;
         opts.admin = admin::AdminRuntimeServices {&broker};
         opts.audit_sink = sink;
-        runtime = composition::build_command_runtime(config, backend, opts);
+        runtime = std::make_shared<composition::CommandRuntime>(
+            composition::build_command_runtime(config, backend, opts));
         router.emplace(admin::AdminRouterBuilder::buildAdminRouter(
-            svc, *runtime.registry, config.admin, sink.get(), "test-salt"));
+            svc,
+            composition::shareRegistry(runtime),
+            config.admin,
+            sink,
+            "test-salt"));
     }
 
     void createLink(const std::string& slug, const std::string& url)
@@ -152,7 +158,7 @@ struct Harness
         req.id = "setup";
         req.command = "link.create";
         req.args_json = args.str();
-        BOOST_REQUIRE(runtime.registry->execute(caller, req).ok);
+        BOOST_REQUIRE(runtime->registry->execute(caller, req).ok);
     }
 
     void deleteLink(const std::string& slug)
@@ -168,7 +174,7 @@ struct Harness
         req.id = "del";
         req.command = "link.delete";
         req.args_json = args.str();
-        BOOST_REQUIRE(runtime.registry->execute(caller, req).ok);
+        BOOST_REQUIRE(runtime->registry->execute(caller, req).ok);
     }
 
     bhttp::response<bhttp::string_body> dispatch(

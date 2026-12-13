@@ -1,5 +1,6 @@
 #pragma once
 
+#include <memory>
 #include <optional>
 #include <string>
 
@@ -59,10 +60,13 @@ void decorateAdminApiResponse(http::BeastResponse& res);
  * plus the routes later tasks register), else `404` -> `/admin` + `/admin/...`
  * static SPA -> `404` terminal.
  *
- * Lifetime: owns its middleware/endpoints/static-handler by value; each borrows
- * the `AdminAuthService` and `CommandRegistry` by reference, which must outlive
- * this router. Movable (no member captures `this`), so it can be handed to
- * @ref AdminHttpServer by value.
+ * Lifetime: owns its middleware/endpoints/static-handler by value; each of them
+ * **co-owns** (`std::shared_ptr`) the `AdminAuthService`, `CommandRegistry`,
+ * clock and audit sink it uses, so the router keeps its whole dependency graph
+ * alive and can never dangle regardless of how the caller orders its own
+ * handles. Move-only (copying is deleted, so no stray copy can extend or split
+ * the graph unnoticed); movable because no member captures `this`, so it can be
+ * handed to @ref AdminHttpServer by value.
  */
 class AdminRouter
 {
@@ -82,6 +86,13 @@ public:
                 AdminCommandEndpoints command_endpoints,
                 AdminStaticAssetsHandler static_assets,
                 const AdminConfig& admin);
+
+    /// @brief Move-only: copying is deleted, moving is defaulted.
+    AdminRouter(const AdminRouter&) = delete;
+    AdminRouter& operator=(const AdminRouter&) = delete;
+    AdminRouter(AdminRouter&&) = default;
+    AdminRouter& operator=(AdminRouter&&) = default;
+    ~AdminRouter() = default;
 
     /**
      * @brief Dispatches one admin request to the first matching handler.
@@ -124,29 +135,33 @@ public:
     /**
      * @brief Constructs an @ref AdminRouter wiring the session middleware, auth
      * endpoints, and static handler.
-     * @param auth The transport-auth service; must outlive the router.
-     * @param registry The one command registry (for `auth.me`); must outlive
-     * the router.
+     * @param auth The transport-auth service; co-owned by the router, must be
+     * non-null.
+     * @param registry The one command registry; co-owned by the router, must
+     * be non-null. Use `composition::shareRegistry` so the handle keeps the
+     * registry's owning `CommandRuntime` alive too.
      * @param admin The admin config (csrf key, idle/absolute windows, assets
      * dir, bind address/port); copied into the components.
      * @param audit_sink Optional persistent audit sink; when non-null the
      * session middleware records rate-bounded `permission_denied` rows for
-     * refused requests (ADR 0004 §8, R16). Not owned; must outlive the router.
+     * refused requests (ADR 0004 §8, R16). Co-owned when set.
      * @param ip_hash_salt HMAC salt for the audit `source_ip_hash`; a secret,
      * never logged. Ignored when @p audit_sink is null or empty.
      * @param clock The clock the session middleware uses for idle/absolute
      * expiry "now" (threat model T-130); defaults to the process-wide
-     * `SystemClock` via @ref defaultAdminClock. Inject a `ManualClock` to drive
-     * expiry deterministically through the full router in tests. Must outlive
-     * the returned router.
+     * `SystemClock` via @ref defaultAdminClockPtr. Inject a shared
+     * `ManualClock` to drive expiry deterministically through the full router
+     * in tests. Co-owned, must be non-null.
      * @return A ready @ref AdminRouter.
+     * @throws std::invalid_argument when @p auth, @p registry or @p clock is
+     * null.
      */
-    static AdminRouter buildAdminRouter(AdminAuthService& auth,
-                                        commands::CommandRegistry& registry,
+    static AdminRouter buildAdminRouter(std::shared_ptr<AdminAuthService> auth,
+                                        std::shared_ptr<commands::CommandRegistry> registry,
                                         const AdminConfig& admin,
-                                        PersistentAuditSink* audit_sink = nullptr,
+                                        std::shared_ptr<PersistentAuditSink> audit_sink = nullptr,
                                         const std::string& ip_hash_salt = {},
-                                        const IClock& clock = defaultAdminClock());
+                                        std::shared_ptr<const IClock> clock = defaultAdminClockPtr());
 };
 
 }  // namespace admin

@@ -84,10 +84,12 @@ struct Harness
     ServerConfig config;
     app::LinkBackendHandle backend;
     storage::inmemory::InMemoryAdminAuditRepository auditRepo;
-    admin::PersistentAuditSink sink {auditRepo,
-                                     observability::Logger("admin_audit_test")};
-    admin::AdminAuthService svc {broker, limiter, 0, 60};
-    composition::CommandRuntime runtime;
+    std::shared_ptr<admin::PersistentAuditSink> sink =
+        std::make_shared<admin::PersistentAuditSink>(
+            auditRepo, observability::Logger("admin_audit_test"));
+    std::shared_ptr<admin::AdminAuthService> svc =
+        std::make_shared<admin::AdminAuthService>(broker, limiter, 0, 60);
+    std::shared_ptr<composition::CommandRuntime> runtime;
     std::optional<admin::AdminRouter> router;
 
     Harness()
@@ -98,13 +100,14 @@ struct Harness
         config.admin.bind_address = "127.0.0.1";
         // Record transport auth events (login.failure) into the trail; a
         // non-empty salt is used only for the peer hash, never the password.
-        svc.setAuditTrail(sink, "login-salt-test");
+        svc->setAuditTrail(sink, "login-salt-test");
 
         composition::CommandRuntimeOptions opts;
         opts.admin = admin::AdminRuntimeServices {&broker};
-        runtime = composition::build_command_runtime(config, backend, opts);
+        runtime = std::make_shared<composition::CommandRuntime>(
+            composition::build_command_runtime(config, backend, opts));
         router.emplace(admin::AdminRouterBuilder::buildAdminRouter(
-            svc, *runtime.registry, config.admin));
+            svc, composition::shareRegistry(runtime), config.admin));
     }
 
     bhttp::response<bhttp::string_body> dispatch(

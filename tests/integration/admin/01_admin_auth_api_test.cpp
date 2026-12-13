@@ -96,8 +96,9 @@ struct Harness
     InMemoryRateLimiter limiter {clock};
     ServerConfig config;
     app::LinkBackendHandle backend;
-    admin::AdminAuthService svc {broker, limiter, 100, 60};
-    composition::CommandRuntime runtime;
+    std::shared_ptr<admin::AdminAuthService> svc =
+        std::make_shared<admin::AdminAuthService>(broker, limiter, 100, 60);
+    std::shared_ptr<composition::CommandRuntime> runtime;
     std::optional<admin::AdminRouter> router;
 
     Harness()
@@ -111,9 +112,10 @@ struct Harness
 
         composition::CommandRuntimeOptions opts;
         opts.admin = admin::AdminRuntimeServices {&broker};
-        runtime = composition::build_command_runtime(config, backend, opts);
+        runtime = std::make_shared<composition::CommandRuntime>(
+            composition::build_command_runtime(config, backend, opts));
         router.emplace(admin::AdminRouterBuilder::buildAdminRouter(
-            svc, *runtime.registry, config.admin));
+            svc, composition::shareRegistry(runtime), config.admin));
     }
 
     bhttp::response<bhttp::string_body> dispatch(
@@ -344,7 +346,7 @@ BOOST_AUTO_TEST_CASE(logout_requires_csrf)
     BOOST_TEST(h.dispatch(no_csrf).result_int() == 403);
 
     // With a valid CSRF token -> 204 and the cookie is cleared.
-    const std::string sid = h.svc.introspect(token).session_id;
+    const std::string sid = h.svc->introspect(token).session_id;
     const std::string csrf = admin::deriveCsrfToken(k_key, sid);
     auto ok = Harness::req(bhttp::verb::post, "/admin/api/v1/auth/logout");
     ok.set(bhttp::field::cookie, "admin_session=" + token);
@@ -409,7 +411,7 @@ BOOST_AUTO_TEST_CASE(router_enforces_idle_and_absolute_expiry_with_manual_clock)
     login.body() = "{\"username\":\"admin\",\"password\":\"secret\"}";
     login.prepare_payload();
     const std::string token = cookie_token(h.dispatch(login));
-    const std::string sid = h.svc.introspect(token).session_id;
+    const std::string sid = h.svc->introspect(token).session_id;
 
     h.config.admin.session_idle_seconds = 1800;
     h.config.admin.session_absolute_seconds = 28800;
@@ -420,9 +422,14 @@ BOOST_AUTO_TEST_CASE(router_enforces_idle_and_absolute_expiry_with_manual_clock)
     {
         const std::chrono::seconds secs(now_epoch);
         const std::chrono::system_clock::time_point now_tp(secs);
-        ManualClock clock(now_tp);
+        auto clock = std::make_shared<ManualClock>(now_tp);
         admin::AdminRouter router = admin::AdminRouterBuilder::buildAdminRouter(
-            h.svc, *h.runtime.registry, h.config.admin, nullptr, {}, clock);
+            h.svc,
+            composition::shareRegistry(h.runtime),
+            h.config.admin,
+            nullptr,
+            {},
+            clock);
         auto me = Harness::req(bhttp::verb::get, "/admin/api/v1/auth/me");
         me.set(bhttp::field::cookie, "admin_session=" + token);
         return router.dispatch(me, h.config, false, std::nullopt).result_int();
@@ -565,7 +572,7 @@ BOOST_AUTO_TEST_CASE(static_spa_is_host_gated)
     h.config.admin.assets_dir = dir.string();
     // Rebuild the router so the static handler points at the temp asset dir.
     admin::AdminRouter router = admin::AdminRouterBuilder::buildAdminRouter(
-        h.svc, *h.runtime.registry, h.config.admin);
+        h.svc, composition::shareRegistry(h.runtime), h.config.admin);
 
     auto good = Harness::req(bhttp::verb::get, "/admin/", "127.0.0.1:9000");
     BOOST_TEST(router.dispatch(good, h.config, false, std::nullopt).result_int()

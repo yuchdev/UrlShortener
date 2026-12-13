@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <string>
 #include <vector>
@@ -131,8 +132,10 @@ struct SessionView
  * results for the admin transport (ADR 0004 §2/§4).
  *
  * Lifetime: borrows @ref AuthBrokerService and the login @ref IRateLimiter by
- * reference for its whole lifetime; both must outlive this object. Neither is
- * owned.
+ * reference; in production both are owned by the same @ref AdminStack that
+ * owns this service, declared before it (so they are destroyed after it). The
+ * optional audit sink is co-owned (`std::shared_ptr`). Instances are held by
+ * `std::shared_ptr` so the HTTP layer can co-own the service.
  */
 class AdminAuthService
 {
@@ -160,12 +163,12 @@ public:
      * peer via @p ip_hash_salt, **never** the raw IP) through @p sink. Auditing
      * is best-effort: a write failure is counted inside the sink and never
      * fails the login.
-     * @param sink The persistent audit sink; not owned, must outlive this
-     * service.
+     * @param sink The persistent audit sink; co-owned. A null @p sink disables
+     * transport auditing.
      * @param ip_hash_salt HMAC salt for hashing the peer address; a secret
      * (never logged). Hashing is skipped when empty.
      */
-    void setAuditTrail(PersistentAuditSink& sink, std::string ip_hash_salt);
+    void setAuditTrail(std::shared_ptr<PersistentAuditSink> sink, std::string ip_hash_salt);
 
     /**
      * @brief Throttled login: `verifyPassword` + `createSession`.
@@ -236,9 +239,8 @@ private:
     ///< Fixed-window length in seconds for the login throttle.
     std::uint32_t login_rate_window_seconds_;
 
-    ///< Optional transport-audit sink; `nullptr` disables login auditing. Not
-    ///< owned; must outlive this service when set.
-    PersistentAuditSink* audit_sink_ = nullptr;
+    ///< Optional transport-audit sink; null disables login auditing. Co-owned.
+    std::shared_ptr<PersistentAuditSink> audit_sink_;
 
     ///< HMAC salt for hashing the peer into `source_ip_hash`; a secret, never
     ///< logged. Empty disables peer hashing (no `source_ip_hash` recorded).

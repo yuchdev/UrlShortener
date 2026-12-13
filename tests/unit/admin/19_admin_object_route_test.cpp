@@ -1,5 +1,6 @@
 #define BOOST_TEST_MODULE admin_object_route_test
 #include <chrono>
+#include <memory>
 #include <optional>
 #include <string>
 
@@ -119,15 +120,18 @@ admin::AdminObjectRoute route(const std::string& path, const std::string& cmd)
 
 struct Fixture
 {
-    commands::CommandRegistry registry;
+    std::shared_ptr<commands::CommandRegistry> registry =
+        std::make_shared<commands::CommandRegistry>();
     ServerConfig config;
-    ManualClock clock {std::chrono::system_clock::from_time_t(1'700'000'000)};
+    std::shared_ptr<ManualClock> clock =
+        std::make_shared<ManualClock>(
+            std::chrono::system_clock::from_time_t(1'700'000'000));
 
     Fixture()
     {
-        registry.add(objOk());
-        registry.add(objBad());
-        registry.add(objEcho());
+        registry->add(objOk());
+        registry->add(objBad());
+        registry->add(objEcho());
     }
 
     commands::CallerContext admin() const

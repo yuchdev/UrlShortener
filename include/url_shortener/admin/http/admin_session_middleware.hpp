@@ -1,5 +1,6 @@
 #pragma once
 
+#include <memory>
 #include <optional>
 #include <string>
 
@@ -23,6 +24,16 @@ class PersistentAuditSink;
  * lifetime).
  */
 IClock& defaultAdminClock();
+
+/**
+ * @brief The process-wide default clock as a shared handle.
+ *
+ * A non-deleting `std::shared_ptr` over @ref defaultAdminClock: the clock is a
+ * function-local static (program lifetime), so the handle never dangles and
+ * lets every admin component hold its clock uniformly by `shared_ptr`.
+ * @return A non-null, non-owning shared handle to the default `SystemClock`.
+ */
+std::shared_ptr<const IClock> defaultAdminClockPtr();
 
 /**
  * @brief The outcome of @ref AdminSessionMiddleware::authorize for one request.
@@ -85,24 +96,29 @@ struct AdminAuthDecision
  * miss -> `403 csrf_failed`). The resolved `control_set` comes **only** from
  * the session, never the peer, and `X-Forwarded-For` is never read (T-143/R15).
  *
- * Lifetime: borrows @ref AdminAuthService by reference for its whole lifetime;
- * it must outlive this object. Holds copies of the small config values it needs
- * so it does not depend on `ServerConfig` lifetime.
+ * Lifetime: **co-owns** its @ref AdminAuthService, clock and (optional) audit
+ * sink through `std::shared_ptr`, so none of them can be destroyed while this
+ * middleware (or the router that holds it) is alive — there is no external
+ * "must outlive" contract. Holds copies of the small config values it needs so
+ * it does not depend on `ServerConfig` lifetime.
  */
 class AdminSessionMiddleware
 {
 public:
     /**
-     * @brief Stores references to the auth service and clock and copies the
-     * relevant config.
-     * @param auth The transport-auth service; must outlive this object.
+     * @brief Takes shared ownership of the auth service and clock and copies
+     * the relevant config.
+     * @param auth The transport-auth service; co-owned, must be non-null.
      * @param admin The admin config block (csrf key, idle/absolute windows,
      * bind address/port); copied into the middleware.
      * @param clock The clock used for idle/absolute-expiry "now" (threat model
-     * T-130); defaults to a process-wide `SystemClock`. Inject a `ManualClock`
-     * in tests. Must outlive this object.
+     * T-130); defaults to the process-wide `SystemClock`. Inject a shared
+     * `ManualClock` in tests. Co-owned, must be non-null.
+     * @throws std::invalid_argument when @p auth or @p clock is null.
      */
-    AdminSessionMiddleware(AdminAuthService& auth, const AdminConfig& admin, const IClock& clock = defaultAdminClock());
+    AdminSessionMiddleware(std::shared_ptr<AdminAuthService> auth,
+                           const AdminConfig& admin,
+                           std::shared_ptr<const IClock> clock = defaultAdminClockPtr());
 
     /**
      * @brief Enables rate-bounded `permission_denied` auditing of refused
@@ -115,12 +131,12 @@ public:
      * (`source_ip_hash`, never the raw IP). Rows are bounded to at most one per
      * `(peer-hash, reason)` per login-rate window so an unauthenticated flood
      * cannot grow the table.
-     * @param sink The persistent audit sink; not owned, must outlive this
-     * object.
+     * @param sink The persistent audit sink; co-owned. A null @p sink disables
+     * deny auditing.
      * @param ip_hash_salt HMAC salt for the peer hash; a secret, never logged.
      * Hashing is skipped when empty.
      */
-    void setAuditTrail(PersistentAuditSink& sink, std::string ip_hash_salt);
+    void setAuditTrail(std::shared_ptr<PersistentAuditSink> sink, std::string ip_hash_salt);
 
     /**
      * @brief Authorizes one request, producing a caller or a short-circuit
@@ -153,18 +169,18 @@ public:
     static std::string sessionCookie(const http::BeastRequest& req);
 
 private:
-    ///< Transport-auth service; not owned, must outlive this object.
-    AdminAuthService& auth_;
+    ///< Transport-auth service; co-owned, never null.
+    std::shared_ptr<AdminAuthService> auth_;
 
     ///< The admin config (csrf key, idle/absolute windows, host/port); copied.
     AdminConfig admin_;
 
-    ///< Clock for idle/absolute "now"; not owned, must outlive this object.
-    const IClock& clock_;
+    ///< Clock for idle/absolute "now"; co-owned, never null.
+    std::shared_ptr<const IClock> clock_;
 
-    ///< Optional persistent audit sink for `permission_denied` rows; `nullptr`
-    ///< disables deny auditing. Not owned; must outlive this object when set.
-    PersistentAuditSink* audit_sink_ = nullptr;
+    ///< Optional persistent audit sink for `permission_denied` rows; null
+    ///< disables deny auditing. Co-owned when set.
+    std::shared_ptr<PersistentAuditSink> audit_sink_;
 
     ///< HMAC salt for the deny-row `source_ip_hash`; a secret, never logged.
     ///< Empty disables peer hashing.

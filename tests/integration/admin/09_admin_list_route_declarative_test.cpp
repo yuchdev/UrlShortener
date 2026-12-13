@@ -51,17 +51,19 @@ struct Harness
 {
     ServerConfig config;
     app::LinkBackendHandle backend;
-    SystemClock clock;
-    composition::CommandRuntime runtime;
+    std::shared_ptr<SystemClock> clock = std::make_shared<SystemClock>();
+    std::shared_ptr<composition::CommandRuntime> runtime;
     std::optional<admin::AdminCommandEndpoints> endpoints;
 
     Harness()
     {
         // Disable the per-session list throttle for this param-acceptance test.
         config.admin.admin_list_rate_limit = 0;
-        runtime = composition::build_command_runtime(
-            config, backend, composition::CommandRuntimeOptions {});
-        endpoints.emplace(*runtime.registry, config.admin, clock);
+        runtime = std::make_shared<composition::CommandRuntime>(
+            composition::build_command_runtime(
+                config, backend, composition::CommandRuntimeOptions {}));
+        endpoints.emplace(
+            composition::shareRegistry(runtime), config.admin, clock);
 
         // A second, non-url-pairs route with a DIFFERENT filter set: only
         // status and q are accepted, and short_code/target_domain are NOT
