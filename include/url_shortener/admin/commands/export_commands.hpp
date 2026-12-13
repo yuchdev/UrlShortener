@@ -10,6 +10,7 @@ namespace url_shortener
 {
 
 namespace analytics
+
 {
 class IClickEventRepository;
 }  // namespace analytics

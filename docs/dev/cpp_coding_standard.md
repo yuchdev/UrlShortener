@@ -149,6 +149,8 @@ Overall, every aspect of code formatting that could be automated should be autom
 
 In all of these IDEs, you can customize the formatting style used by clang-format by creating a `.clang-format` configuration file in your project directory or by specifying the style in the IDE settings. All IDEs support instant preview of the formatting changes that will be applied to your code.
 
+The project's `.clang-format` and `.clang-tidy`, and the project clang-tidy plugin, are explained setting by setting in [Clang tooling configuration](clang_tooling.md), which also lists the rules of this standard that no tool enforces.
+
 ### Naming
 
 #### Code Convention

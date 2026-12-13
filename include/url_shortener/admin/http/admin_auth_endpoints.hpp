@@ -90,8 +90,7 @@ public:
     /**
      * @brief Stores references to collaborators and copies the admin config.
      * @param auth The transport-auth service; must outlive this object.
-     * @param registry The one command registry (for `auth.me`); must outlive
-     * this object.
+     * @param registry The one command registry (for `auth.me`); must outlive this object.
      * @param admin The admin config (cookie attributes, csrf key); copied.
      */
     AdminAuthEndpoints(AdminAuthService& auth, commands::CommandRegistry& registry, const AdminConfig& admin);

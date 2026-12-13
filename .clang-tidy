@@ -1,5 +1,8 @@
 ---
 # Enable ALL the things! Except not really
+# Every check, option and setting below is explained in
+# docs/dev/clang_tooling.md; change both together (CTest
+# docs__07_clang_tooling_doc_matches_configs checks they match).
 # misc-non-private-member-variables-in-classes: the options don't do anything
 # modernize-use-trailing-return-type: the coding standard prefers leading return
 # types and allows trailing ones only where the leading form is illegible
@@ -8,6 +11,10 @@
 # google-global-names-in-headers
 # llvm-prefer-static-over-anonymous-namespace: the coding standard allows an
 # unnamed namespace (or static) for internal linkage
+# modernize-pass-by-value: const& constructor parameters copied into members
+# are kept; switching them to by-value + std::move is not required
+# bugprone-easily-swappable-parameters: adjacent parameters of similar type
+# (e.g. two std::string or two ints) are common and legitimate in this API
 # urlshortener-*: project checks from the plugin in tools/clang_tidy_plugin/,
 # enabled by "*" when clang-tidy runs through tools/clang_tidy.sh (which passes
 # --load). Without the plugin they are simply absent.
@@ -22,7 +29,9 @@ Checks: "*,\
   -misc-non-private-member-variables-in-classes,\
   -modernize-use-trailing-return-type,\
   -google-build-using-namespace,\
-  -llvm-prefer-static-over-anonymous-namespace"
+  -llvm-prefer-static-over-anonymous-namespace,\
+  -modernize-pass-by-value,\
+  -bugprone-easily-swappable-parameters"
 WarningsAsErrors: ''
 # -Wmissing-prototypes: with `using namespace X;` in a .cpp file, an unqualified
 # free-function definition silently defines a new global function instead of

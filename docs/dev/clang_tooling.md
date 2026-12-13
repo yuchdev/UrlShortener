@@ -55,7 +55,7 @@ Objective-C) and are kept from the Chromium base style.
 | `AllowShortEnumsOnASingleLine` | `false` | `enum { a, b }` is always expanded, one enumerator per line. | Room for per-enumerator Doxygen |
 | `AllowShortBlocksOnASingleLine` | `Empty` | Only empty blocks `{}` may stay on one line. | C++ Coding Standard, Formatting (closing brace on its own line) |
 | `AllowShortCaseLabelsOnASingleLine` | `false` | `case x: return y;` is always split. | C++ Coding Standard, Braces (switch example) |
-| `AllowShortFunctionsOnASingleLine` | `Inline` | Only functions defined inside a class body may be single-line. | Compact accessors; free functions always expanded |
+| `AllowShortFunctionsOnASingleLine` | `Inline` | Only functions defined inside a class body, and empty functions, may be single-line. | Compact accessors; free functions always expanded |
 | `AllowShortLambdasOnASingleLine` | `All` | Short lambdas may stay on one line. | C++ Coding Standard, Lambdas ("unless lambda is trivial") |
 | `AllowShortIfStatementsOnASingleLine` | `Never` | `if (x) y;` is never kept on one line. | C++ Coding Standard, Formatting (braces for all control statements) |
 | `AllowShortLoopsOnASingleLine` | `false` | `while (x) y;` is never kept on one line. | C++ Coding Standard, Formatting (braces for all control statements) |
@@ -230,6 +230,8 @@ and a later positive entry re-enables a check inside a disabled group.
 | `-modernize-use-trailing-return-type` | Disables: every function must use `auto f() -> T`. | C++ Coding Standard, Functions (leading return type preferred) |
 | `-google-build-using-namespace` | Disables: every `using namespace` is reported. | C++ Coding Standard, Namespaces (using-directives allowed in `.cpp`) |
 | `-llvm-prefer-static-over-anonymous-namespace` | Disables: anonymous namespaces reported in favour of `static`. | C++ Coding Standard, Namespaces (unnamed namespace allowed) |
+| `-modernize-pass-by-value` | Disables: a `const T&` constructor parameter copied into a member must become a by-value parameter with `std::move` (e.g. `AdminAuthEndpoints(…, const AdminConfig& admin) : _admin(admin)`). | `const&` parameters are the project convention; the by-value + `std::move` rewrite is optional, not required |
+| `-bugprone-easily-swappable-parameters` | Disables: "N adjacent parameters of similar type are easily swapped by mistake" for functions with neighbouring parameters of the same or convertible types (e.g. `(const std::string& username, const std::string& password)`). | Such signatures are common and legitimate here; wrapping each in a strong type or reordering is not required |
 
 ### Check options
 
@@ -238,7 +240,7 @@ Every `CheckOptions` entry. Options not listed use the clang-tidy default.
 <!-- table:clang-tidy-options -->
 | Option | Value | Effect | Reason |
 |---|---|---|---|
-| `bugprone-argument-comment.StrictMode` | `true` | `/*name=*/` argument comments must match the parameter name exactly (case-sensitive, no prefix match). | Correct argument comments |
+| `bugprone-argument-comment.StrictMode` | `true` | `/*name=*/` argument comments must match the parameter name exactly: case and leading/trailing underscores are not ignored. | Correct argument comments |
 | `bugprone-argument-comment.CommentBoolLiterals` | `true` | Bare `true`/`false` arguments must carry a `/*name=*/` comment. | Readable call sites; nudges towards two-value `enum class` parameters |
 | `bugprone-misplaced-widening-cast.CheckImplicitCasts` | `true` | Also reports implicit widening of an already-overflowed narrow result. | C++ Coding Standard, Arithmetic types |
 | `bugprone-sizeof-expression.WarnOnSizeOfIntegerExpression` | `true` | Reports `sizeof(integer expression)` such as `sizeof(n * 2)`. | C++ Coding Standard, Arithmetic types (`sizeof(varname)`) |
@@ -252,7 +254,7 @@ Every `CheckOptions` entry. Options not listed use the clang-tidy default.
 | `readability-else-after-return.WarnOnConditionVariables` | `true` | Also reports when the `if` declares a condition variable. | Reduce nesting |
 | `readability-inconsistent-declaration-parameter-name.Strict` | `true` | Strict mode: parameter-name mismatches between declarations and the definition are reported in cases the default mode tolerates. | Doxygen `@param` stays correct |
 | `readability-qualified-auto.AddConstToQualified` | `true` | `auto*` to a const object is fixed to `const auto*`. | C++ Coding Standard, Const Correctness |
-| `readability-redundant-access-specifiers.CheckFirstDeclaration` | `true` | Also reports a first `private:` in a class (already the default). | Clean class layout |
+| `readability-redundant-access-specifiers.CheckFirstDeclaration` | `true` | Also reports a redundant *first* access specifier, e.g. `private:` at the top of a `class` (off by default). | Clean class layout |
 | `readability-uppercase-literal-suffix.NewSuffixes` | `L;LL;U;UL;ULL;f` | Allowed literal suffixes: uppercase `L`/`LL`/`U`/`UL`/`ULL`, lowercase `f`. | C++ Coding Standard, Variables (`0L`, `0U`, `0ULL`, `0.0f`) |
 | `hicpp-uppercase-literal-suffix.NewSuffixes` | `L;LL;U;UL;ULL;f` | Same as `readability-uppercase-literal-suffix` (alias check). | C++ Coding Standard, Variables |
 | `cert-dcl16-c.NewSuffixes` | `L;LL;U;UL;ULL;f` | Same as `readability-uppercase-literal-suffix` (alias check). | C++ Coding Standard, Variables |

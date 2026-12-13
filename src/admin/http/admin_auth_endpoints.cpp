@@ -128,9 +128,34 @@ private:
 
 }  // namespace
 
+std::optional<std::string> url_shortener::admin::injectCsrfToken(const std::string& result_json,
+                                                                 const std::string& csrf_token)
+{
+    const commands::scan_result scanned = commands::scan_object(result_json);
+    if (!scanned.ok) {
+        return std::nullopt;
+    }
+    std::string out = "{";
+    for (const commands::json_member& member : scanned.members) {
+        // Skip any pre-existing csrf_token so the transport-authoritative value
+        // is the only one emitted (defence in depth; the handler emits none).
+        if (member.key == "csrf_token") {
+            continue;
+        }
+        out += jsonString(member.key);
+        out += ':';
+        out += member.raw;  // exact source text of the value (never reparsed)
+        out += ',';
+    }
+    out += "\"csrf_token\":";
+    out += jsonString(csrf_token);
+    out += '}';
+    return out;
+}
+
 std::optional<std::string> url_shortener::admin::decodeLoginStringField(std::string_view body,
-                                                  std::string_view key,
-                                                  const commands::scan_limits& limits)
+                                                                        std::string_view key,
+                                                                        const commands::scan_limits& limits)
 {
     // Decode exactly as the command layer decodes a string argument
     // (commands::ArgsView::get_string -> decode_json_string), so a credential
@@ -154,30 +179,6 @@ std::optional<std::string> url_shortener::admin::decodeLoginStringField(std::str
     return commands::decode_json_string(member->raw);
 }
 
-std::optional<std::string> url_shortener::admin::injectCsrfToken(const std::string& result_json, const std::string& csrf_token)
-{
-    const commands::scan_result scanned = commands::scan_object(result_json);
-    if (!scanned.ok) {
-        return std::nullopt;
-    }
-    std::string out = "{";
-    for (const commands::json_member& member : scanned.members) {
-        // Skip any pre-existing csrf_token so the transport-authoritative value
-        // is the only one emitted (defence in depth; the handler emits none).
-        if (member.key == "csrf_token") {
-            continue;
-        }
-        out += jsonString(member.key);
-        out += ':';
-        out += member.raw;  // exact source text of the value (never re-parsed)
-        out += ',';
-    }
-    out += "\"csrf_token\":";
-    out += jsonString(csrf_token);
-    out += '}';
-    return out;
-}
-
 AdminAuthEndpoints::AdminAuthEndpoints(AdminAuthService& auth,
                                        commands::CommandRegistry& registry,
                                        const AdminConfig& admin)
@@ -194,7 +195,7 @@ BeastResponse AdminAuthEndpoints::login(const BeastRequest& req,
 {
     // Host allowlist even on the session-exempt login path (R3).
     const auto host_header = req.find(beast_http::field::host);
-    std::string host = host_header == req.end() ? std::string{} : std::string(host_header->value());
+    std::string host = host_header == req.end() ? std::string {} : std::string(host_header->value());
     for (char& character : host) {
         character = static_cast<char>(std::tolower(static_cast<unsigned char>(character)));
     }
@@ -211,9 +212,8 @@ BeastResponse AdminAuthEndpoints::login(const BeastRequest& req,
     // T-133b/R5): blocks a cross-site HTML form login-CSRF. Checked before
     // parsing.
     const auto content_type_header = req.find(beast_http::field::content_type);
-    const std::string_view content_type = content_type_header == req.end()
-        ? std::string_view{}
-        : std::string_view(content_type_header->value());
+    const std::string_view content_type =
+        content_type_header == req.end() ? std::string_view {} : std::string_view(content_type_header->value());
     if (!detail::isApplicationJson(content_type)) {
         return url_shortener::makeApiErrorResponse(
             req,
@@ -350,7 +350,7 @@ BeastResponse AdminAuthEndpoints::me(const BeastRequest& req,
     }
 
     // Augment the object result with the derived CSRF token the SPA needs. The
-    // result_json is a trusted `{...}` object from the auth.me handler, but it
+    // `result_json` is a trusted `{...}` object from the auth.me handler, but it
     // is reconstructed brace-aware (never spliced by a raw `}` search) so a
     // nested object or a string value containing `}` cannot corrupt the body.
     const std::optional<std::string> injected = injectCsrfToken(response.result_json, decision.csrf_token);
