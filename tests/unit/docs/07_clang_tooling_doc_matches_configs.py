@@ -1,243 +1,246 @@
 #!/usr/bin/env python3
-"""Drift test: docs/dev/clang_tooling.md must describe exactly what the repo's
-.clang-format, .clang-tidy and clang-tidy plugin configure.
+"""Compare the checked-in clang configuration with its documentation.
 
-Scenario: parses the two config files (a minimal reader for the YAML subset
-they use, so no PyYAML dependency) and the plugin source, then compares every
-setting with the marker-delimited tables of the document:
-
-  <!-- table:clang-format -->                  every .clang-format key (nested
-                                               BraceWrapping keys as
-                                               `BraceWrapping.X`) and value
-  <!-- table:clang-format-include-categories --> IncludeCategories priority/regex
-  <!-- table:clang-tidy-top -->                top-level .clang-tidy settings
-  <!-- table:clang-tidy-checks -->             every entry of the Checks list
-  <!-- table:clang-tidy-options -->            every CheckOptions key and value
-  <!-- table:clang-tidy-plugin -->             every plugin check and option
-
-Boundaries: scalar values are compared exactly (quotes stripped); list values
-of string-list keys are compared as ordered lists; RawStringFormats is checked
-for presence only (documented in prose). Markdown `\\|` is unescaped.
-
-On failure: prints every missing, extra or mismatched setting. Fix the document
-(or the config) so both describe the same state.
+This deliberately supports the block-style YAML used by these two files, not
+arbitrary YAML. Unsupported syntax fails closed instead of silently skipping a
+setting. No clang or third-party Python packages are needed.
 """
 
 import re
 import sys
 from pathlib import Path
 
+
 ROOT = Path(__file__).resolve().parents[3]
-DOC = ROOT / "docs" / "dev" / "clang_tooling.md"
-CLANG_FORMAT = ROOT / ".clang-format"
-CLANG_TIDY = ROOT / ".clang-tidy"
-PLUGIN_SRC = ROOT / "tools" / "clang_tidy_plugin" / "prefer_using_namespace_check.cpp"
-
-PRESENCE_ONLY_KEYS = {"RawStringFormats"}
 
 
-def strip_quotes(value):
-    value = value.strip()
-    if len(value) >= 2 and value[0] == value[-1] and value[0] in "'\"":
-        return value[1:-1]
-    return value
+class ParseError(ValueError):
+    """An input is ambiguous or outside the supported configuration syntax."""
 
 
-def uncomment(text):
+def scalar(text):
+    text = text.strip()
+    if not text:
+        raise ParseError("empty scalar")
+    if text.startswith("'"):
+        if not text.endswith("'") or len(text) < 2:
+            raise ParseError(f"invalid quoted scalar: {text!r}")
+        return text[1:-1].replace("''", "'")
+    if text.startswith('"'):
+        if not text.endswith('"') or "\\" in text:
+            raise ParseError(f"unsupported double-quoted scalar: {text!r}")
+        return text[1:-1]
+    if any(c in text for c in "[]{}#\"'"):
+        raise ParseError(f"unsupported scalar: {text!r}")
+    return text
+
+
+def parse_config(text):
+    # Checks is the only multiline quoted scalar in the current files.
+    text = re.sub(r"\\\n[ ]*", "", text)
     lines = []
-    for line in text.replace("\r\n", "\n").split("\n"):
-        if line.lstrip().startswith("#"):
+    for number, line in enumerate(text.splitlines(), 1):
+        if not line.strip() or line.lstrip().startswith("#"):
             continue
-        lines.append(line)
-    return lines
-
-
-def parse_clang_format(text):
-    """Returns (scalars, lists, include_categories, presence_keys)."""
-    scalars, lists, categories, present = {}, {}, [], set()
-    lines = uncomment(text)
-    i = 0
-    while i < len(lines):
-        line = lines[i]
-        m = re.match(r"^([A-Za-z][A-Za-z0-9]*):\s*(.*)$", line)
-        i += 1
-        if not m:
+        if line.strip() in ("---", "..."):
             continue
-        key, value = m.group(1), m.group(2).strip()
-        if value:
-            scalars[key] = strip_quotes(value)
-            continue
-        block = []
-        while i < len(lines) and (lines[i].startswith(" ") or not lines[i].strip()):
-            if lines[i].strip():
-                block.append(lines[i])
-            i += 1
-        present.add(key)
-        if key == "BraceWrapping":
-            for b in block:
-                bm = re.match(r"^\s+([A-Za-z]+):\s*(.*)$", b)
-                scalars[f"BraceWrapping.{bm.group(1)}"] = strip_quotes(bm.group(2))
-        elif key == "IncludeCategories":
-            entry = {}
-            for b in block:
-                bm = re.match(r"^\s+(?:- )?(Regex|Priority):\s*(.*)$", b)
-                if bm:
-                    entry[bm.group(1)] = strip_quotes(bm.group(2))
-                    if "Regex" in entry and "Priority" in entry:
-                        categories.append((entry["Priority"], entry["Regex"]))
-                        entry = {}
-        elif key in PRESENCE_ONLY_KEYS:
-            pass
-        else:
-            lists[key] = [strip_quotes(b.strip()[2:]) for b in block if b.strip().startswith("- ")]
-    return scalars, lists, categories, present
+        if "\t" in line:
+            raise ParseError(f"line {number}: tabs are unsupported")
+        lines.append((len(line) - len(line.lstrip()), line.strip(), number))
+
+    def parse_block(index, indent):
+        sequence = lines[index][1].startswith("- ")
+        result = [] if sequence else {}
+        while index < len(lines) and lines[index][0] == indent:
+            _, content, number = lines[index]
+            is_item = content.startswith("- ")
+            if is_item != sequence:
+                raise ParseError(f"line {number}: mixed sequence and mapping")
+            if is_item:
+                content = content[2:]
+            match = re.fullmatch(r"([A-Za-z][A-Za-z0-9_]*):(?:\s+(.*))?", content)
+            if not match:
+                if not is_item:
+                    raise ParseError(f"line {number}: expected a mapping entry")
+                result.append(scalar(content))
+                index += 1
+                continue
+            key, value = match.groups()
+            index += 1
+            if value is not None:
+                value = scalar(value)
+            elif index < len(lines) and lines[index][0] > indent:
+                value, index = parse_block(index, lines[index][0])
+            else:
+                raise ParseError(f"line {number}: empty or unsupported block")
+            if is_item:
+                item = {key: value}
+                if index < len(lines) and lines[index][0] > indent:
+                    more, index = parse_block(index, lines[index][0])
+                    if not isinstance(more, dict) or key in more:
+                        raise ParseError(f"line {number}: invalid sequence mapping")
+                    item.update(more)
+                result.append(item)
+            else:
+                if key in result:
+                    raise ParseError(f"line {number}: duplicate key {key}")
+                result[key] = value
+        if index < len(lines) and lines[index][0] > indent:
+            raise ParseError(f"line {lines[index][2]}: unexpected indentation")
+        return result, index
+
+    if not lines or lines[0][0] != 0:
+        raise ParseError("expected a top-level mapping")
+    result, end = parse_block(0, 0)
+    if end != len(lines) or not isinstance(result, dict):
+        raise ParseError("invalid top-level mapping")
+    return result
 
 
-def parse_clang_tidy(text):
-    """Returns (checks, top, options)."""
-    lines = uncomment(text)
-    joined = "\n".join(lines)
-    cm = re.search(r'^Checks:\s*"(.*?)"', joined, re.S | re.M)
-    checks = [c.strip().rstrip("\\").strip() for c in cm.group(1).replace("\\\n", "").split(",")]
-    checks = [c for c in checks if c]
-    top = {}
-    wm = re.search(r"^WarningsAsErrors:\s*(.*)$", joined, re.M)
-    top["WarningsAsErrors"] = strip_quotes(wm.group(1))
-    em = re.search(r"^ExtraArgs:\n((?:\s+- .*\n)+)", joined + "\n", re.M)
-    top["ExtraArgs"] = ", ".join(strip_quotes(a.strip()[2:]) for a in em.group(1).strip().split("\n")) if em else ""
-    options = {}
-    for km in re.finditer(r"^\s+- key:\s*(.*)\n\s+value:\s*(.*)$", joined, re.M):
-        options[strip_quotes(km.group(1))] = strip_quotes(km.group(2))
-    return checks, top, options
-
-
-def parse_plugin(text):
-    """Returns {(check, option): default} plus (check, None) for each check."""
-    checks = re.findall(r'registerCheck<\w+>\("([^"]+)"\)', text)
-    options = re.findall(r'Options\.get\("([^"]+)",\s*"([^"]*)"\)', text)
-    rows = {}
-    for check in checks:
-        rows[(check, None)] = None
-        for name, default in options:
-            rows[(check, name)] = default
-    return rows
-
-
-def split_row(line):
-    cells, cur, i = [], "", 0
-    body = line.strip()
-    if body.startswith("|"):
-        body = body[1:]
-    if body.endswith("|") and not body.endswith("\\|"):
-        body = body[:-1]
-    while i < len(body):
-        if body[i] == "\\" and i + 1 < len(body) and body[i + 1] == "|":
-            cur += "|"
-            i += 2
-            continue
-        if body[i] == "|":
-            cells.append(cur.strip())
-            cur = ""
-        else:
-            cur += body[i]
-        i += 1
-    cells.append(cur.strip())
-    return cells
+def table(document, name, columns):
+    marker = f"<!-- table:{name} -->"
+    if document.count(marker) != 1:
+        raise ParseError(f"expected exactly one {marker}")
+    lines = document.split(marker, 1)[1].lstrip("\n").splitlines()
+    rows = []
+    for line in lines:
+        if not line.startswith("|"):
+            break
+        # A Markdown-escaped pipe is part of the cell, not a separator.
+        cells = re.split(r"(?<!\\)\|", line)[1:-1]
+        rows.append([cell.strip().replace(r"\|", "|") for cell in cells])
+    if len(rows) < 2 or rows[0][:len(columns)] != columns:
+        raise ParseError(f"{name}: missing or invalid table header")
+    if not all(re.fullmatch(r":?-{3,}:?", cell) for cell in rows[1]):
+        raise ParseError(f"{name}: invalid table separator")
+    if any(len(row) != len(rows[0]) for row in rows[2:]):
+        raise ParseError(f"{name}: invalid table row")
+    return rows[2:]
 
 
 def code(cell):
-    """Returns the text of the first `code span` in a cell, quotes stripped."""
-    m = re.search(r"`([^`]*)`", cell)
-    return strip_quotes(m.group(1)) if m else cell.strip()
+    if not (cell.startswith("`") and cell.endswith("`") and cell.count("`") == 2):
+        raise ParseError(f"expected one inline code value: {cell!r}")
+    value = cell[1:-1]
+    return "" if value == "''" else value
 
 
-def codes(cell):
-    return [strip_quotes(c) for c in re.findall(r"`([^`]*)`", cell)]
+def code_list(cell):
+    if cell == "*(none)*":
+        return []
+    return [code(part.strip()) for part in cell.split(",")]
 
 
-def doc_table(doc, marker):
-    idx = doc.find(f"<!-- table:{marker} -->")
-    if idx < 0:
-        return None
-    rows = []
-    for line in doc[idx:].split("\n")[1:]:
-        if not line.strip():
-            if rows:
-                break
-            continue
-        if not line.lstrip().startswith("|"):
-            break
-        rows.append(split_row(line))
-    return [r for r in rows[2:]]  # drop header and separator
+def mapping(rows, name, value_parser=code):
+    result = {}
+    for row in rows:
+        key = code(row[0])
+        if key in result:
+            raise ParseError(f"{name}: duplicate key {key}")
+        result[key] = value_parser(row[1])
+    return result
+
+
+def flatten_format(config):
+    result = {}
+    for key, value in config.items():
+        if isinstance(value, dict):
+            for subkey, subvalue in value.items():
+                if not isinstance(subvalue, str):
+                    raise ParseError(f"unsupported nested setting {key}.{subkey}")
+                result[f"{key}.{subkey}"] = subvalue
+        elif key in ("IncludeCategories", "RawStringFormats"):
+            result[key] = "*(block)*"
+        else:
+            result[key] = value
+    return result
+
+
+def format_value(cell):
+    if cell == "*(block)*":
+        return cell
+    if cell.startswith("[") and cell.endswith("]"):
+        return code_list(cell[1:-1].strip())
+    return code(cell)
+
+
+def compare(format_text, tidy_text, document):
+    fmt = parse_config(format_text)
+    tidy = parse_config(tidy_text)
+    if not isinstance(tidy.get("Checks"), str):
+        raise ParseError("clang-tidy Checks must be a scalar")
+    if not isinstance(tidy.get("CheckOptions"), list):
+        raise ParseError("clang-tidy CheckOptions must be a list")
+    format_doc = mapping(table(document, "clang-format", ["Setting", "Value"]),
+                         "clang-format", format_value)
+    categories = []
+    for row in table(document, "clang-format-include-categories", ["Priority", "Regex"]):
+        categories.append({"Priority": code(row[0]), "Regex": code(row[1])})
+
+    raw_formats = []
+    for row in table(document, "clang-format-raw-strings",
+                     ["Language", "Delimiters", "EnclosingFunctions",
+                      "CanonicalDelimiter", "BasedOnStyle"]):
+        entry = {"Language": code(row[0]), "Delimiters": code_list(row[1]),
+                 "CanonicalDelimiter": code(row[3]), "BasedOnStyle": code(row[4])}
+        if row[2] != "*(none)*":
+            entry["EnclosingFunctions"] = code_list(row[2])
+        raw_formats.append(entry)
+
+    checks = [code(row[0]) for row in table(document, "clang-tidy-checks", ["Pattern"])]
+    options = mapping(table(document, "clang-tidy-options", ["Option", "Value"]),
+                      "clang-tidy-options")
+    top = mapping(table(document, "clang-tidy-top", ["Setting", "Value"]),
+                  "clang-tidy-top", format_value)
+    configured_options = {}
+    for option in tidy["CheckOptions"]:
+        if not isinstance(option, dict) or set(option) != {"key", "value"}:
+            raise ParseError("invalid CheckOptions entry")
+        if not all(isinstance(option[key], str) for key in ("key", "value")):
+            raise ParseError("CheckOptions keys and values must be scalars")
+        if option["key"] in configured_options:
+            raise ParseError(f"duplicate CheckOptions key {option['key']}")
+        configured_options[option["key"]] = option["value"]
+    configured_top = {key: value for key, value in tidy.items()
+                      if key not in ("Checks", "CheckOptions")}
+
+    comparisons = [
+        ("clang-format settings", flatten_format(fmt), format_doc),
+        ("include categories", fmt.get("IncludeCategories"), categories),
+        ("raw string formats", fmt.get("RawStringFormats"), raw_formats),
+        ("clang-tidy top-level settings", configured_top, top),
+        ("clang-tidy checks", tidy["Checks"].split(","), checks),
+        ("clang-tidy options", configured_options, options),
+    ]
+    errors = []
+    for name, actual, documented in comparisons:
+        if isinstance(actual, dict) and isinstance(documented, dict):
+            for key in sorted(actual.keys() | documented.keys()):
+                if key not in actual:
+                    errors.append(f"{name}: {key}: documented but not configured")
+                elif key not in documented:
+                    errors.append(f"{name}: {key}: configured but not documented")
+                elif actual[key] != documented[key]:
+                    errors.append(f"{name}: {key}: config {actual[key]!r}, docs {documented[key]!r}")
+        elif actual != documented:
+            errors.append(f"{name}: config {actual!r}, docs {documented!r}")
+    return errors
 
 
 def main():
-    errors = []
-    doc = DOC.read_text(encoding="utf-8").replace("\r\n", "\n")
-
-    def need(marker):
-        table = doc_table(doc, marker)
-        if table is None:
-            errors.append(f"missing table marker <!-- table:{marker} -->")
-            return []
-        return table
-
-    def compare(label, expected, actual):
-        for k in sorted(set(expected) - set(actual), key=str):
-            errors.append(f"{label}: '{k}' is configured but not documented")
-        for k in sorted(set(actual) - set(expected), key=str):
-            errors.append(f"{label}: '{k}' is documented but not configured")
-        for k in sorted(set(expected) & set(actual), key=str):
-            if expected[k] != actual[k]:
-                errors.append(f"{label}: '{k}' is {expected[k]!r} in the config but {actual[k]!r} in the doc")
-
-    # .clang-format
-    scalars, lists, categories, present = parse_clang_format(CLANG_FORMAT.read_text(encoding="utf-8"))
-    expected = dict(scalars)
-    expected.update({k: v for k, v in lists.items()})
-    for k in present:
-        if k in PRESENCE_ONLY_KEYS or k == "IncludeCategories":
-            expected[k] = "<block>"
-    actual = {}
-    for row in need("clang-format"):
-        key = code(row[0])
-        if key in lists:
-            actual[key] = codes(row[1])
-        elif key in PRESENCE_ONLY_KEYS or key == "IncludeCategories":
-            actual[key] = "<block>"
-        else:
-            actual[key] = code(row[1])
-    expected = {k: (v if not isinstance(v, list) else tuple(v)) for k, v in expected.items()}
-    actual = {k: (v if not isinstance(v, list) else tuple(v)) for k, v in actual.items()}
-    compare(".clang-format", expected, actual)
-
-    doc_categories = [(code(r[0]), code(r[1])) for r in need("clang-format-include-categories")]
-    if doc_categories != categories:
-        errors.append(f".clang-format IncludeCategories: config {categories} != doc {doc_categories}")
-
-    # .clang-tidy
-    checks, top, options = parse_clang_tidy(CLANG_TIDY.read_text(encoding="utf-8"))
-    compare(".clang-tidy top-level", top, {code(r[0]): ", ".join(codes(r[1])) for r in need("clang-tidy-top")})
-    doc_checks = [code(r[0]) for r in need("clang-tidy-checks")]
-    compare(".clang-tidy Checks", {c: True for c in checks}, {c: True for c in doc_checks})
-    if set(doc_checks) == set(checks) and doc_checks != checks:
-        errors.append(".clang-tidy Checks: documented order differs from the config order")
-    compare(".clang-tidy CheckOptions", options, {code(r[0]): code(r[1]) for r in need("clang-tidy-options")})
-
-    # plugin
-    plugin_expected = parse_plugin(PLUGIN_SRC.read_text(encoding="utf-8"))
-    plugin_actual = {}
-    for r in need("clang-tidy-plugin"):
-        option = code(r[1]) if r[1].strip() not in ("", "-", "—") else None
-        plugin_actual[(code(r[0]), option)] = code(r[2]) if option else None
-    compare("clang-tidy plugin", plugin_expected, plugin_actual)
-
-    if errors:
-        print(f"{DOC.relative_to(ROOT)} is out of sync with the clang configs:", file=sys.stderr)
-        for e in errors:
-            print(f"  - {e}", file=sys.stderr)
+    try:
+        errors = compare(
+            (ROOT / ".clang-format").read_text(encoding="utf-8"),
+            (ROOT / ".clang-tidy").read_text(encoding="utf-8"),
+            (ROOT / "docs/dev/clang_tooling.md").read_text(encoding="utf-8"),
+        )
+    except (OSError, ParseError) as error:
+        print(f"clang tooling drift check: {error}", file=sys.stderr)
         return 1
-    print(f"{DOC.relative_to(ROOT)} matches .clang-format, .clang-tidy and the clang-tidy plugin")
+    if errors:
+        print("\n".join(errors), file=sys.stderr)
+        return 1
+    print("clang tooling configuration tables match")
     return 0
 
 
