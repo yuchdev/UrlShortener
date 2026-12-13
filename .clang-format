@@ -29,7 +29,7 @@ BinPackParameters: false
 BraceWrapping:
   AfterCaseLabel: false
   AfterClass: true
-  AfterControlStatement: MultiLine
+  AfterControlStatement: Never
   AfterEnum: true
   AfterFunction: true
   AfterNamespace: true
@@ -37,9 +37,9 @@ BraceWrapping:
   AfterStruct: true
   AfterUnion: true
   AfterExternBlock: true
-  BeforeCatch: false
+  BeforeCatch: true
   BeforeElse: true
-  BeforeLambdaBody: true
+  BeforeLambdaBody: false
   BeforeWhile: false
   IndentBraces: false
   SplitEmptyFunction: true
@@ -54,7 +54,7 @@ BreakConstructorInitializersBeforeComma: true
 BreakConstructorInitializers: BeforeComma
 BreakAfterJavaFieldAnnotations: true
 BreakStringLiterals: true
-ColumnLimit: 80
+ColumnLimit: 120
 CommentPragmas: '^ IWYU pragma:'
 CompactNamespaces: false
 ConstructorInitializerAllOnOneLineOrOnePerLine: false
@@ -71,16 +71,26 @@ ForEachMacros:
   - Q_FOREACH
   - BOOST_FOREACH
 IncludeBlocks: Regroup
+# Include order (C++ Coding Standard, "Header Files"): related header (priority
+# 0, detected automatically), C system headers, C++ standard headers, other
+# libraries' headers, project headers. Conditional includes are not regrouped.
 IncludeCategories:
-  # Standard library headers come before anything else
-  - Regex: '^<[a-z_]+>'
-    Priority: -1
-  - Regex: '^<.+\.h(pp)?>'
+  # C system headers: <cxxx> C-library wrappers, <xxx.h> and POSIX <sys/...>
+  - Regex: '^<c(assert|ctype|errno|fenv|float|inttypes|limits|locale|math|setjmp|signal|stdarg|stddef|stdint|stdio|stdlib|string|time|uchar|wchar|wctype)>$'
     Priority: 1
-  - Regex: '^<.*'
+  - Regex: '^<(sys|arpa|netinet|net)/[a-z_0-9]+\.h>$'
+    Priority: 1
+  - Regex: '^<[a-z_0-9]+\.h>$'
+    Priority: 1
+  # C++ standard library headers
+  - Regex: '^<[a-z_]+>$'
     Priority: 2
-  - Regex: '.*'
+  # Other libraries' headers
+  - Regex: '^<.*'
     Priority: 3
+  # Project headers
+  - Regex: '.*'
+    Priority: 4
 IncludeIsMainRegex: ''
 IncludeIsMainSourceRegex: ''
 IndentCaseLabels: true
@@ -90,6 +100,8 @@ IndentPPDirectives: AfterHash
 IndentExternBlock: NoIndent
 IndentWidth: 4
 IndentWrappedFunctionNames: false
+# Braces for all control statements, even single-line ones
+InsertBraces: true
 InsertTrailingCommas: Wrapped
 JavaScriptQuotes: Double
 JavaScriptWrapImports: true

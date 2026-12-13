@@ -14,10 +14,11 @@
 
 namespace url_shortener
 {
+
 namespace commands
 {
 class CommandRegistry;
-}
+}  // namespace commands
 
 namespace admin
 {
@@ -91,11 +92,10 @@ public:
      * elsewhere); never an authorization input.
      * @return The handler's response, or a `404 not_found` terminal.
      */
-    http::BeastResponse dispatch(
-        const http::BeastRequest& req,
-        const ServerConfig& config,
-        bool is_tls,
-        const std::optional<boost::asio::ip::address>& peer) const;
+    [[nodiscard]] http::BeastResponse dispatch(const http::BeastRequest& req,
+                                               const ServerConfig& config,
+                                               bool is_tls,
+                                               const std::optional<boost::asio::ip::address>& peer) const;
 
 private:
     ///< Session/CSRF gate for the protected API.
@@ -141,13 +141,12 @@ public:
      * the returned router.
      * @return A ready @ref AdminRouter.
      */
-    static AdminRouter buildAdminRouter(
-        AdminAuthService& auth,
-        commands::CommandRegistry& registry,
-        const AdminConfig& admin,
-        PersistentAuditSink* audit_sink = nullptr,
-        const std::string& ip_hash_salt = {},
-        const IClock& clock = defaultAdminClock());
+    static AdminRouter buildAdminRouter(AdminAuthService& auth,
+                                        commands::CommandRegistry& registry,
+                                        const AdminConfig& admin,
+                                        PersistentAuditSink* audit_sink = nullptr,
+                                        const std::string& ip_hash_salt = {},
+                                        const IClock& clock = defaultAdminClock());
 };
 
 }  // namespace admin

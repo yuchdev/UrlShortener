@@ -1,6 +1,5 @@
 #pragma once
 
-#include <cstddef>
 #include <string>
 #include <utility>
 #include <vector>
@@ -9,9 +8,7 @@
 
 #include "url_shortener/commands/command_descriptor.hpp"
 
-namespace url_shortener
-{
-namespace admin
+namespace url_shortener::admin
 {
 
 /**
@@ -658,5 +655,4 @@ AdminObjectRoute ipDetailRoute();
  */
 std::vector<AdminListRoute> ipRelatedRoutes();
 
-}  // namespace admin
-}  // namespace url_shortener
+}  // namespace url_shortener::admin

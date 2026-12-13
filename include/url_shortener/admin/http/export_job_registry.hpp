@@ -1,6 +1,5 @@
 #pragma once
 
-#include <cstddef>
 #include <deque>
 #include <mutex>
 #include <string>
@@ -9,9 +8,7 @@
 #include "url_shortener/commands/command_descriptor.hpp"
 #include "url_shortener/security/control_set.hpp"
 
-namespace url_shortener
-{
-namespace admin
+namespace url_shortener::admin
 {
 
 /**
@@ -27,7 +24,7 @@ namespace admin
  * @ref denied reason into one `404` and audits a values-free denied retrieval
  * row so an operator can still see probing.
  */
-enum class ExportResultAccess
+enum class ExportResultAccess : uint8_t
 {
     ///< The caller is not entitled to read this id for ANY reason — unknown,
     ///< evicted, owned by another principal, or requiring a permission the
@@ -168,9 +165,7 @@ public:
      * @return @ref ExportResultAccess::allowed or @ref
      * ExportResultAccess::denied.
      */
-    ExportResultAccess authorize(const std::string& job_id,
-                                 ControlSet control_set,
-                                 const std::string& principal) const;
+    ExportResultAccess authorize(const std::string& job_id, ControlSet control_set, const std::string& principal) const;
 
     /**
      * @brief Begins the one-shot terminal-audit write for @p job_id (D4),
@@ -203,8 +198,7 @@ public:
      * row is already durable, or @ref TerminalAuditClaim::unknown when the id
      * is unknown/evicted.
      */
-    TerminalAuditClaim beginTerminalAudit(const std::string& job_id,
-                                          std::string* command_out);
+    TerminalAuditClaim beginTerminalAudit(const std::string& job_id, std::string* command_out);
 
     /**
      * @brief Settles a terminal-audit write started by @ref beginTerminalAudit:
@@ -362,5 +356,4 @@ private:
     bool appended_ = false;
 };
 
-}  // namespace admin
-}  // namespace url_shortener
+}  // namespace url_shortener::admin

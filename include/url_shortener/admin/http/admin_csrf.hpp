@@ -2,9 +2,7 @@
 
 #include <string>
 
-namespace url_shortener
-{
-namespace admin
+namespace url_shortener::admin
 {
 
 /**
@@ -32,8 +30,7 @@ constexpr std::size_t k_min_csrf_key_bytes = 32;
  * @return The lowercase hex-encoded HMAC-SHA256 digest (64 hex chars) when
  * @p key is non-empty; an empty string when @p key is empty.
  */
-std::string deriveCsrfToken(const std::string& key,
-                            const std::string& session_id);
+std::string deriveCsrfToken(const std::string& key, const std::string& session_id);
 
 /**
  * @brief Verifies a presented CSRF token against the expected value in
@@ -53,9 +50,6 @@ std::string deriveCsrfToken(const std::string& key,
  * an empty key, an empty/short/wrong token, or any length mismatch (fail
  * closed).
  */
-bool verifyCsrfToken(const std::string& key,
-                     const std::string& session_id,
-                     const std::string& presented);
+bool verifyCsrfToken(const std::string& key, const std::string& session_id, const std::string& presented);
 
-}  // namespace admin
-}  // namespace url_shortener
+}  // namespace url_shortener::admin

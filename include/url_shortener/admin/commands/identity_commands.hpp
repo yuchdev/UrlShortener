@@ -28,8 +28,7 @@ namespace admin
  * registry.
  * @return The `visitor.list` descriptor.
  */
-commands::CommandDescriptor makeVisitorListDescriptor(
-    storage::IVisitorProfileRepository& repo);
+commands::CommandDescriptor makeVisitorListDescriptor(storage::IVisitorProfileRepository& repo);
 
 /**
  * @brief Builds the `visitor.get` command descriptor (ADR 0004 §6, Task 05.0).
@@ -42,8 +41,7 @@ commands::CommandDescriptor makeVisitorListDescriptor(
  * registry.
  * @return The `visitor.get` descriptor.
  */
-commands::CommandDescriptor makeVisitorGetDescriptor(
-    storage::IVisitorProfileRepository& repo);
+commands::CommandDescriptor makeVisitorGetDescriptor(storage::IVisitorProfileRepository& repo);
 
 /**
  * @brief Builds the `visitor.related` command descriptor (ADR 0004 §6,
@@ -60,8 +58,7 @@ commands::CommandDescriptor makeVisitorGetDescriptor(
  * registry.
  * @return The `visitor.related` descriptor.
  */
-commands::CommandDescriptor makeVisitorRelatedDescriptor(
-    storage::IVisitorProfileRepository& repo);
+commands::CommandDescriptor makeVisitorRelatedDescriptor(storage::IVisitorProfileRepository& repo);
 
 /**
  * @brief Builds the `fingerprint.list` command descriptor (ADR 0004 §6, Task
@@ -77,8 +74,7 @@ commands::CommandDescriptor makeVisitorRelatedDescriptor(
  * @param repo The fingerprint repository; borrowed, must outlive the registry.
  * @return The `fingerprint.list` descriptor.
  */
-commands::CommandDescriptor makeFingerprintListDescriptor(
-    storage::IFingerprintRepository& repo);
+commands::CommandDescriptor makeFingerprintListDescriptor(storage::IFingerprintRepository& repo);
 
 /**
  * @brief Builds the `fingerprint.get` command descriptor (ADR 0004 §6, Task
@@ -92,8 +88,7 @@ commands::CommandDescriptor makeFingerprintListDescriptor(
  * @param repo The fingerprint repository; borrowed, must outlive the registry.
  * @return The `fingerprint.get` descriptor.
  */
-commands::CommandDescriptor makeFingerprintGetDescriptor(
-    storage::IFingerprintRepository& repo);
+commands::CommandDescriptor makeFingerprintGetDescriptor(storage::IFingerprintRepository& repo);
 
 /**
  * @brief Builds the `fingerprint.related` command descriptor (ADR 0004 §6, Task
@@ -108,8 +103,7 @@ commands::CommandDescriptor makeFingerprintGetDescriptor(
  * @param repo The fingerprint repository; borrowed, must outlive the registry.
  * @return The `fingerprint.related` descriptor.
  */
-commands::CommandDescriptor makeFingerprintRelatedDescriptor(
-    storage::IFingerprintRepository& repo);
+commands::CommandDescriptor makeFingerprintRelatedDescriptor(storage::IFingerprintRepository& repo);
 
 /**
  * @brief Builds the `ip.list` command descriptor (ADR 0004 §6, Task 05.0
@@ -125,8 +119,7 @@ commands::CommandDescriptor makeFingerprintRelatedDescriptor(
  * @param repo The IP-address repository; borrowed, must outlive the registry.
  * @return The `ip.list` descriptor.
  */
-commands::CommandDescriptor makeIpListDescriptor(
-    storage::IIpAddressRepository& repo);
+commands::CommandDescriptor makeIpListDescriptor(storage::IIpAddressRepository& repo);
 
 /**
  * @brief Builds the `ip.get` command descriptor (ADR 0004 §6, Task 05.0
@@ -138,8 +131,7 @@ commands::CommandDescriptor makeIpListDescriptor(
  * @param repo The IP-address repository; borrowed, must outlive the registry.
  * @return The `ip.get` descriptor.
  */
-commands::CommandDescriptor makeIpGetDescriptor(
-    storage::IIpAddressRepository& repo);
+commands::CommandDescriptor makeIpGetDescriptor(storage::IIpAddressRepository& repo);
 
 /**
  * @brief Builds the `ip.related` command descriptor (ADR 0004 §6, Task 05.0
@@ -155,8 +147,7 @@ commands::CommandDescriptor makeIpGetDescriptor(
  * @param repo The IP-address repository; borrowed, must outlive the registry.
  * @return The `ip.related` descriptor.
  */
-commands::CommandDescriptor makeIpRelatedDescriptor(
-    storage::IIpAddressRepository& repo);
+commands::CommandDescriptor makeIpRelatedDescriptor(storage::IIpAddressRepository& repo);
 
 }  // namespace admin
 }  // namespace url_shortener

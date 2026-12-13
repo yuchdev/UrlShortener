@@ -10,9 +10,7 @@
 #include "url_shortener/core/config.hpp"
 #include "url_shortener/http/handler_types.hpp"
 
-namespace url_shortener
-{
-namespace admin
+namespace url_shortener::admin
 {
 
 class AdminAuthService;
@@ -103,9 +101,7 @@ public:
      * T-130); defaults to a process-wide `SystemClock`. Inject a `ManualClock`
      * in tests. Must outlive this object.
      */
-    AdminSessionMiddleware(AdminAuthService& auth,
-                           const AdminConfig& admin,
-                           const IClock& clock = defaultAdminClock());
+    AdminSessionMiddleware(AdminAuthService& auth, const AdminConfig& admin, const IClock& clock = defaultAdminClock());
 
     /**
      * @brief Enables rate-bounded `permission_denied` auditing of refused
@@ -140,10 +136,9 @@ public:
      * @param is_tls `true` when the admin connection is TLS.
      * @return An @ref AdminAuthDecision.
      */
-    AdminAuthDecision authorize(
-        const http::BeastRequest& req,
-        const std::optional<boost::asio::ip::address>& peer,
-        bool is_tls) const;
+    [[nodiscard]] AdminAuthDecision authorize(const http::BeastRequest& req,
+                                              const std::optional<boost::asio::ip::address>& peer,
+                                              bool is_tls) const;
 
     /**
      * @brief Extracts the `admin_session` cookie value from a request.
@@ -194,8 +189,6 @@ bool isMutatingMethod(boost::beast::http::verb method);
  * @param authority A lowercase `host:port` authority (empty never matches).
  * @return `true` when @p authority is in the allowlist.
  */
-bool isAllowedAdminAuthority(const AdminConfig& admin,
-                             const std::string& authority);
+bool isAllowedAdminAuthority(const AdminConfig& admin, const std::string& authority);
 
-}  // namespace admin
-}  // namespace url_shortener
+}  // namespace url_shortener::admin

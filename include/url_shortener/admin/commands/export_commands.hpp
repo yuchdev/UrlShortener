@@ -12,6 +12,7 @@ namespace analytics
 {
 class IClickEventRepository;
 }
+
 namespace commands
 {
 class CommandRegistry;
@@ -79,8 +80,7 @@ struct ExportCommandDeps
  * unused by aggregate export). Captured by value into the descriptor's factory.
  * @return The `export.analytics` command descriptor.
  */
-commands::CommandDescriptor makeExportAnalyticsDescriptor(
-    const ExportCommandDeps& deps);
+commands::CommandDescriptor makeExportAnalyticsDescriptor(const ExportCommandDeps& deps);
 
 /**
  * @brief Builds the `export.events` descriptor: a `read`->`write` job returning
@@ -98,8 +98,7 @@ commands::CommandDescriptor makeExportAnalyticsDescriptor(
  * factory.
  * @return The `export.events` command descriptor.
  */
-commands::CommandDescriptor makeExportEventsDescriptor(
-    const ExportCommandDeps& deps);
+commands::CommandDescriptor makeExportEventsDescriptor(const ExportCommandDeps& deps);
 
 /**
  * @brief Registers `export.analytics` and `export.events` into @p registry
@@ -114,8 +113,7 @@ commands::CommandDescriptor makeExportEventsDescriptor(
  * @param registry The admin runtime's registry under construction.
  * @param deps The export collaborators (see @ref ExportCommandDeps).
  */
-void registerExportCommands(commands::CommandRegistry& registry,
-                            const ExportCommandDeps& deps);
+void registerExportCommands(commands::CommandRegistry& registry, const ExportCommandDeps& deps);
 
 }  // namespace admin
 }  // namespace url_shortener

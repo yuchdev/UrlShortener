@@ -12,9 +12,7 @@
 #include "url_shortener/core/config.hpp"
 #include "url_shortener/http/handler_types.hpp"
 
-namespace url_shortener
-{
-namespace admin
+namespace url_shortener::admin
 {
 
 /**
@@ -110,5 +108,4 @@ public:
     PageResponse fromListResult(const std::string& result_json, bool* ok) const;
 };
 
-}  // namespace admin
-}  // namespace url_shortener
+}  // namespace url_shortener::admin

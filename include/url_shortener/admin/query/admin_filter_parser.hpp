@@ -8,9 +8,7 @@
 #include "url_shortener/http/handler_types.hpp"
 #include "url_shortener/http/query_params.hpp"
 
-namespace url_shortener
-{
-namespace admin
+namespace url_shortener::admin
 {
 
 /**
@@ -124,8 +122,7 @@ struct AdminFilter
  * `nullptr` when @p name is not a known filter key. The pointer is valid only
  * as long as @p filter is alive.
  */
-const std::optional<std::string>* adminFilterValue(const AdminFilter& filter,
-                                                   const std::string& name);
+const std::optional<std::string>* adminFilterValue(const AdminFilter& filter, const std::string& name);
 
 /**
  * @brief The recognized filter parameter names, for the endpoint's
@@ -182,5 +179,4 @@ bool isProviderValue(const std::string& value);
  */
 bool isHostnameValue(const std::string& value);
 
-}  // namespace admin
-}  // namespace url_shortener
+}  // namespace url_shortener::admin

@@ -5,9 +5,7 @@
 #include "url_shortener/core/config.hpp"
 #include "url_shortener/http/handler_types.hpp"
 
-namespace url_shortener
-{
-namespace admin
+namespace url_shortener::admin
 {
 
 /**
@@ -52,14 +50,13 @@ public:
      * a traversal/symlink-escape/dotfile attempt, or a resolved path outside
      * the root; `405` for a non-`GET`/`HEAD` method.
      */
-    http::BeastResponse serve(const http::BeastRequest& req,
-                              const ServerConfig& config,
-                              bool is_tls) const;
+    [[nodiscard]] http::BeastResponse serve(const http::BeastRequest& req,
+                                            const ServerConfig& config,
+                                            bool is_tls) const;
 
 private:
     ///< Filesystem root of the built SPA; copied at construction.
-    std::string assets_dir_;
+    std::string _assets_dir;
 };
 
-}  // namespace admin
-}  // namespace url_shortener
+}  // namespace url_shortener::admin

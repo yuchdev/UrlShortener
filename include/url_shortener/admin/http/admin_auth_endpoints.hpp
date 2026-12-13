@@ -13,10 +13,11 @@
 
 namespace url_shortener
 {
+
 namespace commands
 {
 class CommandRegistry;
-}
+}  // namespace commands
 
 namespace admin
 {
@@ -42,8 +43,7 @@ class AdminAuthService;
  * @return The reconstructed object with `csrf_token` at top level, or
  * `std::nullopt` when @p result_json is not a well-formed single JSON object.
  */
-std::optional<std::string> injectCsrfToken(const std::string& result_json,
-                                           const std::string& csrf_token);
+std::optional<std::string> injectCsrfToken(const std::string& result_json, const std::string& csrf_token);
 
 /**
  * @brief Decodes a top-level string field from a JSON login body using the
@@ -68,10 +68,9 @@ std::optional<std::string> injectCsrfToken(const std::string& result_json,
  * scan limit, a top-level key is duplicated, or the string contains an invalid
  * escape / lone surrogate / is unterminated.
  */
-std::optional<std::string> decodeLoginStringField(
-    std::string_view body,
-    std::string_view key,
-    const commands::scan_limits& limits = {});
+std::optional<std::string> decodeLoginStringField(std::string_view body,
+                                                  std::string_view key,
+                                                  const commands::scan_limits& limits = {});
 
 /**
  * @brief The transport-auth endpoints of the admin listener (ADR 0004 §4).
@@ -95,9 +94,7 @@ public:
      * this object.
      * @param admin The admin config (cookie attributes, csrf key); copied.
      */
-    AdminAuthEndpoints(AdminAuthService& auth,
-                       commands::CommandRegistry& registry,
-                       const AdminConfig& admin);
+    AdminAuthEndpoints(AdminAuthService& auth, commands::CommandRegistry& registry, const AdminConfig& admin);
 
     /**
      * @brief `POST /admin/api/v1/auth/login` (session-exempt).
@@ -117,11 +114,10 @@ public:
      * @param peer The TCP peer, used only as a throttle-key dimension.
      * @return The login response.
      */
-    http::BeastResponse login(
-        const http::BeastRequest& req,
-        const ServerConfig& config,
-        bool is_tls,
-        const std::optional<boost::asio::ip::address>& peer) const;
+    http::BeastResponse login(const http::BeastRequest& req,
+                              const ServerConfig& config,
+                              bool is_tls,
+                              const std::optional<boost::asio::ip::address>& peer) const;
 
     /**
      * @brief `POST /admin/api/v1/auth/logout` (session + CSRF required).
@@ -138,12 +134,11 @@ public:
      * (HMAC'd, never stored raw); never an authorization input.
      * @return A `204` response clearing the cookie.
      */
-    http::BeastResponse logout(
-        const http::BeastRequest& req,
-        const ServerConfig& config,
-        bool is_tls,
-        const AdminAuthDecision& decision,
-        const std::optional<boost::asio::ip::address>& peer) const;
+    http::BeastResponse logout(const http::BeastRequest& req,
+                               const ServerConfig& config,
+                               bool is_tls,
+                               const AdminAuthDecision& decision,
+                               const std::optional<boost::asio::ip::address>& peer) const;
 
     /**
      * @brief `GET /admin/api/v1/auth/me` (session required).

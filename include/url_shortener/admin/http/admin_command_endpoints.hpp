@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+
 #include <memory>
 #include <optional>
 #include <string>
@@ -21,6 +22,7 @@
 
 namespace url_shortener
 {
+
 namespace commands
 {
 class CommandRegistry;
@@ -289,9 +291,7 @@ public:
      * @return `true` with @p out set when @p raw decodes to a value accepted by
      * @p kind's grammar; `false` on any rejected segment or unknown kind.
      */
-    static bool decodeTokenSegment(std::string_view kind,
-                                   std::string_view raw,
-                                   std::string* out);
+    static bool decodeTokenSegment(std::string_view kind, std::string_view raw, std::string* out);
 
     /**
      * @brief Dispatches one already-session-authorized admin request to a
@@ -313,13 +313,12 @@ public:
      * (method + path); `std::nullopt` when no list route matches (the router
      * then continues to its next stage / terminal 404).
      */
-    std::optional<http::BeastResponse> dispatch(
-        const http::BeastRequest& req,
-        const ServerConfig& config,
-        bool is_tls,
-        const commands::CallerContext& caller,
-        const std::string& session_id,
-        const std::optional<boost::asio::ip::address>& peer = {}) const;
+    std::optional<http::BeastResponse> dispatch(const http::BeastRequest& req,
+                                                const ServerConfig& config,
+                                                bool is_tls,
+                                                const commands::CallerContext& caller,
+                                                const std::string& session_id,
+                                                const std::optional<boost::asio::ip::address>& peer = {}) const;
 
 private:
     /**
@@ -441,13 +440,12 @@ private:
      * @return The fully-rendered response (success page, `400`/`429`/error
      * envelope).
      */
-    http::BeastResponse runAuditListRoute(
-        const http::BeastRequest& req,
-        const ServerConfig& config,
-        bool is_tls,
-        const commands::CallerContext& caller,
-        const std::string& session_id,
-        const std::string& source_ip_hash) const;
+    http::BeastResponse runAuditListRoute(const http::BeastRequest& req,
+                                          const ServerConfig& config,
+                                          bool is_tls,
+                                          const commands::CallerContext& caller,
+                                          const std::string& session_id,
+                                          const std::string& source_ip_hash) const;
 
     /**
      * @brief Runs the `POST /admin/api/v1/exports/{kind}` job pipeline for a
@@ -511,14 +509,13 @@ private:
      * (empty when no peer/salt).
      * @return The fully-rendered response (`200` record / `404` / `429`).
      */
-    http::BeastResponse runExportResultRoute(
-        const std::string& job_id,
-        const http::BeastRequest& req,
-        const ServerConfig& config,
-        bool is_tls,
-        const commands::CallerContext& caller,
-        const std::string& session_id,
-        const std::string& source_ip_hash) const;
+    http::BeastResponse runExportResultRoute(const std::string& job_id,
+                                             const http::BeastRequest& req,
+                                             const ServerConfig& config,
+                                             bool is_tls,
+                                             const commands::CallerContext& caller,
+                                             const std::string& session_id,
+                                             const std::string& source_ip_hash) const;
 
     /**
      * @brief Writes the one-shot values-free completion/failure audit row (D4)
@@ -630,8 +627,7 @@ private:
      * @param path The candidate route path.
      * @throws std::invalid_argument on a duplicate method+path.
      */
-    void requireUniqueRoute(boost::beast::http::verb method,
-                            const std::string& path) const;
+    void requireUniqueRoute(boost::beast::http::verb method, const std::string& path) const;
 
     /**
      * @brief Writes at most one bounded, values-free identity read-audit row

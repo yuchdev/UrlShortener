@@ -1,14 +1,11 @@
 #pragma once
 
 #include <cctype>
+
 #include <chrono>
 #include <string_view>
 
-namespace url_shortener
-{
-namespace admin
-{
-namespace detail
+namespace url_shortener::admin::detail
 {
 
 /**
@@ -25,20 +22,16 @@ namespace detail
  * @return `true` when the media type is exactly `application/json` (ignoring
  * parameters/whitespace/case); `false` otherwise, including for an empty value.
  */
-inline bool is_application_json(std::string_view header)
+inline bool isApplicationJson(std::string_view header)
 {
     const std::size_t semicolon = header.find(';');
     if (semicolon != std::string_view::npos) {
         header = header.substr(0, semicolon);
     }
-    while (!header.empty()
-           && std::isspace(static_cast<unsigned char>(header.front())) != 0)
-    {
+    while (!header.empty() && std::isspace(static_cast<unsigned char>(header.front())) != 0) {
         header.remove_prefix(1);
     }
-    while (!header.empty()
-           && std::isspace(static_cast<unsigned char>(header.back())) != 0)
-    {
+    while (!header.empty() && std::isspace(static_cast<unsigned char>(header.back())) != 0) {
         header.remove_suffix(1);
     }
     static constexpr std::string_view k_json = "application/json";
@@ -63,13 +56,9 @@ inline bool is_application_json(std::string_view header)
  * @param tp A `std::chrono::system_clock` time point.
  * @return Seconds since the Unix epoch, truncated toward zero.
  */
-inline long long to_epoch(std::chrono::system_clock::time_point tp)
+inline long long toEpoch(std::chrono::system_clock::time_point tp)
 {
-    return std::chrono::duration_cast<std::chrono::seconds>(
-               tp.time_since_epoch())
-        .count();
+    return std::chrono::duration_cast<std::chrono::seconds>(tp.time_since_epoch()).count();
 }
 
-}  // namespace detail
-}  // namespace admin
-}  // namespace url_shortener
+}  // namespace url_shortener::admin::detail

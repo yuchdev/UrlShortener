@@ -29,8 +29,7 @@ class AdminAnalyticsService;
  * reference and must outlive the registry the descriptor is added to.
  * @return The `analytics.overview` descriptor.
  */
-commands::CommandDescriptor makeAnalyticsOverviewDescriptor(
-    AdminAnalyticsService& service);
+commands::CommandDescriptor makeAnalyticsOverviewDescriptor(AdminAnalyticsService& service);
 
 /**
  * @brief Builds the `analytics.links` command descriptor (ADR 0004 §6, Task
@@ -46,8 +45,7 @@ commands::CommandDescriptor makeAnalyticsOverviewDescriptor(
  * @param service The analytics service; borrowed, must outlive the registry.
  * @return The descriptor.
  */
-commands::CommandDescriptor makeAnalyticsLinksDescriptor(
-    AdminAnalyticsService& service);
+commands::CommandDescriptor makeAnalyticsLinksDescriptor(AdminAnalyticsService& service);
 
 /**
  * @brief Builds the `analytics.link` command descriptor (per-link detail).
@@ -58,8 +56,7 @@ commands::CommandDescriptor makeAnalyticsLinksDescriptor(
  * @param service The analytics service; borrowed, must outlive the registry.
  * @return The descriptor.
  */
-commands::CommandDescriptor makeAnalyticsLinkDescriptor(
-    AdminAnalyticsService& service);
+commands::CommandDescriptor makeAnalyticsLinkDescriptor(AdminAnalyticsService& service);
 
 /**
  * @brief Builds the `analytics.link_timeseries` command descriptor.
@@ -71,8 +68,7 @@ commands::CommandDescriptor makeAnalyticsLinkDescriptor(
  * @param service The analytics service; borrowed, must outlive the registry.
  * @return The descriptor.
  */
-commands::CommandDescriptor makeAnalyticsLinkTimeseriesDescriptor(
-    AdminAnalyticsService& service);
+commands::CommandDescriptor makeAnalyticsLinkTimeseriesDescriptor(AdminAnalyticsService& service);
 
 /**
  * @brief Builds the `analytics.link_referrers` command descriptor.
@@ -83,8 +79,7 @@ commands::CommandDescriptor makeAnalyticsLinkTimeseriesDescriptor(
  * @param service The analytics service; borrowed, must outlive the registry.
  * @return The descriptor.
  */
-commands::CommandDescriptor makeAnalyticsLinkReferrersDescriptor(
-    AdminAnalyticsService& service);
+commands::CommandDescriptor makeAnalyticsLinkReferrersDescriptor(AdminAnalyticsService& service);
 
 /**
  * @brief Builds the `analytics.link_visitors` command descriptor (masked).
@@ -96,8 +91,7 @@ commands::CommandDescriptor makeAnalyticsLinkReferrersDescriptor(
  * @param service The analytics service; borrowed, must outlive the registry.
  * @return The descriptor.
  */
-commands::CommandDescriptor makeAnalyticsLinkVisitorsDescriptor(
-    AdminAnalyticsService& service);
+commands::CommandDescriptor makeAnalyticsLinkVisitorsDescriptor(AdminAnalyticsService& service);
 
 /**
  * @brief Builds the `analytics.link_events` command descriptor (T-158/T-159).
@@ -109,8 +103,7 @@ commands::CommandDescriptor makeAnalyticsLinkVisitorsDescriptor(
  * @param service The analytics service; borrowed, must outlive the registry.
  * @return The descriptor.
  */
-commands::CommandDescriptor makeAnalyticsLinkEventsDescriptor(
-    AdminAnalyticsService& service);
+commands::CommandDescriptor makeAnalyticsLinkEventsDescriptor(AdminAnalyticsService& service);
 
 }  // namespace admin
 }  // namespace url_shortener

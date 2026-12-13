@@ -3,9 +3,7 @@
 #include <string>
 #include <vector>
 
-namespace url_shortener
-{
-namespace admin
+namespace url_shortener::admin
 {
 
 /**
@@ -46,5 +44,4 @@ public:
     static std::vector<AdminRouteEntry> routes();
 };
 
-}  // namespace admin
-}  // namespace url_shortener
+}  // namespace url_shortener::admin

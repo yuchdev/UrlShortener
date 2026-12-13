@@ -50,8 +50,7 @@ namespace admin
  * outlive the registry that holds the returned descriptor.
  * @return The `audit.list` descriptor bound to @p repo.
  */
-commands::CommandDescriptor makeAuditListDescriptor(
-    storage::IAdminAuditRepository& repo);
+commands::CommandDescriptor makeAuditListDescriptor(storage::IAdminAuditRepository& repo);
 
 }  // namespace admin
 }  // namespace url_shortener

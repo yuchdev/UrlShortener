@@ -4,9 +4,7 @@
 
 class UserManagementService;
 
-namespace url_shortener
-{
-namespace admin
+namespace url_shortener::admin
 {
 
 /**
@@ -24,8 +22,7 @@ namespace admin
  * by reference and must outlive the registry the descriptor is added to.
  * @return The `user.list` descriptor.
  */
-commands::CommandDescriptor makeUserListDescriptor(
-    UserManagementService& service);
+commands::CommandDescriptor makeUserListDescriptor(UserManagementService& service);
 
 /**
  * @brief Builds the `user.create` command descriptor (Task 07.0, T-188/T-189/
@@ -41,8 +38,7 @@ commands::CommandDescriptor makeUserListDescriptor(
  * registry.
  * @return The `user.create` descriptor.
  */
-commands::CommandDescriptor makeUserCreateDescriptor(
-    UserManagementService& service);
+commands::CommandDescriptor makeUserCreateDescriptor(UserManagementService& service);
 
 /**
  * @brief Builds the `user.disable` command descriptor (Task 07.0, T-186/T-187).
@@ -54,8 +50,7 @@ commands::CommandDescriptor makeUserCreateDescriptor(
  * registry.
  * @return The `user.disable` descriptor.
  */
-commands::CommandDescriptor makeUserDisableDescriptor(
-    UserManagementService& service);
+commands::CommandDescriptor makeUserDisableDescriptor(UserManagementService& service);
 
 /**
  * @brief Builds the `user.enable` command descriptor (Task 07.0, T-187).
@@ -67,8 +62,7 @@ commands::CommandDescriptor makeUserDisableDescriptor(
  * registry.
  * @return The `user.enable` descriptor.
  */
-commands::CommandDescriptor makeUserEnableDescriptor(
-    UserManagementService& service);
+commands::CommandDescriptor makeUserEnableDescriptor(UserManagementService& service);
 
 /**
  * @brief Builds the `user.reset_password` command descriptor (Task 07.0,
@@ -83,8 +77,7 @@ commands::CommandDescriptor makeUserEnableDescriptor(
  * registry.
  * @return The `user.reset_password` descriptor.
  */
-commands::CommandDescriptor makeUserResetPasswordDescriptor(
-    UserManagementService& service);
+commands::CommandDescriptor makeUserResetPasswordDescriptor(UserManagementService& service);
 
 /**
  * @brief Builds the `user.set_role` command descriptor (Task 07.0,
@@ -98,8 +91,6 @@ commands::CommandDescriptor makeUserResetPasswordDescriptor(
  * registry.
  * @return The `user.set_role` descriptor.
  */
-commands::CommandDescriptor makeUserSetRoleDescriptor(
-    UserManagementService& service);
+commands::CommandDescriptor makeUserSetRoleDescriptor(UserManagementService& service);
 
-}  // namespace admin
-}  // namespace url_shortener
+}  // namespace url_shortener::admin
