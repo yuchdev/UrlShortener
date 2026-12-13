@@ -22,7 +22,10 @@ fetch_soci_sqlite_and_postgres()
     + "\n"
 )
 
-cmake_args = ["cmake", "-S", str(probe_src), "-B", str(probe_build)]
+cmake_args = [
+    "cmake", "-S", str(probe_src), "-B", str(probe_build),
+    "-DCMAKE_DISABLE_FIND_PACKAGE_fmt=TRUE",
+]
 if os.getenv("URLSHORTENER_CMAKE_TOOLCHAIN_FILE"):
     cmake_args.append(
         f"-DCMAKE_TOOLCHAIN_FILE={os.environ['URLSHORTENER_CMAKE_TOOLCHAIN_FILE']}"
