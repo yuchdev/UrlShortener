@@ -245,7 +245,7 @@ BOOST_AUTO_TEST_CASE(login_success_sets_cookie_and_returns_identity)
     BOOST_TEST(contains(cookie, "; Max-Age=43200"));
     BOOST_TEST(!contains(cookie, "Secure"));  // plain-HTTP loopback
     BOOST_TEST(header(res, bhttp::field::content_type) == "application/json");
-    BOOST_TEST(header(res, bhttp::field::x_content_type_options) == "nosniff");
+    BOOST_TEST(res["X-Content-Type-Options"] == "nosniff");
 
     // Identity + derived csrf in the body; the raw token never is.
     const admin::SessionView view = svc->introspect(token);
@@ -456,8 +456,7 @@ BOOST_AUTO_TEST_CASE(logout_revokes_session_and_clears_cookie)
         BOOST_TEST(cookie.rfind("admin_session=;", 0) == 0);
         BOOST_TEST(contains(cookie, "; Max-Age=0"));
         BOOST_TEST(contains(cookie, "; Secure") == tls);
-        BOOST_TEST(header(res, bhttp::field::x_content_type_options)
-                   == "nosniff");
+        BOOST_TEST(res["X-Content-Type-Options"] == "nosniff");
     }
     BOOST_TEST(!svc->introspect(login.raw_token).active);
 }
@@ -478,7 +477,7 @@ BOOST_AUTO_TEST_CASE(me_injects_csrf_into_command_result)
                            decisionFor("admin", ControlSet::Admin, "fresh-csrf"));
     BOOST_REQUIRE_EQUAL(res.result_int(), 200);
     BOOST_TEST(header(res, bhttp::field::content_type) == "application/json");
-    BOOST_TEST(header(res, bhttp::field::x_content_type_options) == "nosniff");
+    BOOST_TEST(res["X-Content-Type-Options"] == "nosniff");
     BOOST_TEST(res.body()
                == R"({"username":"admin","meta":{"note":"has } brace"},"csrf_token":"fresh-csrf"})");
 }
