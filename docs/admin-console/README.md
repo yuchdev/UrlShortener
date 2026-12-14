@@ -12,14 +12,14 @@ For design rationale and interface contracts see
 
 ## Contents
 
-- [README.md](README.md) — this file; setup and first-admin creation
-- [admin-api.md](admin-api.md) — every `/admin/api/v1/*` route and its command
-- [react-architecture.md](react-architecture.md) — frontend layout and stack
-- [fingerprinting.md](fingerprinting.md) — provider config, tracking endpoints, risk scoring
-- [security-and-privacy.md](security-and-privacy.md) — session, CSRF, roles, audit, masking
-- [local-development.md](local-development.md) — running the dev servers locally
-- [testing.md](testing.md) — test strategy and how to run each suite
-- [screens.md](screens.md) — annotated tour of each console page
+- [README.md](README.md) - this file; setup and first-admin creation
+- [admin-api.md](admin-api.md) - every `/admin/api/v1/*` route and its command
+- [react-architecture.md](react-architecture.md) - frontend layout and stack
+- [fingerprinting.md](fingerprinting.md) - provider config, tracking endpoints, risk scoring
+- [security-and-privacy.md](security-and-privacy.md) - session, CSRF, roles, audit, masking
+- [local-development.md](local-development.md) - running the dev servers locally
+- [testing.md](testing.md) - test strategy and how to run each suite
+- [screens.md](screens.md) - annotated tour of each console page
 
 ## Prerequisites
 

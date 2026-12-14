@@ -2,7 +2,7 @@
 
 **Parent task:** 04.0 REST and CLI adapters
 **State:** ⬜ Not started
-**Depends on:** 02 (bridge), 01 (args builder), 06 (handler cleanup done, so this adds to a clean file), 08 (gate and `command_api_caller` — this subtask's **only** auth mechanism in 0006, see Access control), 03.0/14, 03.0/18 (`link.list` registered in the runtime)
+**Depends on:** 02 (bridge), 01 (args builder), 06 (handler cleanup done, so this adds to a clean file), 08 (gate and `command_api_caller` - this subtask's **only** auth mechanism in 0006, see Access control), 03.0/14, 03.0/18 (`link.list` registered in the runtime)
 **Blocks:** 10 (route table documentation regeneration), Milestone 0002 task 04.0
 **Estimated size:** M
 **Suggested agent:** cpp-expert

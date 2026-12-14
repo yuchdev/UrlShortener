@@ -26,13 +26,13 @@ follow-up), read it for the exact headings and read this for how to fill them.
 ## Decision
 
 The change being adopted, in the present tense ("We will …"). One clear choice.
-If it is still genuinely open, the ADR is premature — write it once the
+If it is still genuinely open, the ADR is premature - write it once the
 `app-architect` has a direction, since this skill only scaffolds.
 
 ## Alternatives Considered
 
 A **table** (`| Option | Pros | Cons | Verdict |`). Include the chosen option's
-serious rivals — an ADR with an empty or single-row table reads as undecided.
+serious rivals - an ADR with an empty or single-row table reads as undecided.
 Every rejected row needs a concrete reason, not just "worse". For this project,
 typical rivals are storage backends (sqlite vs postgres vs redis), cache
 strategy (cache-aside vs write-through), or redirect status semantics (301 vs
@@ -44,7 +44,7 @@ Split **Positive** and **Negative**. Negative is the honest part: migration cost
 new failure modes, lock-in. For a URL Shortener change, call out anything touching
 the **redirect fast path** (added latency, extra I/O), **link lifecycle**
 correctness, **cache invalidation**, or **security** (SSRF surface, auth, secret
-handling) explicitly — those are the consequences a reviewer looks for first.
+handling) explicitly - those are the consequences a reviewer looks for first.
 
 ## Validation / Rollout
 
@@ -62,8 +62,8 @@ benchmark.
 
 ## Anti-patterns to avoid
 
-- Marking a fresh ADR `Accepted` — sign-off is a human step.
-- An empty Alternatives table or an all-positive Consequences section — both
+- Marking a fresh ADR `Accepted` - sign-off is a human step.
+- An empty Alternatives table or an all-positive Consequences section - both
   signal the decision wasn't really weighed.
-- Recording an implementation detail as an ADR — ADRs capture *decisions with
+- Recording an implementation detail as an ADR - ADRs capture *decisions with
   trade-offs*, not routine code.

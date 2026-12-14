@@ -10,7 +10,7 @@
 Implement paginated URL pair browsing (`/admin/url-pairs`) and per-link
 analytics detail pages (`/admin/analytics/links`, `/admin/analytics/links/
 {slug}`), including the admin-only "disable URL pair" write action. URL pairs
-are addressed by **slug** (ADR 0004 §6; 0006 decision D1 — no numeric `id`
+are addressed by **slug** (ADR 0004 §6; 0006 decision D1 - no numeric `id`
 arg). The operational list/detail/disable surface is a thin route→command
 adapter over the reused `link.list/get/update/enable/disable` commands; the
 per-link analytics is the new `analytics.link*` command family. This is part
@@ -61,7 +61,7 @@ them; integration happens once 01/02 land. Subtask 04 (tests) runs last.
   commands and `analytics.link*` new commands; there is **no**
   `UrlPairsAdminRepository`, **no** controller business logic, and no direct
   storage access for links (ADR 0004 §6, §7).
-- The console-editable fields are exactly what `link.update` accepts — `enabled`,
+- The console-editable fields are exactly what `link.update` accepts - `enabled`,
   `expires_at`, `tags`, `metadata`, `campaign`. **`target_url`, `redirect_type`,
   and the slug are immutable** through the console (T-164); enable/disable map to
   `link.enable`/`link.disable`. Delete/restore are **out of scope** here (the
@@ -69,4 +69,4 @@ them; integration happens once 01/02 land. Subtask 04 (tests) runs last.
   CLI/TUI.
 - The per-link recent-events route is the new `analytics.link_events` command
   (exact-slug scope, **no `client_id_hash`** in the projection), **not**
-  `db.rows` — see subtask 02 (T-158/T-159).
+  `db.rows` - see subtask 02 (T-158/T-159).

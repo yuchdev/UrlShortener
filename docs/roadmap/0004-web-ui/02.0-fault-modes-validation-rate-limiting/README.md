@@ -6,8 +6,8 @@
 ## Scope
 
 Make the shorten flow honest under failure. This task adds the one new backend
-surface a public create form needs — a config-gated, fail-open rate limiter
-returning `429` — and builds the frontend fault-state model that maps every
+surface a public create form needs - a config-gated, fail-open rate limiter
+returning `429` - and builds the frontend fault-state model that maps every
 backend error code plus network/timeout/offline/clipboard conditions to a
 defined UI state, then wires that model into the shorten UI and covers each
 state with component tests.
@@ -15,10 +15,10 @@ state with component tests.
 Fault modes are a first-class deliverable of this milestone, not an
 afterthought. Two facts drive the design and must be honored exactly:
 
-- **SSRF opacity** — malformed URL and blocked private-host target both return
+- **SSRF opacity** - malformed URL and blocked private-host target both return
   the same `invalid_url` 400; the UI shows one honest, non-leaky message for
   both (see [plan.md SC3](/docs/roadmap/0004-web-ui/plan.md)).
-- **No existing create rate limit** — `429` requires new backend work, stated
+- **No existing create rate limit** - `429` requires new backend work, stated
   plainly as new, not as reuse of the redirect-path limiter (see
   [plan.md SC5](/docs/roadmap/0004-web-ui/plan.md)).
 
@@ -34,14 +34,14 @@ afterthought. Two facts drive the design and must be honored exactly:
 ## Key constraints
 
 - The rate limiter is **new** backend work: config-gated, off/no-op by
-  default, and fail-open — a limiter error never blocks a legitimate create.
+  default, and fail-open - a limiter error never blocks a legitimate create.
   It returns `429` in the standard SC2 envelope (see
   [plan.md SC5](/docs/roadmap/0004-web-ui/plan.md)). It is *not* the
   redirect-path limiter reused.
 - Malformed and blocked-target URLs map to **one** shared message; the UI must
   never hint that a target was blocked for being private/internal (see
   [plan.md SC3](/docs/roadmap/0004-web-ui/plan.md)).
-- The fault-state model is a typed, exhaustive mapping — every SC2 code plus
+- The fault-state model is a typed, exhaustive mapping - every SC2 code plus
   transport conditions has a defined state; no unhandled/`else` that silently
   swallows a failure.
 - No secrets, DSNs, IPs, or `request_id` internals leaked into UI copy beyond

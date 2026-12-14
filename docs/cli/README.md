@@ -47,7 +47,7 @@ Pass `--storage-config <same-yaml>` to both the server and the CLI to share
 one persistent backend. Useful for one-off admin operations (`link disable`,
 `link delete`) against a running server without needing the REST API.
 
-**Example — SQLite backend, two separate invocations:**
+**Example - SQLite backend, two separate invocations:**
 
 Assuming `storage.yaml` contains:
 
@@ -74,7 +74,7 @@ CLI commands from different working directories; a relative path is resolved
 against the process working directory at startup.
 
 **Cross-process visibility:** a change made by the CLI (e.g. `link disable`)
-becomes visible to a running server within one L1 cache TTL — at most **5 s**
+becomes visible to a running server within one L1 cache TTL - at most **5 s**
 for persistent backends, independent of redirect traffic rate.
 
 **Redirect counters (write-behind):** redirect counts are flushed to the
@@ -107,7 +107,7 @@ url_shortener link <verb> [flags...]
 
 On success (exit 0), a single JSON object (the `result` field only, legacy
 format) is written to **stdout**. On failure (exit > 0), a diagnostic line is
-written to **stderr** with stdout empty — suitable for scripting with `$?`
+written to **stderr** with stdout empty - suitable for scripting with `$?`
 alone:
 
 ```bash
@@ -274,10 +274,10 @@ The exit-code mapping is implemented by `ExitCodeForAppError` in
 HTTP statuses is in
 [`docs/commands/README.md`](../commands/README.md#1-envelope).
 
-**Usage errors (all modes).** A command-line *usage* error — an unknown
+**Usage errors (all modes).** A command-line *usage* error - an unknown
 subcommand (`url_shortener nonsense`), an unknown `link` verb
 (`url_shortener link bogus`), an unknown flag, a flag missing its value, a bad
-flag value, or a mutually-exclusive flag combination — is reported on **stderr**
+flag value, or a mutually-exclusive flag combination - is reported on **stderr**
 and exits `2` (bad input) in **every** mode, never the FATAL `unhandled_exception`
 log line and exit `1` that is reserved for genuinely unexpected failures.
 Diagnostics are value-free and control-sanitized: a supplied flag *value* is
@@ -304,8 +304,8 @@ Nine legacy `link <verb>` sugar commands are available. They compile flags to
 the same `args` object as `cmd <name> --json` and produce the `result` field
 only (backward-compatible with pre-0006 scripts). `link get` and `link preview`
 each cover two REST endpoints via a `--slug`/`--id` selector. For the full
-command catalog — including `link.list`, `db.*`, `job.*`, `system.info`,
-`link.import`, and `link.export` (accessible via `cmd`) — see
+command catalog - including `link.list`, `db.*`, `job.*`, `system.info`,
+`link.import`, and `link.export` (accessible via `cmd`) - see
 [`docs/commands/README.md`](../commands/README.md).
 
 | Verb | Command | REST operation_id | REST path |
@@ -455,7 +455,7 @@ url_shortener link create --url <URL> [options]
 | `--base-domain <URL>` | no | Base domain for rendering the generated short URL (overrides `SHORTENER_BASE_DOMAIN`). |
 | `--allow-private-targets` | no | Permit private/intranet target URLs for this invocation. |
 
-**Example — success**
+**Example - success**
 
 ```bash
 url_shortener link create --url https://example.com/docs --slug docs
@@ -485,9 +485,9 @@ stdout (single JSON line, formatted here for readability):
 }
 ```
 
-**Example — error** (invalid URL)
+**Example - error** (invalid URL)
 
-stderr: `create failed: invalid_url` — exit code 2.
+stderr: `create failed: invalid_url` - exit code 2.
 
 ---
 
@@ -514,7 +514,7 @@ url_shortener link get --id <ID>
 | `--slug <SLUG>` | one of | Look up by slug. |
 | `--id <ID>` | one of | Look up by opaque ID. |
 
-**Example — success**
+**Example - success**
 
 ```bash
 url_shortener link get --slug docs
@@ -522,9 +522,9 @@ url_shortener link get --slug docs
 
 stdout: same `LinkView` JSON shape as `link create` above.
 
-**Example — error** (not found)
+**Example - error** (not found)
 
-stderr: `get failed: not_found` — exit code 1.
+stderr: `get failed: not_found` - exit code 1.
 
 ---
 
@@ -559,7 +559,7 @@ url_shortener link update --slug <SLUG> [options]
 | `--campaign-id <VALUE>` | no | Campaign identifier. |
 | `--clear-campaign` | no | Clear the campaign field (explicit null). Mutually exclusive with `--campaign-*`. |
 
-**Example — success**
+**Example - success**
 
 ```bash
 url_shortener link update --slug docs --enabled false --tags "campaign,email"
@@ -567,9 +567,9 @@ url_shortener link update --slug docs --enabled false --tags "campaign,email"
 
 stdout: updated `LinkView` JSON.
 
-**Example — error** (not found)
+**Example - error** (not found)
 
-stderr: `update failed: not_found` — exit code 1.
+stderr: `update failed: not_found` - exit code 1.
 
 ---
 
@@ -593,7 +593,7 @@ url_shortener link delete --slug <SLUG>
 |------|----------|-------------|
 | `--slug <SLUG>` | yes | Slug of the link to soft-delete. |
 
-**Example — success**
+**Example - success**
 
 ```bash
 url_shortener link delete --slug docs
@@ -601,9 +601,9 @@ url_shortener link delete --slug docs
 
 stdout: `LinkView` JSON with `"status": "deleted"`.
 
-**Example — error** (not found)
+**Example - error** (not found)
 
-stderr: `delete failed: not_found` — exit code 1.
+stderr: `delete failed: not_found` - exit code 1.
 
 ---
 
@@ -626,7 +626,7 @@ url_shortener link enable --slug <SLUG>
 |------|----------|-------------|
 | `--slug <SLUG>` | yes | Slug of the link to enable. |
 
-**Example — success**
+**Example - success**
 
 ```bash
 url_shortener link enable --slug docs
@@ -634,9 +634,9 @@ url_shortener link enable --slug docs
 
 stdout: `LinkView` JSON with `"status": "active"`.
 
-**Example — error** (not found)
+**Example - error** (not found)
 
-stderr: `enable failed: not_found` — exit code 1.
+stderr: `enable failed: not_found` - exit code 1.
 
 ---
 
@@ -660,7 +660,7 @@ url_shortener link disable --slug <SLUG>
 |------|----------|-------------|
 | `--slug <SLUG>` | yes | Slug of the link to disable. |
 
-**Example — success**
+**Example - success**
 
 ```bash
 url_shortener link disable --slug docs
@@ -668,9 +668,9 @@ url_shortener link disable --slug docs
 
 stdout: `LinkView` JSON with `"status": "disabled"`.
 
-**Example — error** (not found)
+**Example - error** (not found)
 
-stderr: `disable failed: not_found` — exit code 1.
+stderr: `disable failed: not_found` - exit code 1.
 
 ---
 
@@ -693,7 +693,7 @@ url_shortener link restore --slug <SLUG>
 |------|----------|-------------|
 | `--slug <SLUG>` | yes | Slug of the link to restore. |
 
-**Example — success**
+**Example - success**
 
 ```bash
 url_shortener link restore --slug docs
@@ -701,9 +701,9 @@ url_shortener link restore --slug docs
 
 stdout: `LinkView` JSON with `"status": "active"` and `deleted_at` cleared.
 
-**Example — error** (not found)
+**Example - error** (not found)
 
-stderr: `restore failed: not_found` — exit code 1.
+stderr: `restore failed: not_found` - exit code 1.
 
 ---
 
@@ -711,7 +711,7 @@ stderr: `restore failed: not_found` — exit code 1.
 
 Preview a link's resolved status without triggering a redirect. Returns the
 reduced preview projection shared verbatim with the REST
-`GET /api/v1/links/{slug}/preview` endpoint — an operator's safety check that
+`GET /api/v1/links/{slug}/preview` endpoint - an operator's safety check that
 surfaces exactly the fields needed to decide whether a link is live, expired, or
 soft-deleted, and nothing else. The JSON object carries, in order: `slug`,
 `url`, `status`, `redirect_type`, `enabled`, `expires_at`, `deleted_at`
@@ -739,7 +739,7 @@ Exactly one of `--slug` or `--id` must be supplied (same selector rule as
 | `--slug <SLUG>` | one of | Preview by slug. |
 | `--id <ID>` | one of | Preview by opaque ID. |
 
-**Example — success**
+**Example - success**
 
 ```bash
 url_shortener link preview --slug docs
@@ -748,9 +748,9 @@ url_shortener link preview --slug docs
 stdout: reduced preview JSON, e.g.
 `{"slug":"docs","url":"https://example.com/docs","status":"active","redirect_type":"temporary","enabled":true,"expires_at":null,"deleted_at":null}`.
 
-**Example — error** (not found)
+**Example - error** (not found)
 
-stderr: `preview failed: not_found` — exit code 1.
+stderr: `preview failed: not_found` - exit code 1.
 
 ---
 
@@ -778,7 +778,7 @@ All four flags are required.
 | `--to <EPOCH>` | yes | Window end as a Unix epoch. |
 | `--bucket <BUCKET>` | yes | Aggregation granularity: `hour`, `day`, or `week`. |
 
-**Example — success**
+**Example - success**
 
 ```bash
 url_shortener link stats \
@@ -804,6 +804,6 @@ stdout (single JSON line, formatted here for readability):
 }
 ```
 
-**Example — error** (not found)
+**Example - error** (not found)
 
-stderr: `stats failed: not_found` — exit code 1.
+stderr: `stats failed: not_found` - exit code 1.

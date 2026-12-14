@@ -37,13 +37,13 @@ web/app/package.json                   # finalize test/e2e scripts (edit)
 4. Ensure the fault catalogue in `faultHandlers.ts` is the single source both
    component tests and e2e mirror, so the "every fault mode" requirement is
    traceable to one list.
-5. No behavior/feature changes — this is infrastructure consolidation only.
+5. No behavior/feature changes - this is infrastructure consolidation only.
 
 ## Constraints
 
 - Do not weaken existing per-task tests while moving them onto shared infra;
   they must still pass.
-- Keep the shared harness minimal — no speculative test frameworks.
+- Keep the shared harness minimal - no speculative test frameworks.
 
 ## Success criteria
 

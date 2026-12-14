@@ -7,7 +7,7 @@
 
 Add a minimal public preview page at `/app/preview/{slug}` that shows, for an
 existing short link, its target URL, status, and whether it is currently
-active — over the **already-public** preview endpoint. No new backend endpoint
+active - over the **already-public** preview endpoint. No new backend endpoint
 is needed: `GET /api/v1/links/{slug}/preview` (`handlePreviewLink` in
 `src/http/handlers/link_handlers.cpp`) exists and requires no auth today (see
 [plan.md SC1](/docs/roadmap/0004-web-ui/plan.md)).
@@ -26,12 +26,12 @@ and the fault-state model from task 02.0.
 
 ## Key constraints
 
-- No new backend endpoint — the existing public preview endpoint is used
+- No new backend endpoint - the existing public preview endpoint is used
   as-is.
 - Read-only: the page shows target/status/active and never edits, disables,
   or deletes (see [plan.md SC6](/docs/roadmap/0004-web-ui/plan.md)).
 - Not-found / expired / disabled are explicit, honest states, reusing the
   fault-state model where applicable.
-- The rendered target URL is untrusted content — display it safely (no
+- The rendered target URL is untrusted content - display it safely (no
   auto-navigation, no execution; render as text/inert link with appropriate
   `rel`).

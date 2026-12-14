@@ -36,7 +36,7 @@ are ignored to limit false positives.
 
 The full pattern table, the complete placeholder allowlist, per-type remediation,
 and the skipped-suffix list are in
-**[references/pattern-catalog.md](references/pattern-catalog.md)** — kept in sync
+**[references/pattern-catalog.md](references/pattern-catalog.md)** - kept in sync
 with `.claude/hooks/secret_scan.py`.
 
 ## Output

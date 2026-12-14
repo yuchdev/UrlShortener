@@ -17,7 +17,7 @@ boundary, the three provider implementations (`FingerprintProProvider`,
 `ThumbmarkProvider`, `NoopFingerprintProvider`), and the injected
 `IFingerprintProClient` verification seam with a fixture-backed fake.
 `FingerprintJsOssProvider` is **dropped** (ThumbmarkProvider is the single
-fallback — ADR 0004 §10). Configuration is `ServerConfig`/CLI/env: the
+fallback - ADR 0004 §10). Configuration is `ServerConfig`/CLI/env: the
 `fingerprinting:` YAML block and `mode: fast_redirect|enhanced_analytics|
 disabled` are **dropped** entirely (ADR 0004 §10, "Superseded spec promises").
 
@@ -53,7 +53,7 @@ include/url_shortener/core/config.hpp    # add ServerConfig::fingerprint block
 src/cli_parser.cpp                        # parse the flags/env below
 ```
 
-## Config (ServerConfig/CLI/env; ADR 0004 §10 — no app YAML)
+## Config (ServerConfig/CLI/env; ADR 0004 §10 - no app YAML)
 
 | Flag | Env | Default | Meaning |
 |---|---|---|---|
@@ -92,7 +92,7 @@ or `system.info` (`observability::redactSecretValue` applies to any key named
 - `ClientFingerprintEnvelope` / `FingerprintSignals` (`fingerprint_envelope.hpp`):
   the single normalized shape. Envelope fields: `provider`,
   `provider_request_id`, **`visitor_id_value`** (the provider's raw visitor
-  identifier string, hashed server-side by the worker — never a client-supplied
+  identifier string, hashed server-side by the worker - never a client-supplied
   hash), **`fingerprint_value`** (the provider's raw fingerprint identifier
   string, hashed server-side), `confidence`, `collected_at`,
   `collection_duration_ms`, `signals`. **G1 / T-206 (binding rename).** The
@@ -103,7 +103,7 @@ or `system.info` (`observability::redactSecretValue` applies to any key named
   **raw** provider identifier values only; the worker computes every stored
   `*_hash` via `analytics::IdentityHasher::hash(Kind, value)` over the server
   salt (subtask 06). **Any inbound field whose name ends in `_hash` is ignored**
-  by the normalizer — never parsed into the envelope, never stored, never used as
+  by the normalizer - never parsed into the envelope, never stored, never used as
   a key. The envelope carries no `*_hash` field at all. `FingerprintSignals`: bot,
   incognito,
   vpn, proxy, tor, relay, datacenter, tampering + `tampering_confidence`,
@@ -112,7 +112,7 @@ or `system.info` (`observability::redactSecretValue` applies to any key named
   `raw_debug_payload_ref` (raw payload storage is dropped with the YAML block).
   **Allowlist alignment (as-built, task 05.0).** When the ingest service later
   persists signals (subtask 06), each `{name, value}` must match the fixed
-  `fingerprint_signal.signal_name` allowlist — the 18 names in
+  `fingerprint_signal.signal_name` allowlist - the 18 names in
   [ADR 0004 §12](/docs/adr/0004-admin-console-reconciliation.md): `browser_family`,
   `browser_major_version`, `os_family`, `device_class`, `confidence`, `bot`,
   `incognito`, `vpn`, `proxy`, `tor`, `relay`, `datacenter`, `tampering`,
@@ -138,11 +138,11 @@ or `system.info` (`observability::redactSecretValue` applies to any key named
   (`fingerprint.provider`) with no call-site change.
 - `FingerprintNormalizer` (`fingerprint_normalizer.hpp`): the **one** place
   provider-specific JSON is parsed (using only `core/utils.hpp` /
-  `commands/json_scan.hpp` — no JSON library), producing a
+  `commands/json_scan.hpp` - no JSON library), producing a
   `ClientFingerprintEnvelope`. Provider-specific shapes never escape it
   (contract C1).
 - `IFingerprintProClient` (`i_fingerprint_pro_client.hpp`): the minimal
-  outbound-verification seam — a single method taking a request-id/token and
+  outbound-verification seam - a single method taking a request-id/token and
   returning a normalized verification result or an error (`bool` + `*error`).
   The shipped implementation is a **fixture-backed fake**,
   `FixtureFingerprintProClient`, reading `tests/fixtures/fingerprints/`
@@ -157,13 +157,13 @@ or `system.info` (`observability::redactSecretValue` applies to any key named
 2. `FingerprintProProvider` surfaces at least: `visitor_id`, `request_id`,
    `confidence`, bot, incognito/private, VPN/proxy/relay/datacenter, tampering
    + confidence + ML/anomaly score, anti-detect-browser, virtual-machine,
-   developer-tools/automation, velocity — all via the normalizer, verified
+   developer-tools/automation, velocity - all via the normalizer, verified
    through the injected `IFingerprintProClient`.
 3. `ThumbmarkProvider` documents its limitations in code comments
    (browser-only, spoofable, unverifiable server-side) and emits a lower
    `confidence` than the production provider. **D1 / T-204 (binding):** identity
    from the `thumbmark` and `noop` providers is **unverified client identity** and
-   the envelope `confidence` must reflect that — `thumbmark`/`noop` emit a
+   the envelope `confidence` must reflect that - `thumbmark`/`noop` emit a
    strictly lower `confidence` than a server-verified `fingerprint_pro` result, so
    the analyzer (subtask 02) can cap their influence. Poisoning of the
    open-source-fallback (`thumbmark`/`noop`) identity graph is an **accepted,

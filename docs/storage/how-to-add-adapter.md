@@ -4,7 +4,7 @@ Checklist:
 
 1. Implement the relevant storage interface(s). For `IMetadataRepository` all
    seven methods must be provided: `CreateLink`, `GetByShortCode`, `GetById`
-   (indexed lookup by stable id — SQL backends require an index on the `id`
+   (indexed lookup by stable id - SQL backends require an index on the `id`
    column analogous to migration `005_index_links_id`; a plain `CREATE INDEX`
    is write-blocking on large Postgres tables and should be run in a
    maintenance window), `UpdateLink`, `DeleteLink`, `ListLinks`, and `Exists`.

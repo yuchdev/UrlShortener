@@ -12,19 +12,19 @@ layout see [react-architecture.md](react-architecture.md).
 
 | Route | Page source (`web/admin/src/pages/`) | Navigation entry shown with |
 |---|---|---|
-| `/admin/login` | `LoginPage.tsx` | — |
+| `/admin/login` | `LoginPage.tsx` | - |
 | `/admin/dashboard` | `DashboardPage.tsx` | `analytics:read` |
 | `/admin/analytics/overview` | `AnalyticsOverviewPage.tsx` | `analytics:read` |
 | `/admin/url-pairs` | `UrlPairsPage.tsx` | `url_pairs:read` |
-| `/admin/url-pairs/{slug}` | `LinkDetailPage.tsx` | — |
-| `/admin/analytics/links` | `LinkAnalyticsPage.tsx` | — (reached from the link detail page) |
-| `/admin/analytics/links/{slug}` | `LinkDetailPage.tsx` (the same page) | — |
+| `/admin/url-pairs/{slug}` | `LinkDetailPage.tsx` | - |
+| `/admin/analytics/links` | `LinkAnalyticsPage.tsx` | - (reached from the link detail page) |
+| `/admin/analytics/links/{slug}` | `LinkDetailPage.tsx` (the same page) | - |
 | `/admin/visitor-profiles` | `VisitorProfilesPage.tsx` | `console_users:manage` |
-| `/admin/visitor-profiles/{id}` | `VisitorProfileDetailPage.tsx` | — |
+| `/admin/visitor-profiles/{id}` | `VisitorProfileDetailPage.tsx` | - |
 | `/admin/fingerprints` | `FingerprintsPage.tsx` | `console_users:manage` |
-| `/admin/fingerprints/{id}` | `FingerprintDetailPage.tsx` | — |
+| `/admin/fingerprints/{id}` | `FingerprintDetailPage.tsx` | - |
 | `/admin/ips` | `IpAddressesPage.tsx` | `console_users:manage` |
-| `/admin/ips/{id}` | `IpAddressDetailPage.tsx` | — |
+| `/admin/ips/{id}` | `IpAddressDetailPage.tsx` | - |
 | `/admin/referrers` | `PlaceholderPage.tsx` (placeholder, no content yet) | `analytics:read` |
 | `/admin/console-users` | `ConsoleUsersPage.tsx` | `console_users:manage` |
 | `/admin/audit-log` | `AuditLogPage.tsx` | `console_users:manage` |

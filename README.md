@@ -92,7 +92,7 @@ reproducibility and mirrors the Windows CI workflow exactly.
 Choose exactly **one** strategy and avoid mixing packages from different managers:
 duplicate Boost or OpenSSL installations will confuse CMake's library discovery.
 
-#### Option A — Homebrew (recommended)
+#### Option A - Homebrew (recommended)
 
 **Install prerequisites**
 
@@ -177,7 +177,7 @@ Then reference it in the **CMake options** field:
 -DCMAKE_PREFIX_PATH=$ENV{HOMEBREW_PREFIX}/opt/boost;$ENV{HOMEBREW_PREFIX}/opt/openssl@3;$ENV{HOMEBREW_PREFIX}/opt/libpq;$ENV{HOMEBREW_PREFIX}/opt/sqlite -DBoost_NO_BOOST_CMAKE=ON
 ```
 
-#### Option B — MacPorts
+#### Option B - MacPorts
 
 Suitable if you already manage a MacPorts installation. Adjust the PostgreSQL
 version suffix to what MacPorts currently provides:
@@ -203,12 +203,12 @@ cmake .. -G Ninja -DCMAKE_PREFIX_PATH=/opt/local -DBoost_NO_BOOST_CMAKE=ON
 cmake --build .
 ```
 
-#### Option C — vcpkg
+#### Option C - vcpkg
 
 vcpkg provides the strongest cross-platform reproducibility. The project ships a
 `vcpkg.json` manifest at the repository root that declares all required ports
 (Boost components, OpenSSL, libpq, sqlite3, yaml-cpp, hiredis), so vcpkg installs
-everything automatically during the first CMake configure — no separate
+everything automatically during the first CMake configure - no separate
 `vcpkg install` step is needed.
 
 **Bootstrap vcpkg** (one-time setup):
@@ -357,7 +357,7 @@ The `url_shortener` binary currently starts against the in-memory backend, which
 requires no external dependencies. YAML-driven backend selection
 (`StorageConfig`, `StorageFactory`/`BuildStorageAdapters`) exists in the storage
 composition layer and is exercised by the SQLite/PostgreSQL/Redis integration and
-contract test suites — see [`docs/storage/configuration.md`](docs/storage/configuration.md)
+contract test suites - see [`docs/storage/configuration.md`](docs/storage/configuration.md)
 for the config schema.
 
 Backend tradeoffs are documented in
@@ -453,7 +453,7 @@ The binary runs as a one-shot link-management client when invoked as
 started; the command executes, writes a response to stdout, and exits.
 
 ```bash
-# Create a short link — exit 0, JSON on stdout
+# Create a short link - exit 0, JSON on stdout
 ./cmake-build/url_shortener link create \
   --url https://example.com/docs --slug docs
 
@@ -492,7 +492,7 @@ per-process and non-persistent: two separate invocations do **not** share
 state. Pass `--storage-config <file>` to select a persistent backend (SQLite,
 PostgreSQL) so that separate invocations share the same data store.
 
-Full reference — all nine `link <verb>` verbs (`create`, `get`, `update`,
+Full reference - all nine `link <verb>` verbs (`create`, `get`, `update`,
 `delete`, `enable`, `disable`, `restore`, `preview`, `stats`), plus the
 generic `cmd <command>`, flags, and exit codes:
 [`docs/cli/README.md`](docs/cli/README.md).
@@ -514,7 +514,7 @@ Features:
 - Run any command from the Command Palette (all commands, same behavior as REST/CLI).
 - Bulk import/export and job progress tracking.
 
-The UI runs the same `CommandRegistry` as the REST API and CLI — no separate
+The UI runs the same `CommandRegistry` as the REST API and CLI - no separate
 business logic, no network connection required.
 
 ```
@@ -541,7 +541,7 @@ viewing click analytics, exploring visitor/fingerprint/IP identity data, managin
 console users, and reviewing audit logs. It is served by a **dedicated loopback-only
 HTTP listener** (`AdminHttpServer`) that is **off by default** and completely
 separate from the public `0.0.0.0` shortener listener. Never expose the admin port
-to the network — it is designed for access over an SSH tunnel or on the same host
+to the network - it is designed for access over an SSH tunnel or on the same host
 only.
 
 ### Starting the server with the admin listener
@@ -600,22 +600,22 @@ for the full local setup (seeding data, tracking, Playwright e2e).
 
 ### Admin console reference
 
-- [`docs/admin-console/README.md`](docs/admin-console/README.md) — setup, flags,
+- [`docs/admin-console/README.md`](docs/admin-console/README.md) - setup, flags,
   first-admin creation, security notes.
-- [`docs/admin-console/admin-api.md`](docs/admin-console/admin-api.md) — every
+- [`docs/admin-console/admin-api.md`](docs/admin-console/admin-api.md) - every
   `/admin/api/v1/*` route.
 - [`docs/admin-console/security-and-privacy.md`](docs/admin-console/security-and-privacy.md)
-  — session, CSRF, roles, audit log, masking.
+  - session, CSRF, roles, audit log, masking.
 - [`docs/admin-console/fingerprinting.md`](docs/admin-console/fingerprinting.md)
-  — provider config, tracking endpoints, risk scoring.
+  - provider config, tracking endpoints, risk scoring.
 - [`docs/admin-console/local-development.md`](docs/admin-console/local-development.md)
-  — running dev servers locally.
-- [`docs/admin-console/testing.md`](docs/admin-console/testing.md) — test strategy
+  - running dev servers locally.
+- [`docs/admin-console/testing.md`](docs/admin-console/testing.md) - test strategy
   and how to run each suite.
-- [`docs/admin-console/screens.md`](docs/admin-console/screens.md) — annotated
+- [`docs/admin-console/screens.md`](docs/admin-console/screens.md) - annotated
   tour of each console page.
 - [`docs/admin-console/react-architecture.md`](docs/admin-console/react-architecture.md)
-  — frontend stack and layout.
+  - frontend stack and layout.
 
 ## Core API
 
@@ -769,7 +769,7 @@ ctest --test-dir cmake-build -L conformance --output-on-failure
 # All labeled suites
 ctest --test-dir cmake-build -L "unit|contract|integration|e2e|conformance" --output-on-failure
 
-# Performance guard (advisory — the redirect guard measures only on optimized builds
+# Performance guard (advisory - the redirect guard measures only on optimized builds
 # and is not a pass/fail gate in Debug)
 ctest --test-dir cmake-build -L perf --output-on-failure
 ```
@@ -795,32 +795,19 @@ and `tools/sqlite_state_assert.py` for asserting SQLite state directly.
 
 ## Repo guides
 
-- [`ARCHITECTURE.md`](ARCHITECTURE.md) — high-level architecture overview.
-- [`docs/adr/README.md`](docs/adr/README.md) — Architecture Decision Record index
-  (ADR 0001–0003).
-- [`docs/commands/README.md`](docs/commands/README.md) — unified command catalog:
-  envelope, all commands, transports, and job model (ADR 0002).
-- [`docs/commands/adding-a-transport.md`](docs/commands/adding-a-transport.md) —
-  how to add a new stream transport (`ITransportAdapter` contract, NDJSON framing).
-- [`docs/cli/README.md`](docs/cli/README.md) — CLI reference: all nine `link <verb>`
-  subcommands, the `cmd` subcommand, `serve-stdio`, flags, and exit codes.
-- [`docs/tui/README.md`](docs/tui/README.md) — TUI user guide: launching, screens,
-  hotkeys, import/export, jobs, read-only mode, and troubleshooting.
-- [`docs/api/README.md`](docs/api/README.md) — HTTP API reference generated from
-  the C++ `RouteRegistry`.
-- [`docs/configuration.md`](docs/configuration.md) — full configuration reference
-  for server, TLS, logging, hardening, metrics, and storage knobs.
-- [`docs/backend-selection.md`](docs/backend-selection.md) — storage backend
-  comparison, maturity levels, failure modes, and migration notes.
-- [`docs/storage/configuration.md`](docs/storage/configuration.md) — YAML storage
-  config reference with examples for in-memory, SQLite, PostgreSQL, and Redis.
-- [`docs/storage/how-to-add-adapter.md`](docs/storage/how-to-add-adapter.md) —
-  step-by-step guide for adding a new storage backend.
-- [`docs/analytics.md`](docs/analytics.md) — analytics pipeline, privacy model,
-  and output interpretation.
-- [`docs/admin-console/README.md`](docs/admin-console/README.md) — admin console
-  setup, loopback listener, flags, first-admin creation, and security notes.
-- [`docs/benchmarking.md`](docs/benchmarking.md) — redirect benchmarking guide.
-- [`docs/deployment.md`](docs/deployment.md) — deployment and operational guide.
-- [`scripts/setup_ubuntu_dependencies.sh`](scripts/setup_ubuntu_dependencies.sh) —
-  Ubuntu dependency bootstrap.
+- [`ARCHITECTURE.md`](ARCHITECTURE.md) - high-level architecture overview.
+- [`docs/adr/README.md`](docs/adr/README.md) - Architecture Decision Record index (ADR 0001–0003).
+- [`docs/commands/README.md`](docs/commands/README.md) - unified command catalog: envelope, all commands, transports, and job model (ADR 0002).
+- [`docs/commands/adding-a-transport.md`](docs/commands/adding-a-transport.md) - how to add a new stream transport (`ITransportAdapter` contract, NDJSON framing).
+- [`docs/cli/README.md`](docs/cli/README.md) - CLI reference: all nine `link <verb>` subcommands, the `cmd` subcommand, `serve-stdio`, flags, and exit codes.
+- [`docs/tui/README.md`](docs/tui/README.md) - TUI user guide: launching, screens, hotkeys, import/export, jobs, read-only mode, and troubleshooting.
+- [`docs/api/README.md`](docs/api/README.md) - HTTP API reference generated from the C++ `RouteRegistry`.
+- [`docs/configuration.md`](docs/configuration.md) - full configuration reference for server, TLS, logging, hardening, metrics, and storage knobs.
+- [`docs/backend-selection.md`](docs/backend-selection.md) - storage backend comparison, maturity levels, failure modes, and migration notes.
+- [`docs/storage/configuration.md`](docs/storage/configuration.md) - YAML storage config reference with examples for in-memory, SQLite, PostgreSQL, and Redis.
+- [`docs/storage/how-to-add-adapter.md`](docs/storage/how-to-add-adapter.md) - step-by-step guide for adding a new storage backend.
+- [`docs/analytics.md`](docs/analytics.md) - analytics pipeline, privacy model, and output interpretation.
+- [`docs/admin-console/README.md`](docs/admin-console/README.md) - admin console setup, loopback listener, flags, first-admin creation, and security notes.
+- [`docs/benchmarking.md`](docs/benchmarking.md) - redirect benchmarking guide.
+- [`docs/deployment.md`](docs/deployment.md) - deployment and operational guide.
+- [`scripts/setup_ubuntu_dependencies.sh`](scripts/setup_ubuntu_dependencies.sh) - Ubuntu dependency bootstrap.

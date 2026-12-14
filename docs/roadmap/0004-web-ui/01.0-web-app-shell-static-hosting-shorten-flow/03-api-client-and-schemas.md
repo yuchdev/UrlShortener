@@ -28,10 +28,10 @@ web/app/src/hooks/useCreateLink.ts
 1. `apiClient.ts` is a thin fetch wrapper: base URL derived from
    `app/config.ts`, JSON content type, and a single place that inspects the
    response status and either returns parsed success JSON or throws a typed
-   error built from the SC2 envelope. No auth headers, no cookies — public
+   error built from the SC2 envelope. No auth headers, no cookies - public
    API (see [plan.md SC1](/docs/roadmap/0004-web-ui/plan.md)).
 2. `schemas.ts` defines Zod schemas for the **verified** response shapes:
-   - Create (`POST /api/v1/links`): the `serializeLinkViewJson` shape —
+   - Create (`POST /api/v1/links`): the `serializeLinkViewJson` shape -
      `{ id, slug, url, short_url, status, redirect_type, ... }` (see
      `src/app/link_command_service.cpp`). Model the fields the UI actually
      uses (`slug`, `url`, `short_url`, `status`, `redirect_type`) as required;
@@ -39,7 +39,7 @@ web/app/src/hooks/useCreateLink.ts
    - Preview (`GET /api/v1/links/{slug}/preview`):
      `{ slug, url, status, redirect_type, enabled, expires_at, deleted_at }`
      (consumed by task 03.0, but define the schema here alongside the others).
-   - Error envelope (SC2): `{ error: { code, message, request_id } }` — note
+   - Error envelope (SC2): `{ error: { code, message, request_id } }` - note
      `request_id` is **not** `req_`-prefixed; do not assume 0002's C4 format.
 3. `errors.ts` defines a typed error class/type carrying `code`, `message`,
    `request_id`, and the HTTP status, produced whenever the response is not
@@ -61,7 +61,7 @@ web/app/src/hooks/useCreateLink.ts
 - Do not invent fields the backend does not return. If a field the UI wants
   isn't in the verified shapes, surface that gap to `app-architect` rather
   than fabricating it.
-- No fault-to-UI-state mapping here — that is task 02.0. This subtask parses
+- No fault-to-UI-state mapping here - that is task 02.0. This subtask parses
   faithfully and stops.
 
 ## Success criteria

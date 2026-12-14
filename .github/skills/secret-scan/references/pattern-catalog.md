@@ -7,7 +7,7 @@ source changes, update this file (drift here means the catalog lies about what i
 actually blocked).
 
 > Note: this file deliberately describes secret *shapes* in prose and uses
-> `${VAR}`/placeholder forms in every example — a literal credential here would be
+> `${VAR}`/placeholder forms in every example - a literal credential here would be
 > blocked by the very hook it documents.
 
 ## Scope
@@ -22,7 +22,7 @@ assigned secrets.
 
 | Type | Shape (described, not literal) | Remediation |
 |------|--------------------------------|-------------|
-| Private key block | a `BEGIN … PRIVATE KEY` PEM header (RSA/EC/DSA/OPENSSH/PGP) — the `--tls-key` material | Remove; rotate the key/cert; store it outside the repo and pass its path via `ServerConfig`/`--tls-key`, never inline. |
+| Private key block | a `BEGIN … PRIVATE KEY` PEM header (RSA/EC/DSA/OPENSSH/PGP) - the `--tls-key` material | Remove; rotate the key/cert; store it outside the repo and pass its path via `ServerConfig`/`--tls-key`, never inline. |
 | Postgres URL with password | a `postgres://`/`postgresql://` DSN carrying inline `user:password@` credentials | Move credentials to env; build the DSN as `postgres://user:${PGPASSWORD}@host` and load via YAML/`ServerConfig`. |
 | Redis URL with password | a `redis://`/`rediss://` URL carrying an inline password before `@` | Move the password to `${REDIS_PASSWORD}`; keep it out of source and config committed to the repo. |
 | Analytics hash salt | an `analytics_..._hash_salt` / `url_shortener_analytics_hash_salt` assignment to a quoted 6+ char literal | Load the salt from env/secret manager at runtime; never commit the production salt. The `dev-analytics-salt` default is allowlisted as a non-secret dev value. |
@@ -36,7 +36,7 @@ A line is skipped if it contains any of these case-insensitive substrings:
 `$env:`, `<your`, `redacted`, `fake`, `test`, `dev-analytics-salt`.
 
 This is why `dsn = "postgres://app:${PGPASSWORD}@db/prod"` and
-`token = "your-token-here"` pass — they read as obvious non-secrets. Consequence:
+`token = "your-token-here"` pass - they read as obvious non-secrets. Consequence:
 the correct fix for a real hit is to convert it into an allowlisted form (a
 `${VAR}` reference), which also makes the scanner pass.
 
@@ -44,20 +44,20 @@ the correct fix for a real hit is to convert it into an allowlisted form (a
 
 Binary/large artifacts are not scanned: `.lock`, `.png`, `.jpg`, `.jpeg`, `.gif`,
 `.pdf`, `.db`, `.sqlite`. A committed `.sqlite`/`.db` is skipped by the scanner but
-may still contain user data — never commit a populated database regardless.
+may still contain user data - never commit a populated database regardless.
 
 ## Reporting rules
 
-- Print `file:line: <type>: <short excerpt>` — **never** the full secret value.
+- Print `file:line: <type>: <short excerpt>` - **never** the full secret value.
 - On any hit: instruct the user to (1) remove the literal, (2) **rotate** it if it
   ever reached a remote, (3) replace with an env/`${VAR}` reference loaded through
   `ServerConfig`/YAML at runtime, or a secrets manager.
 - If the secret was already committed, recommend `git filter-repo` / history
-  rewrite — deletion in a new commit does not remove it from history.
+  rewrite - deletion in a new commit does not remove it from history.
 
 ## False-positive handling
 
 If a real detection is genuinely not a secret (e.g. a test fixture), prefer making
 it *look* like a placeholder (add `example`/`dummy`/`test` context or a `${VAR}`)
-rather than widening the allowlist — the allowlist is shared with the blocking
+rather than widening the allowlist - the allowlist is shared with the blocking
 hook, so loosening it weakens the automatic gate for everyone.

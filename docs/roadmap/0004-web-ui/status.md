@@ -32,7 +32,7 @@ exactly: React + TypeScript + Vite + TanStack Router/Query + React Hook Form
   `normalizeTargetUrl` (`src/core/utils.cpp`) rejects private-host targets
   (`isPrivateHost`, unless `SHORTENER_ALLOW_PRIVATE_TARGETS`) with the *same*
   `invalid_url` 400 as a plainly malformed URL. The client cannot distinguish
-  "malformed" from "blocked internal target" and must not try — doing so would
+  "malformed" from "blocked internal target" and must not try - doing so would
   leak whether an internal host exists. Both map to one honest, non-leaky
   message. This is load-bearing for the fault-state model, not a cosmetic
   copy choice. See [plan.md SC3](/docs/roadmap/0004-web-ui/plan.md).
@@ -41,7 +41,7 @@ exactly: React + TypeScript + Vite + TanStack Router/Query + React Hook Form
   (`src/http/handlers/redirect_handlers.cpp`), *not* into
   `POST /api/v1/links`. A public unauthenticated create form is an abuse
   vector, so the mandatory `429` fault mode requires a genuinely new,
-  config-gated, fail-open backend surface (task 02.0 subtask 01) — stated as
+  config-gated, fail-open backend surface (task 02.0 subtask 01) - stated as
   new work, not as reuse of the redirect limiter. See
   [plan.md SC5](/docs/roadmap/0004-web-ui/plan.md).
 - **Reuse, not fork, of `/api/v1/links`.** The three endpoints are already

@@ -24,7 +24,7 @@ statements). See [ADR 0004 §13](/docs/adr/0004-admin-console-reconciliation.md)
 
 ## Depends on
 
-- **Every prior task (01.0–08.0)** at least scaffolded — the e2e specs and
+- **Every prior task (01.0–08.0)** at least scaffolded - the e2e specs and
   documentation exercise the full login -> dashboard -> explorer -> exports flow,
   so in practice this task finishes last.
 

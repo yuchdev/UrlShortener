@@ -11,18 +11,18 @@
 
 Cover the URL-pair list/detail/disable adapter (incl. the new path-template and
 mutation route kinds), the `analytics.link*` commands (incl. the new
-`analytics.link_events`), and the frontend pages — explicitly including the
+`analytics.link_events`), and the frontend pages - explicitly including the
 read-only-cannot-disable permission case, the audit-on-disable assertion, the
 hostile-slug corpus (T-157), the exact-slug events scoping (T-158), the
 `client_id_hash` omission (T-159), the disable-stops-public-redirect guarantee
 (T-161), and the audit-write-failure path (T-163). `UrlPairsAdminRepositoryTest`
 is **removed** (there is no `UrlPairsAdminRepository`; URL-pair CRUD is `link.*`
-commands — ADR 0004 §6).
+commands - ADR 0004 §6).
 
 ## Files to add
 
 Backend (C++; registered in `sources.cmake`, target prefix `admin__`). Stems
-continue after the existing admin suites — unit after 23, integration after 15,
+continue after the existing admin suites - unit after 23, integration after 15,
 contract after 02:
 
 ```text
@@ -60,8 +60,8 @@ web/admin/src/components/analytics/DisableUrlPairDialog.test.tsx
    `24_analytics_links_command_test` asserts the `analytics.links` result shape
    and the **single batch** (no N+1) distinct-count merge for a multi-slug page.
 2. `26_url_pair_route_matching_test` drives the template matcher with a hostile
-   `{slug}` corpus — `..`, `a/b`, `a%2fb`, `a%5cb`, `a%00`, a control byte, a
-   trailing slash, a 65-byte segment, `admin` — each yielding `400 invalid_request`
+   `{slug}` corpus - `..`, `a/b`, `a%2fb`, `a%5cb`, `a%00`, a control byte, a
+   trailing slash, a 65-byte segment, `admin` - each yielding `400 invalid_request`
    with **no** command executed; asserts `PATCH /url-pairs` (no slug) is not
    mis-routed, a wrong method on a known path returns `405` + `Allow`, exact
    routes win over templates, and a body `{"slug":...}` cannot override the path
@@ -69,8 +69,8 @@ web/admin/src/components/analytics/DisableUrlPairDialog.test.tsx
 3. `27_link_events_projection_test` seeds `click_events` for slugs `ab` and `abc`
    (and a link whose domain contains `ab`), asserts `.../links/ab/events` returns
    **only** `ab`'s events (zero cross-match) newest-first, and pins the exact
-   projection — `event_id, occurred_at, status_code, domain, referrer,
-   user_agent` — with **no `client_id_hash`** for both Admin and read-only roles.
+   projection - `event_id, occurred_at, status_code, domain, referrer,
+   user_agent` - with **no `client_id_hash`** for both Admin and read-only roles.
 4. `16_url_pairs_api_test` / `17_link_analytics_api_test` drive the real admin
    router (`AdminRouterBuilder::buildAdminRouter`) with a seeded in-memory backend
    and an authenticated Admin session, asserting pagination, slug addressing, the
@@ -78,12 +78,12 @@ web/admin/src/components/analytics/DisableUrlPairDialog.test.tsx
 5. `18_read_only_cannot_disable_url_pair_test` asserts a **read-only**
    (`ControlSet::User`) session receives `not_authorized` (not a silent no-op)
    from `PATCH /admin/api/v1/url-pairs/{slug}` with `{"enabled":false}`, and that
-   an Admin session succeeds — enforced by the registry, not the adapter. Kept in
+   an Admin session succeeds - enforced by the registry, not the adapter. Kept in
    its own file so CI surfaces a permission regression distinctly.
 6. **T-161 (through the public listener).** `19_disable_stops_public_redirect_test`
    creates a link, confirms `GET /{slug}` on the **public** listener redirects,
    disables it via the admin PATCH, and asserts the public redirect is refused
-   (not a redirect) within the asserted bound — for the in-memory backend and,
+   (not a redirect) within the asserted bound - for the in-memory backend and,
    where the suite can configure it, with the cache enabled. A documented note (in
    the test or spec) records the worst case: when the cache backend is unreachable,
    fail-open invalidation means the stale entry can serve until its TTL.

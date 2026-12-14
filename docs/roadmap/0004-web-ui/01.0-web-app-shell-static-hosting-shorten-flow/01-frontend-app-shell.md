@@ -9,7 +9,7 @@
 
 Scaffold the React + TypeScript + Vite application under `web/app/` with its
 build tooling, provider tree, routing skeleton, base UI primitives, and layout
-chrome — everything needed to render a shell page under `/app`, before any API
+chrome - everything needed to render a shell page under `/app`, before any API
 or form logic exists.
 
 ## Files to add
@@ -49,24 +49,24 @@ web/app/src/pages/NotFoundPage.tsx
    minimum `/app` (the shorten page) and a catch-all `NotFoundPage`. The
    `/app/preview/{slug}` route is added by task 03.0.
 4. Wire TanStack Query in `app/providers.tsx` with sensible defaults
-   (mutations for create; short/zero stale-time — this app has no long-lived
+   (mutations for create; short/zero stale-time - this app has no long-lived
    cached lists).
 5. `Header` and `Footer` render minimal branding/chrome; `AppLayout` wraps a
-   routed page outlet. No navigation menu is required — this is a
+   routed page outlet. No navigation menu is required - this is a
    single-purpose tool.
 6. `Button`, `Card`, `Input`, `Spinner`, `EmptyState`, `ErrorState` are
    Tailwind-based internal component wrappers (shadcn/ui-style). Pages must
    not use a third-party component library directly.
 7. `ShortenPage` here is a placeholder shell (e.g. a `Card` with a static
-   heading) — the real form lands in [subtask 04](04-shorten-flow-ui.md).
+   heading) - the real form lands in [subtask 04](04-shorten-flow-ui.md).
 8. `web/app/package.json` must be buildable with `npm ci && npm run build`
    producing `web/app/dist/`.
 
 ## Constraints
 
-- Layout / scaffolding only — no API client, no form logic, no Zod schemas in
+- Layout / scaffolding only - no API client, no form logic, no Zod schemas in
   this subtask's files (those are subtasks 03 and 04).
-- No auth, no `localStorage`, no cookies — public page.
+- No auth, no `localStorage`, no cookies - public page.
 - Keep the primitive set minimal; do not add speculative UI components not
   used by the shorten or preview flows.
 

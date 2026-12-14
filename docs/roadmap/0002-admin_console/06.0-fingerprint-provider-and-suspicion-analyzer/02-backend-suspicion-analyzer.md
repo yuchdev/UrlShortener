@@ -15,7 +15,7 @@ Implement the deterministic `SuspicionAnalyzer` rule engine and the
 request/history context into `risk_score`, `risk_level`, and `risk_reasons[]`.
 Thresholds and point values are read from `ServerConfig::fingerprint` (the
 `--fingerprint-risk-medium/-high/-critical` flags from subtask 01), **not** a
-YAML `FingerprintConfig` (dropped — ADR 0004 §10). The rule set and reason
+YAML `FingerprintConfig` (dropped - ADR 0004 §10). The rule set and reason
 vocabulary are otherwise unchanged from the original spec.
 
 ## Files to add
@@ -34,7 +34,7 @@ Both `.cpp` are added to `FINGERPRINT_SOURCES` in `sources.cmake`.
 `SuspicionAnalyzer::evaluate(const SuspicionContext&) -> SuspicionResult` is a
 pure function of an explicit, caller-assembled `SuspicionContext` (snake_case
 struct in `suspicion_analyzer.hpp`). It performs **no** repository or clock
-access of its own — the write pipeline (subtask 06) reads the stores once and
+access of its own - the write pipeline (subtask 06) reads the stores once and
 fills the context, so the analyzer stays deterministic and unit-testable with no
 backend.
 
@@ -50,7 +50,7 @@ drawn from the as-built identity stores by the caller:
 - the coarse IP's `IpRecord::redirect_count` and the fingerprint's
   `FingerprintRecord::redirect_count`,
 - bounded recent-window observations the writer computes for this slug/visitor/IP
-  (redirect rate, failed-redirect burst, link spike) — each a small integer the
+  (redirect rate, failed-redirect burst, link spike) - each a small integer the
   caller derives; the analyzer never issues the query.
 
 Output `SuspicionResult`: `risk_score` (0-100), `risk_level`
@@ -96,9 +96,9 @@ timezone_ip_geo_inconsistency
    (`--fingerprint-risk-medium/-high/-critical`), not hardcoded, so they are
    tunable per environment. Point values live in `RiskScore` and are exercised
    at the boundary cases by tests.
-4. `SuspicionAnalyzer` is a pure, deterministic function of its inputs — no
+4. `SuspicionAnalyzer` is a pure, deterministic function of its inputs - no
    hidden state, no randomness, no wall-clock dependence beyond passed-in
-   `collected_at`/event timestamps — so identical inputs always produce
+   `collected_at`/event timestamps - so identical inputs always produce
    identical output.
 5. It runs for **every** fingerprint regardless of provider, including
    `NoopFingerprintProvider` and `ThumbmarkProvider` results (fewer signals,
@@ -107,7 +107,7 @@ timezone_ip_geo_inconsistency
    `provider` is `thumbmark` or `noop` (unverified client identity), **no single
    client-asserted signal alone may raise `risk_level` to `critical`**. A
    `critical` outcome on unverified identity requires at least one
-   **server-observed corroborating signal** — a `SuspicionContext` figure the
+   **server-observed corroborating signal** - a `SuspicionContext` figure the
    worker derived from the stored graph or the TCP peer, not from the client
    payload: `many_fingerprints_from_same_ip`, `many_ips_for_same_fingerprint`,
    `fingerprint_regeneration_burst`, `redirect_rate_too_high`, or
@@ -121,7 +121,7 @@ timezone_ip_geo_inconsistency
 
 - Keep rule evaluation and score summation separable: `SuspicionAnalyzer`
   decides which reasons apply; `RiskScore` sums point values and maps the
-  total to a level using the configured thresholds — each independently
+  total to a level using the configured thresholds - each independently
   testable.
 - Risk, levels, reasons, and all `*_count` values are server-computed only; no
   command or request field may set them (T-180). The analyzer reads only its

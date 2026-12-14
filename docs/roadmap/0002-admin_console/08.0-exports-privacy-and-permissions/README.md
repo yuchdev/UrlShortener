@@ -25,13 +25,13 @@ every role sees coarse/masked IP + HMAC `ip_hash`, no full-IP surface. See
 
 ## Depends on
 
-- **Task 01.0** — admin runtime, session/CSRF, and the audit WRITE foundation
+- **Task 01.0** - admin runtime, session/CSRF, and the audit WRITE foundation
   (`PersistentAuditSink` over `commands::IAuditSink`), which audits every
   `export.*` job automatically.
-- **Task 02.0** — route->command adapter, pagination (C3), error envelope (C4).
-- **Task 05.0** — identity repositories and `ip.*`/`fingerprint.*`/`visitor.*`
+- **Task 02.0** - route->command adapter, pagination (C3), error envelope (C4).
+- **Task 05.0** - identity repositories and `ip.*`/`fingerprint.*`/`visitor.*`
   handlers, whose sensitive fields are routed through `MaskingService`.
-- **Tasks 03.0/04.0** — the analytics reads (`GetAggregateStats`,
+- **Tasks 03.0/04.0** - the analytics reads (`GetAggregateStats`,
   `IAdminAnalyticsRepository`) reused by `export.analytics`/`export.events`.
 
 ## Key constraints
@@ -44,22 +44,22 @@ T-219..T-233, 17 standing requirements) and rulings D1-D5 (status.md,
 - No `src/admin/controllers/*`, no `ExportController`/`ExportService`/`ExportDto`
   stack, no `UrlPairsAdminRepository`; behaviour is descriptors + `ExportPolicy` +
   `export_formatter` + reused services + the thin adapter (ADR 0004 §6-7).
-- Exports apply the **exact same** `MaskingService`/projection as the live API —
+- Exports apply the **exact same** `MaskingService`/projection as the live API -
   never a separate export-only masking path; `export.events` uses the
   `analytics.link_events` projection and omits `client_id_hash`/`*_hash` for all
-  roles ([plan.md — contract C5](/docs/roadmap/0002-admin_console/plan.md)).
-- **D1** — exports deliver **inline only** over the admin transport (the admin
+  roles ([plan.md - contract C5](/docs/roadmap/0002-admin_console/plan.md)).
+- **D1** - exports deliver **inline only** over the admin transport (the admin
   runtime has no `allow_paths`); no server file, no `GET` download route; the SPA
   saves the inline result as a Blob.
 - Raw-event export is Admin-only (`permission_for -> write`) and still masked;
-  read-only may export aggregate analytics only. **D3** — result retrieval
+  read-only may export aggregate analytics only. **D3** - result retrieval
   re-checks the creating permission and owner session, so a read-only user cannot
   fetch a raw-event export and one session cannot fetch another's.
-- **D2** — a slug-less `export.events` dump is allowed under a row cap + the
+- **D2** - a slug-less `export.events` dump is allowed under a row cap + the
   366-day range cap, with no per-visitor key in any row.
-- **D4** — the export submit, completion, failure and result retrieval each write
+- **D4** - the export submit, completion, failure and result retrieval each write
   a values-free `admin_audit_log` row (through the sink), argument names only
-  ([plan.md — contract C7](/docs/roadmap/0002-admin_console/plan.md)).
+  ([plan.md - contract C7](/docs/roadmap/0002-admin_console/plan.md)).
 - `POST /exports/*` count against the per-session **mutation** rate budget; all
   jobs serialize on the one process-wide `JobRunner` (`busy` when the queue is
   full).

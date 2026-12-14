@@ -9,7 +9,7 @@ headings; read this for how to fill them.
 
 - Filename: `docs/adr/NNNN-<kebab-title>.md`, `NNNN` zero-padded, one higher than
   the current maximum in `docs/adr/`.
-- H1: `# NNNN - Title` (space-dash-space, matching the template — not `NNNN.`).
+- H1: `# NNNN - Title` (space-dash-space, matching the template - not `NNNN.`).
 - Status starts **Proposed**. Only a human/architect flips it to `Accepted`.
   `Superseded` / `Deprecated` are set later, with a link to the ADR that replaces it.
 
@@ -25,20 +25,20 @@ headings; read this for how to fill them.
 ## Decision
 
 The change being adopted, in the present tense ("We will …"). One clear choice.
-If it is still genuinely open, the ADR is premature — write it once the
+If it is still genuinely open, the ADR is premature - write it once the
 `app-architect` has a direction, since this skill only scaffolds.
 
 ## Alternatives Considered
 
 A **table** (`| Alternative | Pros | Cons | Reason rejected |`). Include the chosen
-option's serious rivals — an ADR with an empty or single-row table reads as
+option's serious rivals - an ADR with an empty or single-row table reads as
 undecided. Every rejected row needs a concrete *Reason rejected*, not just "worse".
 
 ## Consequences
 
 Split **Positive** and **Negative** (the template's two sub-headings). Negative is
 the honest part: migration cost, new failure modes, lock-in. Call out anything
-touching this project's core safety/compliance invariants or security explicitly —
+touching this project's core safety/compliance invariants or security explicitly -
 those are the consequences a reviewer will look for first.
 
 ## Validation / Rollout
@@ -55,8 +55,8 @@ doc/runbook updates → `docs-updater`. This is where downstream tasks get route
 
 ## Anti-patterns to avoid
 
-- Pasting a divergent copy of the template into the ADR — always mirror
+- Pasting a divergent copy of the template into the ADR - always mirror
   `docs/adr/template.md` so the corpus stays uniform.
-- Marking a fresh ADR `Accepted` — sign-off is a human step.
-- An empty Alternatives table or an all-positive Consequences section — both signal
+- Marking a fresh ADR `Accepted` - sign-off is a human step.
+- An empty Alternatives table or an all-positive Consequences section - both signal
   the decision wasn't really weighed.

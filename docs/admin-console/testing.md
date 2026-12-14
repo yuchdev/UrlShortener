@@ -117,19 +117,19 @@ npm run e2e            # playwright test (requires the backend binary)
 The Playwright suite (286 tests at milestone close; one worker, Chromium) uses
 `e2e/global-setup.ts` to start six backend instances, all on loopback:
 
-1. **Primary backend** — admin listener only (public listener disabled);
+1. **Primary backend** - admin listener only (public listener disabled);
    links seeded through `serve-stdio` into a SQLite store before the server
    starts; backs most specs.
-2. **Analytics backend** — admin and public listener; receives real redirects
+2. **Analytics backend** - admin and public listener; receives real redirects
    during setup; backs the analytics and link specs, and every mutation of the
    suite happens here.
-3. **Third backend** — admin listener only, no links, a small login budget;
+3. **Third backend** - admin listener only, no links, a small login budget;
    for `zz-login-throttle.spec.ts` alone.
-4. **Fourth backend** — admin listener only, no links, a small identity read
+4. **Fourth backend** - admin listener only, no links, a small identity read
    budget; for the one contract test that spends that budget.
-5. **Fifth backend** — admin and public listener with tracking enabled; for
+5. **Fifth backend** - admin and public listener with tracking enabled; for
    `identity-populated.spec.ts`.
-6. **Sixth backend** — admin and public listener; for `exports.spec.ts`, which
+6. **Sixth backend** - admin and public listener; for `exports.spec.ts`, which
    sends it a few thousand real redirects for the over-cap case.
 
 If the default binary is missing, a local run skips the suite; with

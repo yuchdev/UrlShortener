@@ -60,7 +60,7 @@ defaults `worker_count=2`, `queue_capacity=16`, `max_retained_jobs=256` in
 | `export.events` row cap | 50 000 rows | Bounds the unindexed scan of the never-trimmed in-memory `click_events` store (T-224) independent of row width; over it the job fails with no partial body. |
 | `export.analytics` row cap | 10 000 aggregate rows | 366 d × 24 hourly buckets = 8 784; 10 000 covers the maximum hourly span plus filter headroom. |
 | `link.export` row cap | as 0006 (paged at `kExportPageSize` = 200, bounded by the inline cap) | Reused unchanged; url-pair metadata only, no identity PII. |
-| Inline result size cap (every export kind) | 1 MiB (`kMaxInlineExportBytes`) | Reuses the shipped inline-export cap; the hard stop — over it the job fails `invalid_request` "result too large; narrow the range/filter" with no partial body (T-233, standing req 15). |
+| Inline result size cap (every export kind) | 1 MiB (`kMaxInlineExportBytes`) | Reuses the shipped inline-export cap; the hard stop - over it the job fails `invalid_request` "result too large; narrow the range/filter" with no partial body (T-233, standing req 15). |
 | Concurrent-job rule | single process-wide `JobRunner` (`worker_count=2`, `queue_capacity=16`); a submit past the queue returns `busy`, no record created | No new concurrency; relies on the shipped bounded-queue + `busy` guard; all jobs (import/export) serialize process-wide (T-232, standing req 14). |
 | Job result retention in memory | `max_retained_jobs` = 256, oldest-first eviction; each `result_json` ≤ 1 MiB; no time-based expiry (in-memory only) | Reuses the shipped `JobStore` retention bound; retained export bodies are in scope for the D3 authorization check (T-230, standing req 12). |
 | Per-session export-route budget | the **mutation** budget `--admin-mutation-rate-limit` (default 30 / 60 s), keyed on the session id | Exports are POST mutations and must not share the generous read budget; a burst of export POSTs hits `429 rate_limited` (G9/T-232, standing req 14). |
@@ -113,7 +113,7 @@ only **which kinds a role may run** (read-only cannot run `export.events`).
 | Export | Columns (CSV header / JSON keys) | Who may run |
 |---|---|---|
 | `export.analytics` | `bucket_start, redirects, successful_redirects, failed_redirects, suspicious` (same serializer as `analytics.overview` series; counts only, no identity PII) | Admin + read-only (`read`) |
-| `export.events` | `event_id, occurred_at, status_code, domain, referrer, user_agent` — plus `slug` when the export is slug-less (to label each row's link). **No `client_id_hash`, no `*_hash`, no full IP, no per-visitor key** for any role (`MaskingService::clickEventColumns`, D2/T-220, standing req 2). `referrer` is origin-only (`ClickEventSanitizer::ReduceReferrer`). | Admin only (`permission_for -> write`) |
+| `export.events` | `event_id, occurred_at, status_code, domain, referrer, user_agent` - plus `slug` when the export is slug-less (to label each row's link). **No `client_id_hash`, no `*_hash`, no full IP, no per-visitor key** for any role (`MaskingService::clickEventColumns`, D2/T-220, standing req 2). `referrer` is origin-only (`ClickEventSanitizer::ReduceReferrer`). | Admin only (`permission_for -> write`) |
 | `link.export` | CSV `full_url, slug`; JSON NDJSON `link.create` args (as 0006) | Admin + read-only (`read`) |
 
 ## REST mapping (ADR 0004 §7)
@@ -133,7 +133,7 @@ middleware), count against the **mutation** rate budget (G9), parse the
 size-capped body with the sanctioned scanner, forward body members verbatim as
 command args (the command's `ArgSpec` rejects unknowns), submit the job, and
 render the `202 {id,state}` envelope. They forbid a `path` argument (G4). A job
-response from these routes is rendered as the accepted-job envelope — the
+response from these routes is rendered as the accepted-job envelope - the
 existing list/object/mutation route kinds that `return internal` on a job
 response are unchanged.
 
@@ -142,7 +142,7 @@ route that performs the D3 ownership/permission re-check (below) before returnin
 the record body. Status polling for an export uses this route, not the public
 `job.get`.
 
-## D3 — export-result authorization (closes G3/T-219)
+## D3 - export-result authorization (closes G3/T-219)
 
 `JobRecord` (`commands/job_types.hpp`) carries no owner or required-permission
 field, and changing it would alter the command-layer contract shared by every
@@ -170,10 +170,10 @@ permission.
 
 1. `export.analytics`/`export.events` reuse the task 03.0/04.0 analytics reads
    (`IClickEventRepository::GetAggregateStats`, `IAdminAnalyticsRepository`,
-   `click_events`) and `link.export` reuses link metadata — none re-query storage
+   `click_events`) and `link.export` reuses link metadata - none re-query storage
    with export-specific SQL, and none use a `UrlPairsAdminRepository` (dropped).
 2. Every export applies the **same** `MaskingService`/projection (subtask 01) as
-   the live API before serialization — no export-only masking path (contract
+   the live API before serialization - no export-only masking path (contract
    C5). `export.events` rows use `MaskingService::clickEventColumns` and omit
    `client_id_hash` and every `*_hash` for all roles; `export.analytics` reuses
    the `analytics.overview` aggregate serializer.

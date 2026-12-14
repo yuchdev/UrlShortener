@@ -39,7 +39,7 @@ web/app/src/components/shorten/ShortenResultCard.test.tsx
      confirmation (clipboard mocked);
    - submitting with a custom slug and asserting it is sent in the request
      body.
-4. Keep fault-mode tests out of this subtask — they belong to task 02.0
+4. Keep fault-mode tests out of this subtask - they belong to task 02.0
    subtask 04. Only obviously-invalid *client-side* validation (empty URL)
    may be asserted here as part of the happy-path form contract.
 

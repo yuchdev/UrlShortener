@@ -28,7 +28,7 @@ Two homes, matching where the code lives:
 - **Tracking handlers** (`src/tracking/`, public listener): integration tests
   under `tests/integration/tracking/` → `tracking__<stem>` (ADR 0004 §13).
 - **Write path into the admin identity store** (subtask 06): because these extend
-  task 05.0's identity tests (which live in the admin tree — `admin__31`-`38`
+  task 05.0's identity tests (which live in the admin tree - `admin__31`-`38`
   unit, `admin__23`/`25` integration, `admin__03` contract), they use the
   **reserved admin stems**: `tests/unit/admin` **39-49** (and **50-69** held in
   reserve), `tests/integration/admin` **after 25**, `tests/contract/admin`
@@ -116,7 +116,7 @@ web/tracker/src/send_beacon.test.ts
    disabled.
 8. Public-tracker tests cover ThumbmarkJS collection and the
    `sendBeacon`→`fetch(keepalive)` fallback (no interstitial/timeout-redirect
-   test — that path is dropped), **plus** (D2 / T-214): with
+   test - that path is dropped), **plus** (D2 / T-214): with
    `navigator.globalPrivacyControl` or `navigator.doNotTrack` set the tracker
    collects nothing and sends no beacon, and a storage audit shows no persisted
    identifier.
@@ -139,16 +139,16 @@ web/tracker/src/send_beacon.test.ts
     response for an existing, missing, and disabled slug, and for accepted vs.
     dropped-overflow events, is byte-identical; disabled tracking answers exactly
     like an unmatched route.
-14. **G1 / T-206:** covered by `admin__43` (subtask 06) — a payload carrying
+14. **G1 / T-206:** covered by `admin__43` (subtask 06) - a payload carrying
     `fingerprint_hash`/`visitor_id_hash`/`ip_hash` has those fields ignored and the
     stored hash equals `HMAC(subkey, raw value)`.
 
 ## Constraints
 
 - `normal_chrome.json` must exist and produce a `low` risk level with an
-  empty/minimal `risk_reasons[]` — proving the analyzer does not over-trigger
+  empty/minimal `risk_reasons[]` - proving the analyzer does not over-trigger
   on legitimate traffic.
-- **Fixture realism (T-182).** Every fixture uses documentation ranges only — RFC
+- **Fixture realism (T-182).** Every fixture uses documentation ranges only - RFC
   5737 IPv4 (`192.0.2.0/24`, `198.51.100.0/24`, `203.0.113.0/24`), RFC 3849 IPv6
   (`2001:db8::/32`), `example.com` hosts, and clearly-fake visitor/fingerprint
   ids; no real IP/UA/provider id. A fixture lint asserts IP/host values fall in
@@ -156,11 +156,11 @@ web/tracker/src/send_beacon.test.ts
 - **Explorer-read fields (as-built).** The `admin__04` contract test asserts every
   persisted `tracking_event` row carries the fields the explorer's related-lists
   read: `slug`, `occurred_at`, `risk_level`, an origin-only `referrer_bounded`,
-  and the `visitor_profile_id` / `fingerprint_id` / `ip_id` surrogate links — so
+  and the `visitor_profile_id` / `fingerprint_id` / `ip_id` surrogate links - so
   `visitor.related{events}`, `fingerprint.related{events}`, and `ip.related{events}`
   render a complete row with no `_hash` and no raw IP.
 - Add transport-agnostic normalizer/analyzer cases to the conformance corpus
-  where applicable (ADR 0004 §13) — though the tracking **handlers** are not
+  where applicable (ADR 0004 §13) - though the tracking **handlers** are not
   commands and are covered by integration tests, not the command conformance
   corpus.
 

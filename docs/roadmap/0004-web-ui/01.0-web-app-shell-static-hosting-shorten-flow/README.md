@@ -8,9 +8,9 @@
 Deliver the MVP: a public, unauthenticated `/app` page where a user pastes a
 long URL (optionally with a custom slug), submits, and gets back a short link
 with a copy-to-clipboard button. This task stands up everything the later
-tasks build on — the React scaffold, the backend static hosting for `/app`,
+tasks build on - the React scaffold, the backend static hosting for `/app`,
 the API client + Zod schemas against the verified `/api/v1/links` shapes, and
-the shorten flow UI itself — plus happy-path component tests.
+the shorten flow UI itself - plus happy-path component tests.
 
 This task establishes the cross-cutting pieces every later task depends on:
 the app scaffold (Vite / TanStack Router / TanStack Query providers, Tailwind,
@@ -35,12 +35,12 @@ for the static-hosting/router-ordering contract it must implement.
 
 ## Key constraints
 
-- No auth, no session, no credential storage of any kind — this is a public
+- No auth, no session, no credential storage of any kind - this is a public
   page (see [plan.md SC6](/docs/roadmap/0004-web-ui/plan.md)).
 - The backend static-assets handler must be mounted **ahead of** the redirect
   and generic-fallback catch-alls and must never shadow `/{slug}`, `/api/*`,
   or observability routes (see [plan.md SC4](/docs/roadmap/0004-web-ui/plan.md)).
-  This is new backend work — a small handler in `src/http/handlers/` — handed
+  This is new backend work - a small handler in `src/http/handlers/` - handed
   to `cpp-expert`; it is not a frontend concern.
 - The frontend consumes only the existing public `/api/v1/links` endpoints;
   it creates no new backend read endpoint (see
@@ -49,7 +49,7 @@ for the static-hosting/router-ordering contract it must implement.
   update if the backend shape changes.
 - Client-side URL validation may catch obviously-malformed input early but
   must never claim to know *why* the server rejected a plausible URL (see
-  [plan.md SC3](/docs/roadmap/0004-web-ui/plan.md)) — full fault handling is
+  [plan.md SC3](/docs/roadmap/0004-web-ui/plan.md)) - full fault handling is
   task 02.0.
 - `cd web/app && npm ci && npm run build` must succeed and produce
   `web/app/dist/` by the end of this task.

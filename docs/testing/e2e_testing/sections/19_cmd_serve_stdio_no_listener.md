@@ -2,7 +2,7 @@
 
 ## Category
 
-CLI/server separation — unified local modes.
+CLI/server separation - unified local modes.
 
 ## Purpose
 
@@ -30,7 +30,7 @@ subtask 21).
 
 ## Manual procedure
 
-### Check A1 — `cmd` exits with no listener
+### Check A1 - `cmd` exits with no listener
 
 1. Verify port `8000` is closed.
 2. Run:
@@ -42,7 +42,7 @@ subtask 21).
 3. Wait for the command to exit.
 4. Verify port `8000` is still closed.
 
-### Check A2 — live `serve-stdio` owns no LISTEN socket
+### Check A2 - live `serve-stdio` owns no LISTEN socket
 
 1. Start `serve-stdio` with its stdin kept open by a FIFO:
 
@@ -62,7 +62,7 @@ subtask 21).
 3. Close stdin and reap the process: `exec 9>&-; wait $stdio_pid`.
 4. Assert the check returned "no listener".
 
-### Check A3 — non-interactive `tui` exits `2` with no listener
+### Check A3 - non-interactive `tui` exits `2` with no listener
 
 1. Run:
 
@@ -74,7 +74,7 @@ subtask 21).
 3. Verify the exit code is `2` (non-TTY refusal).
 4. Verify port `8000` is still closed.
 
-### Check B — sentinel `uri.txt` unchanged
+### Check B - sentinel `uri.txt` unchanged
 
 1. Create a sentinel file `uri.txt` with known content in a fresh working
    directory.
@@ -83,7 +83,7 @@ subtask 21).
 3. Verify the sentinel is byte-identical (sha256 + mtime) after both runs.
 4. Verify no additional `uri*.txt` files were created.
 
-### Check C — `--port 9999` is rejected or ignored
+### Check C - `--port 9999` is rejected or ignored
 
 1. Run:
 

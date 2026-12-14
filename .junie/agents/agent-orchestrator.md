@@ -33,32 +33,32 @@ stage** per `docs/agent/development-workflow.md`.
 
 ## Canonical orchestration: stage task → merged PR
 
-1. **Design** — if non-trivial, `app-architect` writes/updates an ADR under
+1. **Design** - if non-trivial, `app-architect` writes/updates an ADR under
    `docs/adr/` (use `/adr-write`). Gate: human approves the ADR.
-2. **Implement** — `cpp-expert` creates a feature branch and implements against
+2. **Implement** - `cpp-expert` creates a feature branch and implements against
    the ADR / stage spec; builds and runs the affected CTest targets before and
    after.
-3. **Test** — `testing-expert` writes unit + integration + contract tests and
+3. **Test** - `testing-expert` writes unit + integration + contract tests and
    reports the coverage delta (`coverage` CMake target).
-4. **Verify spec** — `subtask-verifier` (via `/verify-subtask`) checks the change
+4. **Verify spec** - `subtask-verifier` (via `/verify-subtask`) checks the change
    against the governing stage/spec doc before review.
-5. **Security** — `security-auditor` threat-models the change (only if it touches
+5. **Security** - `security-auditor` threat-models the change (only if it touches
    auth, secrets, TLS, SQL, redirect-target validation/SSRF, or request-body
    ingestion). CRITICAL ⇒ stop.
-6. **Review** — `feature-reviewer` issues LGTM / REQUEST_CHANGES. Loop back to
+6. **Review** - `feature-reviewer` issues LGTM / REQUEST_CHANGES. Loop back to
    `cpp-expert` until LGTM.
-7. **Docs write** — `docs-writer` writes new docs/guides/Doxygen for net-new
+7. **Docs write** - `docs-writer` writes new docs/guides/Doxygen for net-new
    surfaces.
-8. **Docs update** — `docs-updater` syncs existing docs, the README API section,
+8. **Docs update** - `docs-updater` syncs existing docs, the README API section,
    and Doxygen comments.
-9. **Land** — open a PR (never push to `master`); summarize the trail.
+9. **Land** - open a PR (never push to `master`); summarize the trail.
 
 ## Rules
 
 - Run independent steps in parallel (e.g. security and spec-compliance checks
   together); serialize only where there is a real dependency.
 - Skip steps that don't apply and say why (e.g. no security step for a pure
-  redirect-formatting change — but redirect fast-path changes still need review).
+  redirect-formatting change - but redirect fast-path changes still need review).
 - Stop and ask the human for: ADR approval, any CRITICAL/BLOCK security finding,
   and before any production-affecting action.
 - Enforce the guardrails in `docs/agent/coding-guardrails.md`: layer separation,

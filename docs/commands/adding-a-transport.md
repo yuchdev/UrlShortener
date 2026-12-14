@@ -6,7 +6,7 @@ This guide explains how to add a new stream transport to the URL Shortener
 command model. It covers the `ITransportAdapter` contract, the NDJSON framing
 and shutdown rules used by the shipped `serve-stdio` mode, and a worked design
 sketch of a Unix domain socket / Windows named pipe IPC adapter. The IPC adapter
-is documented as a design sketch — it is not implemented in this codebase.
+is documented as a design sketch - it is not implemented in this codebase.
 
 `serve-stdio --help` links here. The authoritative command and job model is in
 [docs/commands/README.md](/docs/commands/README.md). The design rationale is in
@@ -19,10 +19,10 @@ is documented as a design sketch — it is not implemented in this codebase.
 
 A transport has exactly three responsibilities and no others:
 
-1. **Frame in** — turn the transport's native input into a `CommandRequest`
+1. **Frame in** - turn the transport's native input into a `CommandRequest`
    envelope.
 2. **Call** `CommandRegistry::execute`.
-3. **Frame out** — turn the resulting `CommandResponse` into the transport's
+3. **Frame out** - turn the resulting `CommandResponse` into the transport's
    native output.
 
 A transport **must not** contain:
@@ -214,8 +214,8 @@ Malformed input produces an error response; the session continues:
 | Line over `max_request_body_bytes` | `srv-<n>` (bytes dropped). | `invalid_envelope` |
 | Line containing a NUL byte | `srv-<n>` (bytes dropped). | `invalid_envelope` |
 
-Only EOF or a hard stream error ends a session. All other inputs — including
-malformed JSON, over-long lines, and authorization failures — produce a response
+Only EOF or a hard stream error ends a session. All other inputs - including
+malformed JSON, over-long lines, and authorization failures - produce a response
 and the loop continues.
 
 ### Example transcript (5 content lines in, 5 responses out)
@@ -325,13 +325,13 @@ The caller polls with `job.get {"id":"j-9"}` or cancels with
 
 1. Validate startup options (e.g. `--path-root` must name an existing directory;
    returns exit `2` on failure without echoing the path value, contract C6).
-2. Call `composition::build_command_runtime(config, backend, runtime_options)` —
+2. Call `composition::build_command_runtime(config, backend, runtime_options)` -
    the one composition root (contract C11).
 3. Build `TransportOptions` (role, line cap, drain timeout, non-owning
    `job_runner` pointer from `runtime.job_runner.get()`).
 4. Call `composition::make_transport_adapter("stdio", transport_options, in,
    out)` and then `adapter->run(*runtime.registry)`.
-5. Call `composition::shutdown_process_job_runtime(k_shutdown_timeout)` —
+5. Call `composition::shutdown_process_job_runtime(k_shutdown_timeout)` -
    joins any remaining workers (idempotent; the adapter already drained and, for
    a cooperative body, joined them).
 
@@ -372,8 +372,8 @@ See threat model T-96.
 ## 7. Worked example: IPC adapter (design sketch, not shipped)
 
 > **This section documents a design sketch.** No IPC adapter exists in this
-> codebase. The purpose is to show that adding one is a local change — one class,
-> one factory branch, one CLI parser extension — that requires no modification
+> codebase. The purpose is to show that adding one is a local change - one class,
+> one factory branch, one CLI parser extension - that requires no modification
 > to any command. See milestone 0006 decision log Q12 for why IPC was not
 > implemented in this milestone.
 
@@ -408,7 +408,7 @@ Peer credentials are verified before the first request is dispatched:
 
 A peer whose effective UID matches the server's UID is treated as the **local
 operator** (`ControlSet::Admin`, or `ControlSet::User` under `--read-only`). Any
-other peer is **refused at connection time** — not downgraded — so there is no
+other peer is **refused at connection time** - not downgraded - so there is no
 path from a peer credential mismatch to elevated rights (threat model T-107).
 
 The `path` argument follows the same rules as `serve-stdio` (section 6a):
@@ -570,7 +570,7 @@ A new transport must satisfy all of the following before it handles requests:
 | **One-in / one-out ordering** | T-104 | Strictly sequential: read one request, flush one response, then read the next. Never pipeline; the in-order guarantee depends on single-threaded dispatch. |
 | **Backpressure / flush** | T-105 | Flush after every response. A parent that never reads the output stalls the connection (bounded: single-threaded, no further reads queued). |
 | **Shutdown / drain / exit codes** | T-106 | On EOF: `wait_idle(drain_timeout)` → `cancel_all()` → grace → exit `0`. On stream failure: cancel immediately → exit `4`. Never allow an exception to reach `std::terminate`. |
-| **Never log request content** | C6 | Audit lines carry only command name, `id`, and outcome — no argument values. |
+| **Never log request content** | C6 | Audit lines carry only command name, `id`, and outcome - no argument values. |
 | **Local-only exposure** | CLAUDE.md | The auth broker must never be exposed to the public internet. Bind only to a Unix socket, a Windows named pipe, or loopback. Never `0.0.0.0`. |
 
 **Default posture for `serve-stdio`.**

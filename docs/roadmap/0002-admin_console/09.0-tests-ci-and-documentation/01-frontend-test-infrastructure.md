@@ -31,7 +31,7 @@ web/admin/e2e/url-pairs.spec.ts
 ```
 
 `web/admin/src/test/msw/handlers.ts`/`server.ts` and `e2e/login.spec.ts` already
-exist from task 01.0's test subtask — this subtask consolidates them into the
+exist from task 01.0's test subtask - this subtask consolidates them into the
 final shared config and extends `handlers.ts` with every `/admin/api/v1/*`
 endpoint added by tasks 02.0–08.0, rather than recreating them.
 
@@ -71,18 +71,18 @@ The five scripts CI runs and this task verifies are `build`, `lint`, `typecheck`
    not-authorized state.
 5. `url-pairs.spec.ts`: navigate to `/admin/url-pairs` -> paginate -> (as admin)
    open the disable confirmation dialog.
-6. `handlers.ts` mocks the admin listener's endpoints — the `/admin/api/v1/*`
+6. `handlers.ts` mocks the admin listener's endpoints - the `/admin/api/v1/*`
    route->command surface (auth, analytics, url-pairs, visitor/fingerprint/ip,
-   console-users, audit-log, exports, settings) from ADR 0004 §7 — covering every
+   console-users, audit-log, exports, settings) from ADR 0004 §7 - covering every
    endpoint introduced across tasks 01.0–08.0. The authoritative endpoint list is
    the ADR 0004 §7 table (the planned `04-admin-api-contract.md` is not written).
 
 ## Constraints
 
-- e2e specs are smoke tests, not exhaustive coverage — deep functional coverage
+- e2e specs are smoke tests, not exhaustive coverage - deep functional coverage
   lives in each task's own frontend unit tests (tasks 01.0–08.0's test subtasks).
 - Frontend tests stay decoupled from CMake/CTest (their own npm scripts, run as
-  separate CI jobs — subtask 02; ADR 0004 §13).
+  separate CI jobs - subtask 02; ADR 0004 §13).
 
 ## Success criteria
 

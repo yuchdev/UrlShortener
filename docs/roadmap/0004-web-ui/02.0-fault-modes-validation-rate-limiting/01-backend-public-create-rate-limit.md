@@ -11,7 +11,7 @@
 Add a config-gated, fail-open rate-limiting check to the public
 `POST /api/v1/links` create path that returns `429` in the standard error
 envelope when a client exceeds the configured budget. This is **new** backend
-work — link creation has no rate limiting today, and `IRateLimiter` is
+work - link creation has no rate limiting today, and `IRateLimiter` is
 currently wired only into the redirect path
 (`src/http/handlers/redirect_handlers.cpp`). This subtask does *not* reuse
 that wiring; it adds a distinct check in the create handler.
@@ -38,11 +38,11 @@ warranted; the contract below is what matters.
 ## Requirements
 
 1. Introduce a config-gated public-create rate limit. It must be:
-   - **Off / no-op by default** — existing deployments see no behavior change
+   - **Off / no-op by default** - existing deployments see no behavior change
      until it is explicitly enabled.
    - **Config-gated** via `ServerConfig`/CLI flags (e.g. an enable flag plus
      limit + window), consistent with existing request-hardening flags.
-   - **Fail-open** — if the limiter backend errors or is unavailable, the
+   - **Fail-open** - if the limiter backend errors or is unavailable, the
      create proceeds. A limiter failure must never block a legitimate create.
 2. When enabled and the budget is exceeded, `handleCreateLink` returns HTTP
    `429` using `makeApiErrorResponse` (the SC2 envelope,
@@ -52,7 +52,7 @@ warranted; the contract below is what matters.
    conventions.
 3. The keying strategy (per-client-IP or equivalent) must reuse the existing
    `IRateLimiter::Allow(key, limit, window)` abstraction and
-   `RateLimitDecision` model — the *interface* is reused, but this is a new
+   `RateLimitDecision` model - the *interface* is reused, but this is a new
    *call site* in the create path.
 4. Do not weaken or alter the redirect fast path or its existing limiter.
 5. Do not log client IPs or the rate-limit key in a way that stores/leaks PII
@@ -66,7 +66,7 @@ warranted; the contract below is what matters.
 
 - Coding guardrails: no cross-layer leakage (limiter access stays behind
   `IRateLimiter`), parameterized/typed models over ad-hoc strings, minimal
-  surface — do not build a speculative rate-limiting framework.
+  surface - do not build a speculative rate-limiting framework.
 - Must be safe to ship disabled; enabling it is a deployment decision.
 - `app-architect` specifies; `cpp-expert` implements and `testing-expert`
   covers with backend unit/integration tests (that backend test work is

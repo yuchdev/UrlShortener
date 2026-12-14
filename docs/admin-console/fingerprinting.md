@@ -41,19 +41,19 @@ fingerprint module contains no outbound network code.
 
 | Flag | Env | Default | Meaning |
 |---|---|---|---|
-| `--fingerprint-tracking-enabled` | — | `false` | Enable the public tracking endpoints. Has effect only with `--admin-enabled`. |
-| `--fingerprint-provider` | — | `noop` | Provider: `noop`, `thumbmark`, or `fingerprint_pro`. |
-| — | `URL_SHORTENER_FINGERPRINT_PRO_API_KEY` | _(unset)_ | Fingerprint Pro API key. **Secret**; never logged, never in `system.info`. |
-| `--fingerprint-risk-medium` | — | `25` | Risk score at/above which the level is `medium`. |
-| `--fingerprint-risk-high` | — | `50` | Risk score at/above which the level is `high`. |
-| `--fingerprint-risk-critical` | — | `75` | Risk score at/above which the level is `critical`. The three must satisfy medium ≤ high ≤ critical ≤ 100. |
-| `--fingerprint-tracking-rate-limit` | — | `60` | Max accepted tracking POSTs per peer per window. |
-| `--fingerprint-tracking-window-seconds` | — | `60` | Per-peer throttle window (must be > 0). |
-| `--fingerprint-tracking-max-body-bytes` | — | `16384` | Tracking body cap (must be > 0 and ≤ `--max-request-body-bytes`). |
-| `--fingerprint-tracking-queue-capacity` | — | `512` | Bounded ingest queue capacity (drop-on-overflow; must be > 0). |
-| `--fingerprint-tracking-batch-size` | — | `32` | Worker drain batch size per write transaction (must be > 0 and ≤ the queue capacity). |
-| `--fingerprint-tracking-flush-interval-ms` | — | `500` | Worker drain cadence in ms (must be > 0). |
-| `--fingerprint-tracking-busy-timeout-ms` | — | `250` | SQLite `PRAGMA busy_timeout` on the tracking worker's connection (must be > 0). |
+| `--fingerprint-tracking-enabled` | - | `false` | Enable the public tracking endpoints. Has effect only with `--admin-enabled`. |
+| `--fingerprint-provider` | - | `noop` | Provider: `noop`, `thumbmark`, or `fingerprint_pro`. |
+| - | `URL_SHORTENER_FINGERPRINT_PRO_API_KEY` | _(unset)_ | Fingerprint Pro API key. **Secret**; never logged, never in `system.info`. |
+| `--fingerprint-risk-medium` | - | `25` | Risk score at/above which the level is `medium`. |
+| `--fingerprint-risk-high` | - | `50` | Risk score at/above which the level is `high`. |
+| `--fingerprint-risk-critical` | - | `75` | Risk score at/above which the level is `critical`. The three must satisfy medium ≤ high ≤ critical ≤ 100. |
+| `--fingerprint-tracking-rate-limit` | - | `60` | Max accepted tracking POSTs per peer per window. |
+| `--fingerprint-tracking-window-seconds` | - | `60` | Per-peer throttle window (must be > 0). |
+| `--fingerprint-tracking-max-body-bytes` | - | `16384` | Tracking body cap (must be > 0 and ≤ `--max-request-body-bytes`). |
+| `--fingerprint-tracking-queue-capacity` | - | `512` | Bounded ingest queue capacity (drop-on-overflow; must be > 0). |
+| `--fingerprint-tracking-batch-size` | - | `32` | Worker drain batch size per write transaction (must be > 0 and ≤ the queue capacity). |
+| `--fingerprint-tracking-flush-interval-ms` | - | `500` | Worker drain cadence in ms (must be > 0). |
+| `--fingerprint-tracking-busy-timeout-ms` | - | `250` | SQLite `PRAGMA busy_timeout` on the tracking worker's connection (must be > 0). |
 
 Enabling `--fingerprint-tracking-enabled` without `--admin-enabled` forces
 tracking off at startup with a `tracking_forced_off` warning; the server still
@@ -88,7 +88,7 @@ Both routes:
   `429`.
 - Enqueue a `TrackingIngestItem` (drop-on-overflow). The handler does no
   hashing, normalization or database work; the worker does.
-- Return `204` for accepted, GPC/DNT drop, and queue overflow alike — these
+- Return `204` for accepted, GPC/DNT drop, and queue overflow alike - these
   cases are indistinguishable to the caller.
 
 **The redirect path (`GET /{slug}`, `GET /r/{slug}`) is untouched.** There is

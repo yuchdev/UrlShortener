@@ -154,8 +154,8 @@ The conformance suites run in-process or against the built binary (not a live
 server). The `serve-stdio` and `cmd` process-level scenarios that relate to the
 no-listener guarantee are covered by:
 
-- `e2e_19_cmd_serve_stdio_no_listener` — proves `cmd`, `serve-stdio`, and
+- `e2e_19_cmd_serve_stdio_no_listener` - proves `cmd`, `serve-stdio`, and
   non-TTY `tui` never bind a listening socket and never write `uri.txt`.
-- `e2e_30_serve_stdio` — full NDJSON session through the live binary.
+- `e2e_30_serve_stdio` - full NDJSON session through the live binary.
 
 See [`e2e.md`](./e2e.md) for the full e2e plan.

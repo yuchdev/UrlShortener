@@ -5,7 +5,7 @@
 **Parent task:** 04.0 URL Pair List and URL Pair Analytics
 **State:** ✅ Complete
 **Depends on:** the route/JSON shapes fixed in 01 and 02 (can be built against
-this spec in parallel while the backend is in progress — all shapes are pinned
+this spec in parallel while the backend is in progress - all shapes are pinned
 here)
 **Blocks:** 04
 
@@ -47,7 +47,7 @@ GET   /admin/api/v1/analytics/links/{slug}          (subtask 02)
 GET   /admin/api/v1/analytics/links/{slug}/timeseries
 GET   /admin/api/v1/analytics/links/{slug}/referrers
 GET   /admin/api/v1/analytics/links/{slug}/visitors
-GET   /admin/api/v1/analytics/links/{slug}/events   (analytics.link_events — no client_id_hash)
+GET   /admin/api/v1/analytics/links/{slug}/events   (analytics.link_events - no client_id_hash)
 ```
 
 ## Requirements
@@ -55,13 +55,13 @@ GET   /admin/api/v1/analytics/links/{slug}/events   (analytics.link_events — n
 1. **`UrlPairsPage`** (`/admin/url-pairs`) extends the shipped page: the existing
    columns (`Short code`, `Target URL`, `Status`, `Redirects`, `Last redirect`,
    `Created`, `Updated`) plus a new `Actions` column. Target URL and slug stay
-   **text** (never an anchor — they are untrusted user input). `Unique Visitors`
+   **text** (never an anchor - they are untrusted user input). `Unique Visitors`
    is **not** a column here (it is an analytics column on `LinkAnalyticsPage`).
 2. **Row actions:** View analytics (→ `/admin/analytics/links/{slug}`), Copy short
    code (already present), optionally **Open short link**, and **Disable**
    (admin-only).
    - **Open short link** is offered **only** when the public origin is derivable
-     from a trusted source — the `short_url` the server builds from
+     from a trusted source - the `short_url` the server builds from
      `SHORTENER_BASE_DOMAIN` (surfaced to the SPA via `system.info`/config), never
      a blindly-trusted per-row server string and never the untrusted target URL.
      It opens in a new tab with `rel="noopener noreferrer"`, never auto-navigates
@@ -71,7 +71,7 @@ GET   /admin/api/v1/analytics/links/{slug}/events   (analytics.link_events — n
      out of scope). Target URL and slug are rendered **read-only** anywhere they
      appear (no edit form for them).
 3. **Disable flow (T-160, T-165).**
-   - Behind `PermissionGate permission="url_pairs:write"` — a read-only user sees
+   - Behind `PermissionGate permission="url_pairs:write"` - a read-only user sees
      **no** disable control. The gate is UX only; the server is authoritative
      (contract C2).
    - A **confirmation dialog** (`DisableUrlPairDialog`) that **names the slug**
@@ -89,20 +89,20 @@ GET   /admin/api/v1/analytics/links/{slug}/events   (analytics.link_events — n
    columns `Short code (slug), Target URL, Created, Redirects, Unique Visitors,
    Unique IPs, Unique Fingerprints, Last redirect, Suspicious %, Status`, backed
    by `analytics.links`. Distinct/suspicious columns may render `0` until Tasks
-   05.0/06.0 populate them — render the value as-is.
+   05.0/06.0 populate them - render the value as-is.
 5. **`LinkDetailPage`** (`/admin/analytics/links/{slug}`) sections:
-   - identity header (`UrlPairSummaryCard`) — slug and target URL as text;
+   - identity header (`UrlPairSummaryCard`) - slug and target URL as text;
    - metric cards + redirect timeline (reuse `MetricCard` / `TimeSeriesChart` over
      `.../timeseries`);
    - referrers table (`ReferrerTable` over `.../referrers`);
-   - visitor profiles table (over `.../visitors`) — masked rows only;
+   - visitor profiles table (over `.../visitors`) - masked rows only;
    - recent redirect events (`RecentRedirectEventsTable` over `.../events`).
    - It **refetches before showing any edit affordance** (T-166): `link.update`
      carries no optimistic-concurrency precondition, so the UI loads current
      state fresh rather than editing stale data (last-write-wins is accepted).
 6. **Text-only rendering of attacker-controlled strings (T-160).**
    `RecentRedirectEventsTable` and `ReferrerTable` render `user_agent`,
-   `referrer`, and `domain` as **plain text** — no `dangerouslySetInnerHTML`, and
+   `referrer`, and `domain` as **plain text** - no `dangerouslySetInnerHTML`, and
    no `href` built from `referrer` (or from the target URL) without scheme
    allowlisting (not done this Task). The events body never contains
    `client_id_hash` (subtask 02); "unique visitor" figures are server-computed
@@ -115,7 +115,7 @@ GET   /admin/api/v1/analytics/links/{slug}/events   (analytics.link_events — n
 
 - The frontend never reconstructs server-masked data and never switches on error
   codes; it renders `error.code`/`error.message` from the shared envelope
-  (contract C4). Addressing is by slug — no numeric `id` in any URL or query key.
+  (contract C4). Addressing is by slug - no numeric `id` in any URL or query key.
 - `PermissionGate` hides mutation controls but is **not** a security boundary; the
   backend remains the sole authority (contract C2/C6).
 

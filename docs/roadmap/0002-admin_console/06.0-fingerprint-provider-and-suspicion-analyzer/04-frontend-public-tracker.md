@@ -12,7 +12,7 @@
 
 The milestone makes **no** third-party network call from the server or the
 console. ThumbmarkJS is vendored and pinned by exact version + integrity
-(lockfile / SRI) and built into the first-party `web/tracker/` bundle — no remote
+(lockfile / SRI) and built into the first-party `web/tracker/` bundle - no remote
 fingerprinting SDK is loaded at runtime. The production "Fingerprint Pro" path
 (see the ["Why Fingerprint Pro"
 note](/docs/roadmap/0002-admin_console/status.md)) is **not** built as a live
@@ -21,14 +21,14 @@ fixture seam (subtask 01), off by default. So what *is* built here is the
 ThumbmarkJS collector + beacon; what is *not* built is any hosted/vendor SDK or
 outbound verification call.
 
-## Deployment status (D3 / G2 — built and tested, NOT deployed this milestone)
+## Deployment status (D3 / G2 - built and tested, NOT deployed this milestone)
 
 `web/tracker/` is **built and tested but not deployed** in Milestone 0002. The
 server serves **no** tracker asset (there is no public static route for the
 bundle) and **no** public HTML page embeds it. The previous claim that the tracker
 is served "under the console's strict CSP" is **removed**: the console is the
 loopback admin SPA that anonymous visitors never load, the enhanced-redirect
-interstitial is dropped, and a 3xx redirect serves no HTML — so there is no public
+interstitial is dropped, and a 3xx redirect serves no HTML - so there is no public
 host page and no serving origin for the script in this milestone. Identity data
 therefore arrives **only** when an operator chooses to embed this bundle on a
 first-party page of their own. Such a host page must set the Content-Security-
@@ -49,7 +49,7 @@ milestone changes no backend behavior.
 Build the minimal public, unauthenticated tracker bundle at **`web/tracker/`**
 (npm) that runs in the visitor's browser: ThumbmarkJS fingerprint collection
 and a `navigator.sendBeacon()` post to the public tracking endpoints. The
-**enhanced-redirect interstitial is dropped** — the redirect fast path is
+**enhanced-redirect interstitial is dropped** - the redirect fast path is
 untouched, so there is no `enhancedRedirect.ts` and no collect-before-redirect
 glue (ADR 0004 §10, ruling 3). The bundle uses **ThumbmarkJS** only
 (FingerprintJS OSS dropped).
@@ -87,7 +87,7 @@ it rather than maintaining a parallel bundle.)
    tracker checks the browser's Global Privacy Control / Do-Not-Track signals: if
    `navigator.globalPrivacyControl === true` (equivalent to `Sec-GPC: 1`) **or**
    `navigator.doNotTrack === "1"` (`DNT: 1`), the tracker **collects nothing,
-   computes no fingerprint, and sends no beacon** — it is a silent no-op that never
+   computes no fingerprint, and sends no beacon** - it is a silent no-op that never
    blocks or gates navigation.
 5. **No stable browser-side identifier (D2 / T-214).** The tracker persists **no**
    stable visitor/fingerprint identifier in `localStorage`, `sessionStorage`, or
@@ -96,7 +96,7 @@ it rather than maintaining a parallel bundle.)
 6. **Server-side GPC/DNT backstop (D2, enforced in subtask 03/06).** A tracking
    POST that carries `Sec-GPC: 1` or `DNT: 1` is accepted with the **normal**
    `202`/`204` response (indistinguishable, no oracle) and then **dropped before
-   enqueue** — nothing is queued, normalized, hashed, or persisted. This backstop
+   enqueue** - nothing is queued, normalized, hashed, or persisted. This backstop
    catches non-browser or non-compliant clients; it belongs to the ingest handler
    (subtask 03) and is restated here because the tracker is its first-party
    counterpart.

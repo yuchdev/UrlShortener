@@ -53,7 +53,7 @@ cross-references that point at files that do not exist.
    the link was written with a wrong path.
 5. Re-run steps 2-3 until all `.md` cross-references resolve.
 6. Run the **link-check** skill afterwards to validate anchors and non-`.md` links
-   — doc-registry only checks file existence, not anchor correctness.
+   - doc-registry only checks file existence, not anchor correctness.
 
 ## Output
 
@@ -72,5 +72,5 @@ A human-readable report with:
 | link-check | Broken anchors and non-.md file links |
 | doc-xref `<target>` | Inbound references from other docs and code |
 
-Run link-check after doc-registry for full coverage — they check orthogonal
+Run link-check after doc-registry for full coverage - they check orthogonal
 things.

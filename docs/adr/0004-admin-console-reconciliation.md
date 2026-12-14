@@ -243,14 +243,14 @@ as-built model as follows:
 - **Amended 2026-12-03, Task 05.0.** The identity explorer is **Admin-only**
   (user ruling): `visitor_profiles:read` / `fingerprints:read` / `ips:read` map
   to the registry `write` permission, not `read`, so every
-  `visitor.*`/`fingerprint.*`/`ip.*` command — list, single-record `get`, and
-  every `related`/traversal — is held by Admin only. Read-only users keep the
+  `visitor.*`/`fingerprint.*`/`ip.*` command - list, single-record `get`, and
+  every `related`/traversal - is held by Admin only. Read-only users keep the
   aggregate identity counts already shown on the dashboard (Task 03.0) and the
   per-link pages (Task 04.0) but get no identity explorer pages and no identity
   route returns data to them (a read-only attempt → `not_authorized`, with a
   bounded values-free audit row, section 8). This is expressed as a uniform base
-  `Permission::write` on those commands (`mutating = false`) — the registry value
-  that means "Admin" (precedent: `exports:create_raw`) — not a `permission_for`
+  `Permission::write` on those commands (`mutating = false`) - the registry value
+  that means "Admin" (precedent: `exports:create_raw`) - not a `permission_for`
   hook, because every argument value requires Admin; the transport adds no
   permission layer.
 
@@ -289,7 +289,7 @@ read-only Settings view; `job.get`/`job.list`/`job.cancel` for export-job pollin
 > `analytics.link_events` command, which filters by **exact** slug through
 > `analytics::ClickEventQuery::slug` (`IClickEventRepository::ListEvents`, not
 > modified) and projects `event_id, occurred_at, status_code, domain, referrer,
-> user_agent` only — `client_id_hash` is **omitted** for every role.
+> user_agent` only - `client_id_hash` is **omitted** for every role.
 
 **Link addressing decision (0006 D1).** `link.update`/`enable`/`disable`/`stats`
 do **not** gain an `id` arg; the console addresses links by **slug** (the stable
@@ -326,7 +326,7 @@ until populated.
 | `user.enable` | `manage_users` | sync, Mut | `username` | user summary | 07.0 |
 | `user.reset_password` | `manage_users` | sync, Mut | `username`,`password`(secret) | user summary (no hash) | 07.0 |
 | `user.set_role` | `manage_users` | sync, Mut | `username`,`role`(`admin`\|`read-only`) | user summary | 07.0 |
-| `audit.list` | `manage_users` | sync | `from?`,`to?`,`user?`,`action?`,`result?`,`target_type?`,`target_id?`,`offset?`,`limit?` | `{items:[AuditView],total}` (Admin-only; `AuditView` carries **no** `source_ip_hash` — presence only — amended 2026-12-03, Task 07.0) | 07.0 |
+| `audit.list` | `manage_users` | sync | `from?`,`to?`,`user?`,`action?`,`result?`,`target_type?`,`target_id?`,`offset?`,`limit?` | `{items:[AuditView],total}` (Admin-only; `AuditView` carries **no** `source_ip_hash` - presence only - amended 2026-12-03, Task 07.0) | 07.0 |
 | `export.analytics` | `read` | job | `format`(`csv`\|`json`),`from`,`to`,`bucket?`,filters | job -> `{rows,data\|path}` | 08.0 |
 | `export.events` | `read` ->`write` | job | `format`(`csv`\|`json`),`slug?`,`from`,`to` | job -> `{rows,data\|path}` (masked rows; `->write` for raw-event export = Admin only) | 08.0 |
 
@@ -357,7 +357,7 @@ must not enable request-body logging.
 > **Amended 2026-12-03, Task 05.0 (T-167/T-168/T-170/T-171/T-180).** The
 > `visitor.*`/`fingerprint.*`/`ip.*` commands carry base `Permission::write`
 > (Admin-only; section 5), `mutating = false`. Their args are paging + a fixed
-> `sort_by` allowlist + exact-match **enumerated** filters only — there is **no**
+> `sort_by` allowlist + exact-match **enumerated** filters only - there is **no**
 > free-text `q`, no `LIKE`/substring/prefix on any column, and a full hash
 > supplied as a filter is `invalid_request` (T-170). Every response carries only
 > the **opaque per-table surrogate `id`** (lowercase 32-hex, grammar
@@ -396,17 +396,17 @@ business logic; no per-endpoint error switch.
 | `GET /admin/api/v1/analytics/links/{slug}/timeseries` | `analytics.link_timeseries` |
 | `GET /admin/api/v1/analytics/links/{slug}/referrers` | `analytics.link_referrers` |
 | `GET /admin/api/v1/analytics/links/{slug}/visitors` | `analytics.link_visitors` |
-| `GET /admin/api/v1/analytics/links/{slug}/events` | `analytics.link_events {slug}` (exact-slug; no `client_id_hash` — amended 2026-12-02, Task 04.0; was `db.rows`) |
-| `GET /admin/api/v1/visitor-profiles[ /{id} , /{id}/{events\|fingerprints\|ips} ]` | `visitor.list` / `visitor.get {id}` / `visitor.related {id}` (Admin-only; `{id}` token kind; relation is a fixed literal sub-path — amended 2026-12-03, Task 05.0) |
-| `GET /admin/api/v1/fingerprints[ /{id} , /{id}/{events\|ips\|regenerations} ]` | `fingerprint.list` / `.get {id}` / `.related {id}` (Admin-only; `{id}` token kind — amended 2026-12-03, Task 05.0) |
-| `GET /admin/api/v1/ips[ /{id} , /{id}/{events\|fingerprints\|visitors} ]` | `ip.list` / `ip.get {id}` / `ip.related {id}` (Admin-only; `{id}` token kind — amended 2026-12-03, Task 05.0) |
-| `GET /admin/api/v1/console-users` | `user.list` (one command per route — amended 2026-12-03, Task 07.0) |
+| `GET /admin/api/v1/analytics/links/{slug}/events` | `analytics.link_events {slug}` (exact-slug; no `client_id_hash` - amended 2026-12-02, Task 04.0; was `db.rows`) |
+| `GET /admin/api/v1/visitor-profiles[ /{id} , /{id}/{events\|fingerprints\|ips} ]` | `visitor.list` / `visitor.get {id}` / `visitor.related {id}` (Admin-only; `{id}` token kind; relation is a fixed literal sub-path - amended 2026-12-03, Task 05.0) |
+| `GET /admin/api/v1/fingerprints[ /{id} , /{id}/{events\|ips\|regenerations} ]` | `fingerprint.list` / `.get {id}` / `.related {id}` (Admin-only; `{id}` token kind - amended 2026-12-03, Task 05.0) |
+| `GET /admin/api/v1/ips[ /{id} , /{id}/{events\|fingerprints\|visitors} ]` | `ip.list` / `ip.get {id}` / `ip.related {id}` (Admin-only; `{id}` token kind - amended 2026-12-03, Task 05.0) |
+| `GET /admin/api/v1/console-users` | `user.list` (one command per route - amended 2026-12-03, Task 07.0) |
 | `POST /admin/api/v1/console-users` | `user.create` |
-| `PATCH /admin/api/v1/console-users/{username}` | `user.set_role` (body `role`; `{username}` token kind — amended 2026-12-03, Task 07.0) |
+| `PATCH /admin/api/v1/console-users/{username}` | `user.set_role` (body `role`; `{username}` token kind - amended 2026-12-03, Task 07.0) |
 | `POST /admin/api/v1/console-users/{username}/reset-password` | `user.reset_password` (body `password`) |
 | `POST /admin/api/v1/console-users/{username}/disable` | `user.disable` |
 | `POST /admin/api/v1/console-users/{username}/enable` | `user.enable` |
-| `GET /admin/api/v1/audit-log` | `audit.list` (Admin-only, `manage_users` — amended 2026-12-03, Task 07.0) |
+| `GET /admin/api/v1/audit-log` | `audit.list` (Admin-only, `manage_users` - amended 2026-12-03, Task 07.0) |
 | `POST /admin/api/v1/exports/{analytics,url-pairs,redirect-events}` | `export.analytics` / `link.export` / `export.events` |
 | `GET /admin/api/v1/exports/{id}` | `job.get {id}` |
 | `GET /admin/api/v1/settings` | `system.info` |
@@ -485,7 +485,7 @@ variable; an unknown relation matches no route (`404`), GET-only otherwise
 per-session budget than generic reads (`--admin-identity-rate-limit`, default
 30; `--admin-identity-rate-window-seconds`, default 60; `0` disables), keyed on
 the session id; over budget is `429 rate_limited` with no command run. Every
-identity read — success or `not_authorized` — emits at most one bounded,
+identity read - success or `not_authorized` - emits at most one bounded,
 values-free `admin_audit_log` row per (session, command) per window (section 8;
 `PersistentAuditSink::recordTransportEventBounded`), carrying action /
 `target_type` / surrogate `target_id` / result / `source_ip_hash` / `request_id`
@@ -617,8 +617,8 @@ redirect interstitial is dropped (ruling 3).
 > and schema-bootstrapped by `SqlIdentitySchema::Bootstrap` only when
 > `--admin-enabled`), yet the tracking writer is fed by **public-side** redirect
 > traffic. This settles how rows are written (the open point left by the
-> 2026-12-04 status note). The tables **stay** where Task 05.0 put them — no
-> move, no new store — and the public listener's request path **never** opens,
+> 2026-12-04 status note). The tables **stay** where Task 05.0 put them - no
+> move, no new store - and the public listener's request path **never** opens,
 > reads, or writes that file.
 > - **A dedicated off-thread write pipeline, mirroring the analytics pipeline.**
 >   Task 06.0 adds a `tracking::BoundedTrackingQueue` + `tracking::TrackingIngestWorker`
@@ -634,8 +634,8 @@ redirect interstitial is dropped (ruling 3).
 > - **The public handler touches no database.** `POST /api/v1/tracking/*` handlers
 >   validate (Content-Type, body cap, slug grammar, provider, timestamp freshness),
 >   per-peer rate-limit, build the `TrackingIngestItem`, and `TryEnqueue` it
->   (drop-on-overflow). They hold only the queue reference and `ServerConfig` — no
->   repository, no SOCI session — so the public request path never opens or
+>   (drop-on-overflow). They hold only the queue reference and `ServerConfig` - no
+>   repository, no SOCI session - so the public request path never opens or
 >   touches `admin_auth.db`. Enqueue failure/overflow is silent.
 > - **The worker owns the write connection.** `TrackingIngestWorker` runs on its
 >   own thread, off the public `io_context`, and owns the write path: it normalizes
@@ -649,7 +649,7 @@ redirect interstitial is dropped (ruling 3).
 >   pollution); the link-store lookup is the public backend, never `admin_auth.db`.
 > - **SQLite concurrency: single-writer + busy_timeout, no WAL.** The worker opens
 >   its **own** SOCI session to the same `admin_auth.db` path (the established
->   per-consumer convention — the auth store, audit repo, analytics repo, the three
+>   per-consumer convention - the auth store, audit repo, analytics repo, the three
 >   identity repos, and both retention jobs each hold their own connection) and
 >   sets `PRAGMA busy_timeout`. SQLite's single-writer lock serializes the worker,
 >   the retention jobs, and admin command writes; because every one of those is a
@@ -666,8 +666,8 @@ redirect interstitial is dropped (ruling 3).
 >   requirement is already fatal in admin mode (`--admin-enabled` refuses the
 >   default/empty `URL_SHORTENER_ANALYTICS_HASH_SALT` at startup), so a tracking
 >   writer in admin mode always has a usable salt; as belt-and-suspenders (T-177)
->   the worker additionally refuses to construct — tracking forced off with a
->   message — if `IdentityHasher::usable()` is somehow `false`. The salt value is
+>   the worker additionally refuses to construct - tracking forced off with a
+>   message - if `IdentityHasher::usable()` is somehow `false`. The salt value is
 >   never logged in either message.
 > - **In-memory composition.** The worker depends on the ports, not the concrete
 >   SQL adapters, so a test/in-memory composition wires it over the in-memory
@@ -682,7 +682,7 @@ redirect interstitial is dropped (ruling 3).
 >   and can read the config flag); the repository probe is unchanged.
 >
 > **Addendum 2026-12-04 (D3 tracker deployment; D5 write-contention bounds).**
-> - **D3 — the `web/tracker/` bundle is built and tested but NOT deployed this
+> - **D3 - the `web/tracker/` bundle is built and tested but NOT deployed this
 >   milestone.** The server serves no tracker asset and no public HTML page embeds
 >   it; the earlier statement that the tracker is served "under the console's strict
 >   CSP" is withdrawn (the console is the loopback admin SPA anonymous visitors
@@ -690,7 +690,7 @@ redirect interstitial is dropped (ruling 3).
 >   Identity data arrives only when an operator embeds the bundle on a first-party
 >   page of their own, which must set the CSP
 >   `default-src 'none'; script-src 'self'; connect-src 'self'`.
-> - **D5 — the write-contention bounds are pinned, not merely argued.** The worker
+> - **D5 - the write-contention bounds are pinned, not merely argued.** The worker
 >   drains in bounded batches (default **32**) at a bounded rate (drain interval
 >   **500 ms**, `<= 64 rows/s`) with a deliberately short `busy_timeout` (**250
 >   ms**) and a single bounded retry, so under a tracking flood it yields the
@@ -708,9 +708,9 @@ through them before serialization. After ruling 3 the matrix collapses:
 
 | Field | Every role (Admin and read-only) |
 |---|---|
-| IP | coarse display network only (`ip_coarse`, IPv4 `/24` / IPv6 `/48`); **no full IP and no `ip_hash` in any response** for any role (`ips:read_full` dropped; the HMAC `ip_hash` is a server-side join key — amended 2026-12-03, Task 05.0). |
+| IP | coarse display network only (`ip_coarse`, IPv4 `/24` / IPv6 `/48`); **no full IP and no `ip_hash` in any response** for any role (`ips:read_full` dropped; the HMAC `ip_hash` is a server-side join key - amended 2026-12-03, Task 05.0). |
 | Raw fingerprint components (canvas/audio/font/WebGL) | never stored, never returned. |
-| Fingerprint / visitor identifiers | **opaque per-table surrogate ids only** (lowercase 32-hex); the stored HMAC hashes (`fingerprint_hash`/`visitor_id_hash`) stay server-side and never appear in a response, error, log, audit row, or URL — amended 2026-12-03, Task 05.0. |
+| Fingerprint / visitor identifiers | **opaque per-table surrogate ids only** (lowercase 32-hex); the stored HMAC hashes (`fingerprint_hash`/`visitor_id_hash`) stay server-side and never appear in a response, error, log, audit row, or URL - amended 2026-12-03, Task 05.0. |
 | Masked-out fields | **absent** from JSON (not `null`), so their existence is not leaked. |
 
 Exports apply the **same** `MaskingService` as the live API (no export-only
@@ -720,7 +720,7 @@ mutating/job command and so is audited through the one trail (section 8).
 
 > **Amended 2026-12-02, Task 04.0 (T-159).** The per-link recent-events
 > projection (`analytics.link_events`, section 7) **omits `client_id_hash`** for
-> every role — the field is **absent** from the JSON, not `null`. A stable
+> every role - the field is **absent** from the JSON, not `null`. A stable
 > per-visitor HMAC would let a read-only session correlate one visitor across
 > links (contract C5), the capability reserved for the typed, masked `visitor.*`
 > commands (Task 05.0). The projection carries only `event_id`, `occurred_at`,
@@ -737,7 +737,7 @@ mutating/job command and so is audited through the one trail (section 8).
 > (`storage::VisitorSummary`, documented in Task 04.0 for later): Task 05.0's
 > coder renames it to a surrogate `visitor_id` and drops the hash. Because the
 > per-link visitors list (`analytics.link_visitors`) is a visitor **traversal**,
-> it becomes **Admin-only** too — a read-only caller gets `not_authorized` (not
+> it becomes **Admin-only** too - a read-only caller gets `not_authorized` (not
 > an empty page with `tracking{available}`); the per-link page shows a read-only
 > user only the aggregate unique-visitor count already carried on the per-link
 > summary. (Raising `analytics.link_visitors` to Admin is a change to Task 04.0's
@@ -775,7 +775,7 @@ figures (stored counters plus the pending write-behind overlay).
 >   result as a client-side Blob.
 > - **D2 (refines §6, `export.events` `slug?`).** A slug-less `export.events`
 >   dump is allowed, bounded by the 366-day range cap and a 50 000-row cap, and
->   carries no stable per-visitor key — `client_id_hash` is never exported.
+>   carries no stable per-visitor key - `client_id_hash` is never exported.
 > - **D3 (refines §7, `GET /exports/{id}` -> `job.get`).** Export-result
 >   retrieval is **not** a plain `job.get` (which is `read`). Because `JobRecord`
 >   carries no owner/permission and must stay a cross-transport contract, the
@@ -816,9 +816,9 @@ under `src/storage/sql/migrations/` (SQLite/shared; next free numbers after
 |---|---|---|
 | `visitor_profile` | `id`, `primary_fingerprint_id`, `first_seen_at`, `last_seen_at`, `redirect_count`, `known_fingerprint_count`, `known_ip_count`, `regeneration_attempt_count`, `current_risk_score`, `current_risk_level` | `(last_seen_at)`, `(current_risk_level,last_seen_at)` |
 | `fingerprint` | `id`, `visitor_profile_id`, `provider`, `fingerprint_hash`(HMAC), `visitor_id_hash`, `confidence`, `first_seen_at`, `last_seen_at`, `redirect_count`, `current_risk_score`, `current_risk_level` | `(fingerprint_hash)` unique, `(visitor_profile_id)` |
-| `fingerprint_signal` | `id`, `fingerprint_id`, `signal_name`(allowlisted — amended 2026-12-03, Task 05.0), `signal_value_bounded`, `created_at` | `(fingerprint_id)` |
+| `fingerprint_signal` | `id`, `fingerprint_id`, `signal_name`(allowlisted - amended 2026-12-03, Task 05.0), `signal_value_bounded`, `created_at` | `(fingerprint_id)` |
 | `fingerprint_regeneration_event` | `id`, `visitor_profile_id`, `fingerprint_id`, `occurred_at` | `(visitor_profile_id,occurred_at)` |
-| `ip_address` | `id`, `ip_hash`(HMAC) unique, `ip_coarse`(coarse display network: IPv4 `/24`, IPv6 `/48` — amended 2026-12-03, Task 05.0), `first_seen_at`, `last_seen_at`, `redirect_count`, `current_risk_score`, `current_risk_level` | `(ip_hash)` unique, `(last_seen_at)` |
+| `ip_address` | `id`, `ip_hash`(HMAC) unique, `ip_coarse`(coarse display network: IPv4 `/24`, IPv6 `/48` - amended 2026-12-03, Task 05.0), `first_seen_at`, `last_seen_at`, `redirect_count`, `current_risk_score`, `current_risk_level` | `(ip_hash)` unique, `(last_seen_at)` |
 | `tracking_event` | `id`, `slug`, `link_id`, `visitor_profile_id`, `fingerprint_id`, `ip_id`, `risk_score`, `risk_level`, `referrer_bounded`, `occurred_at` | `(slug,occurred_at)`, `(visitor_profile_id,occurred_at)`, `(fingerprint_id,occurred_at)`, `(ip_id,occurred_at)`, `(risk_level,occurred_at)` |
 | `admin_audit_log` | `id`, `occurred_at`, `console_user`, `transport`, `action`, `target_type`, `target_id`, `source_ip_hash`, `result`, `request_id`, `metadata_json` | `(occurred_at)`, `(console_user)`, `(action)` |
 
@@ -916,12 +916,12 @@ retained while referenced.
 >   (`--admin-identity-retention-days`, default `90`, floor `7`; a value below the
 >   floor or that would delete everything is refused at startup; injected clock,
 >   bounded batches, never blocks a request, one summary audit row per pass).
->   **No per-subject purge command** ships this milestone — retention expiry is
+>   **No per-subject purge command** ships this milestone - retention expiry is
 >   the erasure mechanism (documented limitation).
 > - **Availability + derived counts.** `isTrackingAvailable` = tracking enabled
 >   AND ≥1 `tracking_event` row via a cheap indexed `EXISTS` (not `COUNT(*)`, not
 >   schema presence); counts are **exact** (no small-cohort/k-anonymity
->   suppression — owner ruling, diverging from the threat model's T-173
+>   suppression - owner ruling, diverging from the threat model's T-173
 >   recommendation). `current_risk_*`/`*_count`/signal values are written only by
 >   Task 06.0 and are never settable through any command argument.
 

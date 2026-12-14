@@ -107,7 +107,7 @@ HTTP and `argv`.
   each other. This limitation applies to the **default mode** (no
   `--storage-config`). With `--storage-config <yaml>` (or
   `URL_SHORTENER_STORAGE_CONFIG`) pointing at a persistent backend, separate
-  CLI invocations and the running server all share that backend — the
+  CLI invocations and the running server all share that backend - the
   storage-path duality described in the Non-goals below was resolved in
   Milestone 0006 Task 02.0. See [`docs/cli/README.md`](../cli/README.md) for
   usage details and cross-process visibility bounds.

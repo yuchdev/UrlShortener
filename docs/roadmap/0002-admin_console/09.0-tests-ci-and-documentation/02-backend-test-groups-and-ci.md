@@ -31,7 +31,7 @@ These are created across tasks 01.0–08.0's own test subtasks via
 audits that every file each task's spec named landed in the right group and is
 listed in `sources.cmake`, not that the groups are created fresh. The admin
 repository **contract** suites (`tests/contract/admin/`) run against the in-memory
-and SQL adapters per ADR 0004 §13 — these are new relative to the original spec,
+and SQL adapters per ADR 0004 §13 - these are new relative to the original spec,
 which assumed no contract group.
 
 ## CI file to add/extend
@@ -63,7 +63,7 @@ backend contract tests    (ctest -L contract, admin__ repository suites)
    `include/url_shortener/tracking/`, the new storage adapters/migrations under
    `src/storage/` + `db/migrations/postgres/`, and
    `docs/roadmap/0002-admin_console/` (or the project's existing `.github/workflows/`
-   path-filter convention if one is established — check before inventing one).
+   path-filter convention if one is established - check before inventing one).
 2. Frontend jobs run in `web/admin/` using the five package scripts from subtask
    01 (`lint`, `typecheck`, `test`, `build`, `e2e`), fully decoupled from
    CMake/CTest (ADR 0004 §13).
@@ -81,7 +81,7 @@ backend contract tests    (ctest -L contract, admin__ repository suites)
 
 ## Constraints
 
-- Do not duplicate or replace the project's existing top-level C++ CI workflow —
+- Do not duplicate or replace the project's existing top-level C++ CI workflow -
   extend or add alongside it, following the `.github/workflows/` convention.
 - The admin listener is loopback-only; any backend integration/e2e job that binds
   it must bind `127.0.0.1` and must never expose `/admin` on `0.0.0.0`

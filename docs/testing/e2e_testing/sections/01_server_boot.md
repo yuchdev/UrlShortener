@@ -1,4 +1,4 @@
-# QA Section 01 — Server Lifecycle
+# QA Section 01 - Server Lifecycle
 
 ## Purpose
 Validate start, stop, restart, and double-start prevention behavior.
@@ -13,38 +13,38 @@ Validate start, stop, restart, and double-start prevention behavior.
 
 ## Execution Steps
 
-### Phase 1 — Reset Environment
+### Phase 1 - Reset Environment
 ```bash
 python3 -m tools.sqlite_state_assert --db tests/e2e/tmp/qa.sqlite --reset-database
 ```
 
-### Phase 2 — Start Services
+### Phase 2 - Start Services
 ```bash
 bash tests/e2e/scripts/sections/01_server_boot.sh
 ```
 
-### Phase 3 — Verify Runtime State
+### Phase 3 - Verify Runtime State
 ```bash
 python3 -m tools.sqlite_state_assert --assert-port-open 18080
 python3 -m tools.sqlite_state_assert --assert-process-running mock_service.py
 ```
 
-### Phase 4 — Execute Actions
+### Phase 4 - Execute Actions
 ```bash
 curl -fsS http://127.0.0.1:18080/health
 ```
 
-### Phase 5 — Verify Database State
+### Phase 5 - Verify Database State
 ```bash
 python3 -m tools.sqlite_state_assert --db tests/e2e/tmp/qa.sqlite --expect tests/e2e/expected/01_server_boot.json
 ```
 
-### Phase 6 — Verify Runtime State Again
+### Phase 6 - Verify Runtime State Again
 ```bash
 python3 -m tools.sqlite_state_assert --assert-http-body-contains http://127.0.0.1:18080/health OK
 ```
 
-### Phase 7 — Cleanup
+### Phase 7 - Cleanup
 ```bash
 python3 -m tools.sqlite_state_assert --db tests/e2e/tmp/qa.sqlite --reset-database
 ```

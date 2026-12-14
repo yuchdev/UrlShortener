@@ -36,7 +36,7 @@ Verified against the installed CLI package (`copilot 1.0.70`,
 `…/pkg/win32-x64/1.0.70/`): builtin `definitions/*.agent.yaml`, the
 `builtin-skills/*/SKILL.md`, and the hook config parser/schema in `app.js`.
 
-## Agents — 11 ported
+## Agents - 11 ported
 
 `.claude/agents/<name>.md` → `.github/agents/<name>.agent.md`
 
@@ -60,7 +60,7 @@ Tool-name map (Claude → Copilot):
 | `Grep`      | `grep`         | `WebSearch`| `web_search` |
 | `Glob`      | `glob`         | `Agent`    | `task`       |
 | `Edit`/`MultiEdit` | `edit`  | `Bash`     | `bash` (+ `powershell` added, Windows host) |
-| `Write`     | `create`       | `TodoWrite`| *(dropped — Copilot has no equivalent tool; it uses native session todos)* |
+| `Write`     | `create`       | `TodoWrite`| *(dropped - Copilot has no equivalent tool; it uses native session todos)* |
 
 Agents ported: `agent-orchestrator`, `app-architect`, `background-reviewer`,
 `cpp-expert`, `docs-updater`, `docs-writer`, `feature-reviewer`,
@@ -68,7 +68,7 @@ Agents ported: `agent-orchestrator`, `app-architect`, `background-reviewer`,
 (`incident-analyst` from the reference project was already dropped in the C++
 migration and has no source file.)
 
-## Skills — 9 ported (+ 4 reference docs)
+## Skills - 9 ported (+ 4 reference docs)
 
 `.claude/skills/<name>/SKILL.md` → `.github/skills/<name>/SKILL.md`
 
@@ -84,7 +84,7 @@ path rewrites). Skills ported: `adr-write`, `doc-registry`, `doc-xref`,
 `document-tests`, `link-check`, `pr-review`, `secret-scan`, `test-gap`,
 `verify-subtask`.
 
-## Hooks — 8 behaviours ported
+## Hooks - 8 behaviours ported
 
 Source: `.claude/settings.json` + `.claude/hooks/*.py`
 Target: `.github/hooks/fleet.json` + `.github/hooks/scripts/*.py`
@@ -107,12 +107,12 @@ Verified: this exact structure loads without a schema error in the CLI (log:
 
 | Claude event / matcher              | Copilot event  | Copilot matcher (regex on tool name) | Script                              |
 |-------------------------------------|----------------|--------------------------------------|-------------------------------------|
-| `SessionStart`                      | `sessionStart` | —                                    | `session_start.py`                  |
+| `SessionStart`                      | `sessionStart` | -                                    | `session_start.py`                  |
 | `PreToolUse` / `Write\|Edit\|MultiEdit` | `preToolUse` | `^(edit\|create)$`                 | `secret_scan.py`                    |
 | `PreToolUse` / `Bash`               | `preToolUse`   | `^(bash\|powershell)$`               | `guard_bash.py`                     |
 | `PostToolUse` / `Write\|Edit\|MultiEdit` | `postToolUse` | `^(edit\|create)$`               | `post_edit_format.py`, `doc_link_check.py` |
 | `PostToolUse` / `mcp__github__.*`   | `postToolUse`  | `github-mcp-server`                  | `github_audit.py`                   |
-| `Stop`                              | `agentStop`    | —                                    | `run_tests.py`, `doc_link_check.py` |
+| `Stop`                              | `agentStop`    | -                                    | `run_tests.py`, `doc_link_check.py` |
 
 ### I/O protocol translation
 
@@ -144,7 +144,7 @@ and log semantics are unchanged; logs now live under `.github/hooks/logs/`.
 ### Known limitation (hook runtime firing)
 
 Copilot CLI **loads** repo hooks in headless one-shot (`-p`) prompt mode but does
-**not execute** command hooks or extensions there (they load, then no-op) — hook
+**not execute** command hooks or extensions there (they load, then no-op) - hook
 execution is gated to **interactive** trusted sessions (and, for prompt mode,
 `GITHUB_COPILOT_PROMPT_MODE_REPO_HOOKS=1` / a trusted folder to load them). The
 on-disk format is validated (config parses, scripts run correctly when fed the

@@ -41,7 +41,7 @@ Objective-C) and are kept from the Chromium base style. Square brackets in the V
 <!-- table:clang-format -->
 | Setting | Value | Effect | Reason |
 |---|---|---|---|
-| `Language` | `Cpp` | Settings apply to C and C++ sources. | — |
+| `Language` | `Cpp` | Settings apply to C and C++ sources. | - |
 | `AccessModifierOffset` | `-4` | `public:`/`private:` are outdented 4 columns, i.e. flush with the `class` keyword. | C++ Coding Standard, Braces (class example) |
 | `AlignAfterOpenBracket` | `Align` | Wrapped call/declaration arguments line up under the first argument after `(`. | Readability of wrapped calls |
 | `AlignConsecutiveMacros` | `false` | Values of consecutive `#define`s are not column-aligned. | Avoids whole-block churn when one macro changes |
@@ -73,7 +73,7 @@ Objective-C) and are kept from the Chromium base style. Square brackets in the V
 | `BraceWrapping.AfterEnum` | `true` | Opening brace of an enum goes on its own line. | Consistent with class/struct |
 | `BraceWrapping.AfterFunction` | `true` | Opening brace of a function definition goes on its own line. | C++ Coding Standard, Braces (function definitions) |
 | `BraceWrapping.AfterNamespace` | `true` | Opening brace of a namespace goes on its own line. | C++ Coding Standard, Braces (namespaces) |
-| `BraceWrapping.AfterObjCDeclaration` | `false` | Objective-C only; no effect on this C++ code base. | — |
+| `BraceWrapping.AfterObjCDeclaration` | `false` | Objective-C only; no effect on this C++ code base. | - |
 | `BraceWrapping.AfterStruct` | `true` | Opening brace of a struct goes on its own line. | Consistent with class |
 | `BraceWrapping.AfterUnion` | `true` | Opening brace of a union goes on its own line. | Consistent with class |
 | `BraceWrapping.AfterExternBlock` | `true` | Opening brace of `extern "C"` goes on its own line. | Consistent with namespace |
@@ -81,7 +81,7 @@ Objective-C) and are kept from the Chromium base style. Square brackets in the V
 | `BraceWrapping.BeforeElse` | `true` | `else` starts on a new line after `}`. | C++ Coding Standard, Formatting (closing brace on its own line) |
 | `BraceWrapping.BeforeLambdaBody` | `false` | Lambda body brace stays on the lambda line. | C++ Coding Standard, Lambdas (example) |
 | `BraceWrapping.BeforeWhile` | `false` | `} while (x);` keeps `while` on the brace line. | C++ Coding Standard, Braces (do-while) |
-| `BraceWrapping.IndentBraces` | `false` | Wrapped braces are not indented. | — |
+| `BraceWrapping.IndentBraces` | `false` | Wrapped braces are not indented. | - |
 | `BraceWrapping.SplitEmptyFunction` | `true` | An empty function body is written as `{` and `}` on separate lines. | C++ Coding Standard, Braces |
 | `BraceWrapping.SplitEmptyRecord` | `true` | An empty class body is written as `{` and `}` on separate lines. | C++ Coding Standard, Braces |
 | `BraceWrapping.SplitEmptyNamespace` | `true` | An empty namespace body is written as `{` and `}` on separate lines. | C++ Coding Standard, Braces |
@@ -89,48 +89,48 @@ Objective-C) and are kept from the Chromium base style. Square brackets in the V
 | `BreakBeforeBraces` | `Custom` | Brace placement comes from the `BraceWrapping` keys above. | Required to use `BraceWrapping` |
 | `BreakInheritanceList` | `BeforeComma` | A wrapped base-class list breaks before each comma. | One base per line |
 | `BreakBeforeTernaryOperators` | `true` | Wrapped ternaries break before `?` and `:`. | Readability |
-| `BreakConstructorInitializersBeforeComma` | `true` | Legacy alias of `BreakConstructorInitializers: BeforeComma`. | — |
+| `BreakConstructorInitializersBeforeComma` | `true` | Legacy alias of `BreakConstructorInitializers: BeforeComma`. | - |
 | `BreakConstructorInitializers` | `BeforeComma` | Wrapped constructor initializers break before `:` and each comma. | One initializer per line |
-| `BreakAfterJavaFieldAnnotations` | `true` | Java only; no effect here. | — |
+| `BreakAfterJavaFieldAnnotations` | `true` | Java only; no effect here. | - |
 | `BreakStringLiterals` | `true` | Long string literals may be split to respect the column limit. | Column limit |
 | `ColumnLimit` | `120` | Maximum line length. | C++ Coding Standard, Formatting (120 characters) |
 | `CommentPragmas` | `^ IWYU pragma:` | Comments matching this regex (IWYU pragmas) are never reflowed. | Tool pragmas stay intact |
-| `CompactNamespaces` | `false` | Each nested namespace opens on its own line. | — |
-| `ConstructorInitializerAllOnOneLineOrOnePerLine` | `false` | Deprecated key; initializer packing follows `BreakConstructorInitializers`. | — |
+| `CompactNamespaces` | `false` | Each nested namespace opens on its own line. | - |
+| `ConstructorInitializerAllOnOneLineOrOnePerLine` | `false` | Deprecated key; initializer packing follows `BreakConstructorInitializers`. | - |
 | `ConstructorInitializerIndentWidth` | `4` | Indent of wrapped constructor initializers. | 4-space indent |
 | `ContinuationIndentWidth` | `4` | Indent of continuation lines. | 4-space indent |
 | `Cpp11BracedListStyle` | `true` | Braced lists format like calls: `{1, 2}` without inner spaces. | C++ Coding Standard, Variables (braced initialization) |
 | `DeriveLineEnding` | `false` | Line endings are not guessed from the file; `UseCRLF` decides. | LF everywhere |
 | `DerivePointerAlignment` | `false` | `*`/`&` placement is not guessed from the file; `PointerAlignment` decides. | Consistent `T* p` |
-| `DisableFormat` | `false` | Formatting is enabled. | — |
+| `DisableFormat` | `false` | Formatting is enabled. | - |
 | `ExperimentalAutoDetectBinPacking` | `false` | No automatic bin-packing detection. | Deterministic output |
 | `FixNamespaceComments` | `true` | Adds/fixes `}  // namespace x` closing comments. | Readable namespace ends |
 | `ForEachMacros` | [`foreach`, `Q_FOREACH`, `BOOST_FOREACH`] | Macros formatted like a `for` loop. | Qt/Boost loop macros |
 | `IncludeBlocks` | `Regroup` | Include groups are merged, sorted and re-split by `IncludeCategories` priority, with a blank line between groups. | C++ Coding Standard, Header Files (include order) |
 | `IncludeCategories` | *(block)* | Priority of each include kind; see the include-categories table. | C++ Coding Standard, Header Files (include order) |
 | `IncludeIsMainRegex` | `''` | The related header is the one whose stem equals the source file stem (priority 0, first). | C++ Coding Standard, Header Files (related header first) |
-| `IncludeIsMainSourceRegex` | `''` | No extra file kinds are treated as main sources. | — |
+| `IncludeIsMainSourceRegex` | `''` | No extra file kinds are treated as main sources. | - |
 | `IndentCaseLabels` | `true` | `case`/`default` are indented inside `switch`. | C++ Coding Standard, Braces (switch: labels indented) |
-| `IndentCaseBlocks` | `false` | A braced `case` block is not indented a second time. | — |
-| `IndentGotoLabels` | `true` | Goto labels are indented with the code. | — |
+| `IndentCaseBlocks` | `false` | A braced `case` block is not indented a second time. | - |
+| `IndentGotoLabels` | `true` | Goto labels are indented with the code. | - |
 | `IndentPPDirectives` | `AfterHash` | Nested preprocessor directives are indented after the `#`. | Readable `#if` nesting |
 | `IndentExternBlock` | `NoIndent` | Content of `extern "C" { }` is not indented. | C++ Coding Standard, Formatting (reduce indentation) |
 | `IndentWidth` | `4` | Indent size. | C++ Coding Standard, Formatting (4 spaces) |
-| `IndentWrappedFunctionNames` | `false` | A function name wrapped after its return type is not indented. | — |
+| `IndentWrappedFunctionNames` | `false` | A function name wrapped after its return type is not indented. | - |
 | `InsertBraces` | `true` | Adds braces around single-statement `if`/`else`/`for`/`while`/`do` bodies. | C++ Coding Standard, Formatting (braces for all control statements) |
-| `InsertTrailingCommas` | `Wrapped` | JavaScript only; no effect here. | — |
-| `JavaScriptQuotes` | `Double` | JavaScript only; no effect here. | — |
-| `JavaScriptWrapImports` | `true` | JavaScript only; no effect here. | — |
+| `InsertTrailingCommas` | `Wrapped` | JavaScript only; no effect here. | - |
+| `JavaScriptQuotes` | `Double` | JavaScript only; no effect here. | - |
+| `JavaScriptWrapImports` | `true` | JavaScript only; no effect here. | - |
 | `KeepEmptyLinesAtTheStartOfBlocks` | `false` | Empty lines right after `{` are removed. | Compact blocks |
-| `MacroBlockBegin` | `''` | No macros open a block. | — |
-| `MacroBlockEnd` | `''` | No macros close a block. | — |
+| `MacroBlockBegin` | `''` | No macros open a block. | - |
+| `MacroBlockEnd` | `''` | No macros close a block. | - |
 | `MaxEmptyLinesToKeep` | `1` | At most one consecutive empty line. | Compact code |
 | `NamespaceIndentation` | `None` | Namespace content is not indented. | C++ Coding Standard, Formatting (don't indent namespaces) |
-| `ObjCBinPackProtocolList` | `Never` | Objective-C only; no effect here. | — |
-| `ObjCBlockIndentWidth` | `2` | Objective-C only; no effect here. | — |
-| `ObjCBreakBeforeNestedBlockParam` | `true` | Objective-C only; no effect here. | — |
-| `ObjCSpaceAfterProperty` | `false` | Objective-C only; no effect here. | — |
-| `ObjCSpaceBeforeProtocolList` | `true` | Objective-C only; no effect here. | — |
+| `ObjCBinPackProtocolList` | `Never` | Objective-C only; no effect here. | - |
+| `ObjCBlockIndentWidth` | `2` | Objective-C only; no effect here. | - |
+| `ObjCBreakBeforeNestedBlockParam` | `true` | Objective-C only; no effect here. | - |
+| `ObjCSpaceAfterProperty` | `false` | Objective-C only; no effect here. | - |
+| `ObjCSpaceBeforeProtocolList` | `true` | Objective-C only; no effect here. | - |
 | `PenaltyBreakAssignment` | `2` | Low cost to break after `=`. | Line-breaking heuristics |
 | `PenaltyBreakBeforeFirstCallParameter` | `1` | Low cost to break right after `(`. | Line-breaking heuristics |
 | `PenaltyBreakComment` | `300` | Cost to break inside a comment. | Line-breaking heuristics |
@@ -144,28 +144,28 @@ Objective-C) and are kept from the Chromium base style. Square brackets in the V
 | `ReflowComments` | `true` | Over-long comments are re-wrapped. | Column limit |
 | `SortIncludes` | `true` | Includes are sorted within each group. | C++ Coding Standard, Header Files |
 | `SortUsingDeclarations` | `true` | Consecutive `using` declarations are sorted. | Stable order |
-| `SpaceAfterCStyleCast` | `false` | `(int)x`, no space after a C-style cast. | — |
-| `SpaceAfterLogicalNot` | `false` | `!x`, no space after `!`. | — |
-| `SpaceAfterTemplateKeyword` | `false` | `template<...>`, no space after `template`. | — |
+| `SpaceAfterCStyleCast` | `false` | `(int)x`, no space after a C-style cast. | - |
+| `SpaceAfterLogicalNot` | `false` | `!x`, no space after `!`. | - |
+| `SpaceAfterTemplateKeyword` | `false` | `template<...>`, no space after `template`. | - |
 | `SpaceBeforeAssignmentOperators` | `true` | `a = b`, spaces around assignment. | C++ Coding Standard, Formatting (spaces around operators) |
-| `SpaceBeforeCpp11BracedList` | `true` | `T x {1}`, space before a braced list. | — |
-| `SpaceBeforeCtorInitializerColon` | `true` | Space before the constructor initializer `:`. | — |
-| `SpaceBeforeInheritanceColon` | `true` | `class A : B`, space before the inheritance colon. | — |
+| `SpaceBeforeCpp11BracedList` | `true` | `T x {1}`, space before a braced list. | - |
+| `SpaceBeforeCtorInitializerColon` | `true` | Space before the constructor initializer `:`. | - |
+| `SpaceBeforeInheritanceColon` | `true` | `class A : B`, space before the inheritance colon. | - |
 | `SpaceBeforeParens` | `ControlStatementsExceptForEachMacros` | Space before `(` in control statements (`if (`), not in calls or for-each macros. | C++ Coding Standard, Braces examples |
-| `SpaceBeforeRangeBasedForLoopColon` | `true` | `for (auto& x : v)`, space before `:`. | — |
-| `SpaceInEmptyBlock` | `false` | `{}`, no space inside an empty block. | — |
-| `SpaceInEmptyParentheses` | `false` | `f()`, no space inside empty parentheses. | — |
-| `SpacesBeforeTrailingComments` | `2` | Two spaces before a trailing `//` comment. | — |
-| `SpacesInAngles` | `false` | `std::vector<int>`, no spaces inside `<>`. | — |
-| `SpacesInConditionalStatement` | `false` | `if (x)`, no spaces inside condition parentheses. | — |
-| `SpacesInContainerLiterals` | `false` | No spaces inside container literals. | — |
-| `SpacesInCStyleCastParentheses` | `false` | `(int)`, no spaces inside cast parentheses. | — |
-| `SpacesInParentheses` | `false` | `f(a)`, no spaces inside parentheses. | — |
-| `SpacesInSquareBrackets` | `false` | `a[i]`, no spaces inside brackets. | — |
-| `SpaceBeforeSquareBrackets` | `false` | `a[i]`, no space before `[`. | — |
-| `Standard` | `Auto` | Language standard is detected from the code (project is C++17). | — |
+| `SpaceBeforeRangeBasedForLoopColon` | `true` | `for (auto& x : v)`, space before `:`. | - |
+| `SpaceInEmptyBlock` | `false` | `{}`, no space inside an empty block. | - |
+| `SpaceInEmptyParentheses` | `false` | `f()`, no space inside empty parentheses. | - |
+| `SpacesBeforeTrailingComments` | `2` | Two spaces before a trailing `//` comment. | - |
+| `SpacesInAngles` | `false` | `std::vector<int>`, no spaces inside `<>`. | - |
+| `SpacesInConditionalStatement` | `false` | `if (x)`, no spaces inside condition parentheses. | - |
+| `SpacesInContainerLiterals` | `false` | No spaces inside container literals. | - |
+| `SpacesInCStyleCastParentheses` | `false` | `(int)`, no spaces inside cast parentheses. | - |
+| `SpacesInParentheses` | `false` | `f(a)`, no spaces inside parentheses. | - |
+| `SpacesInSquareBrackets` | `false` | `a[i]`, no spaces inside brackets. | - |
+| `SpaceBeforeSquareBrackets` | `false` | `a[i]`, no space before `[`. | - |
+| `Standard` | `Auto` | Language standard is detected from the code (project is C++17). | - |
 | `StatementMacros` | [`Q_UNUSED`, `QT_REQUIRE_VERSION`] | Macros treated as full statements. | Qt macros |
-| `TabWidth` | `8` | Width assumed for existing tab characters. | — |
+| `TabWidth` | `8` | Width assumed for existing tab characters. | - |
 | `UseCRLF` | `false` | Line endings are LF. | Cross-platform repo |
 | `UseTab` | `Never` | Tabs are never written; only spaces. | C++ Coding Standard, Formatting (no tabs) |
 | `WhitespaceSensitiveMacros` | [`STRINGIZE`, `PP_STRINGIZE`, `BOOST_PP_STRINGIZE`] | Arguments of these stringizing macros are never reformatted. | Preserves stringized text |
@@ -179,8 +179,8 @@ The related header (`foo.cpp` → `"…/foo.hpp"`) gets priority 0 and always co
 <!-- table:clang-format-include-categories -->
 | Priority | Regex | Matches |
 |---|---|---|
-| `1` | `^<c(assert\|ctype\|errno\|fenv\|float\|inttypes\|limits\|locale\|math\|setjmp\|signal\|stdarg\|stddef\|stdint\|stdio\|stdlib\|string\|time\|uchar\|wchar\|wctype)>$` | C library wrappers (`<cstdint>`, `<cassert>`, …) — C system headers |
-| `1` | `^<(sys\|arpa\|netinet\|net)/[a-z_0-9]+\.h>$` | POSIX headers (`<sys/stat.h>`, `<netinet/in.h>`) — C system headers |
+| `1` | `^<c(assert\|ctype\|errno\|fenv\|float\|inttypes\|limits\|locale\|math\|setjmp\|signal\|stdarg\|stddef\|stdint\|stdio\|stdlib\|string\|time\|uchar\|wchar\|wctype)>$` | C library wrappers (`<cstdint>`, `<cassert>`, …) - C system headers |
+| `1` | `^<(sys\|arpa\|netinet\|net)/[a-z_0-9]+\.h>$` | POSIX headers (`<sys/stat.h>`, `<netinet/in.h>`) - C system headers |
 | `1` | `^<[a-z_0-9]+\.h>$` | Other C system headers (`<unistd.h>`, `<fcntl.h>`) |
 | `2` | `^<[a-z_]+>$` | C++ standard library headers (`<string>`, `<vector>`) |
 | `3` | `^<.*` | Other libraries' headers (`<boost/asio.hpp>`, `<openssl/ssl.h>`) |
@@ -361,7 +361,7 @@ then enables the plugin checks. Without the plugin they are simply absent and no
 <!-- table:clang-tidy-plugin -->
 | Check | Option | Default | Effect | Reason |
 |---|---|---|---|---|
-| `urlshortener-prefer-using-namespace` | — | — | Warns when a named, non-inline `namespace … { }` block in a `.cpp` file directly contains a function or method definition. Not reported: anonymous namespaces, namespaces containing only declarations, headers (the translation unit's main file is `.h`/`.hpp`/`.hh`/`.hxx`). Silence a block kept on purpose with `// NOLINT(urlshortener-prefer-using-namespace)` on the `namespace` line. | C++ Coding Standard, Namespaces ("prefer" `using namespace X;` in `.cpp`: the tool warns, the developer decides) |
+| `urlshortener-prefer-using-namespace` | - | - | Warns when a named, non-inline `namespace … { }` block in a `.cpp` file directly contains a function or method definition. Not reported: anonymous namespaces, namespaces containing only declarations, headers (the translation unit's main file is `.h`/`.hpp`/`.hh`/`.hxx`). Silence a block kept on purpose with `// NOLINT(urlshortener-prefer-using-namespace)` on the `namespace` line. | C++ Coding Standard, Namespaces ("prefer" `using namespace X;` in `.cpp`: the tool warns, the developer decides) |
 | `urlshortener-prefer-using-namespace` | `IgnoredNamespaces` | `std` | Semicolon-separated outermost namespaces never reported. | Explicit specializations such as `std::hash<T>` must be written inside `namespace std` |
 
 **Build** (once per machine, and again after a clang-tidy/LLVM upgrade; the plugin only loads into the

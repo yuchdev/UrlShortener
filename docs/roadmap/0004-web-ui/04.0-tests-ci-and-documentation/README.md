@@ -25,7 +25,7 @@ into one place.
 ## Key constraints
 
 - The e2e suite must cover the happy path **and** each fault mode from task
-  02.0's fault-state model — a smoke test alone does not satisfy this
+  02.0's fault-state model - a smoke test alone does not satisfy this
   milestone (see [plan.md - Global acceptance criteria](/docs/roadmap/0004-web-ui/plan.md)).
 - Test infra consolidation must dedupe, not duplicate, the MSW/Vitest setup
   introduced locally in tasks 01.0-03.0.

@@ -56,11 +56,11 @@ for the local transport modes.
 
 ## Conformance analogs
 
-- `conformance_30_authz_process_level` — process-level authz denial before side
+- `conformance_30_authz_process_level` - process-level authz denial before side
   effects; flag cannot be overridden by args.
-- `conformance_31_import_limits_process_level` — import SSRF, size cap, and
+- `conformance_31_import_limits_process_level` - import SSRF, size cap, and
   path policy at process level.
-- `conformance_32_no_listener_process_level` — `cmd` and `serve-stdio` own no
+- `conformance_32_no_listener_process_level` - `cmd` and `serve-stdio` own no
   listening socket.
-- `conformance_authz_matrix_check` — drift check between corpus
+- `conformance_authz_matrix_check` - drift check between corpus
   `42_authorization_matrix.json` and the live registry descriptor matrix.

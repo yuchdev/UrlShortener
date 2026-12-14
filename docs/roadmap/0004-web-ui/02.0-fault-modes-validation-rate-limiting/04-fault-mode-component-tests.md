@@ -29,13 +29,13 @@ web/app/src/test/msw/faultHandlers.ts
    `rate_limited` (with `Retry-After`), and `500` `internal_error`.
 2. Assert the rendered surface for each state matches subtask 03's routing:
    - both malformed and blocked-target `invalid_url` responses render the
-     **same** inline URL-field message (the SSRF-opacity test — a named,
+     **same** inline URL-field message (the SSRF-opacity test - a named,
      required case);
    - `409` → slug-field error; `413`/over-length → shorten-URL guidance;
      `429` → retry toast honoring `Retry-After`; `500`/`unknown` → full error
      surface with copyable `request_id`.
 3. Simulate transport conditions: a network failure (MSW error/abort), a
-   timeout, and offline — asserting `network_error` / `timeout` toasts.
+   timeout, and offline - asserting `network_error` / `timeout` toasts.
 4. Clipboard test: mock an unavailable/throwing Clipboard API and assert the
    `clipboard_unavailable` fallback (selectable text + toast).
 5. Every state in the `FaultState` union must have at least one test; a

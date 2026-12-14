@@ -89,8 +89,8 @@ The codes that exist as `app::AppErrorCode` keep exactly today's HTTP statuses
 
 **Command-name shape vs. existence.** The `command` grammar is checked before the
 registry lookup, so the two outcomes are distinct and transport-independent: a
-*syntactically invalid* command name — one containing any upper-case letter,
-empty, with an embedded space or slash, or longer than 64 bytes — fails the
+*syntactically invalid* command name - one containing any upper-case letter,
+empty, with an embedded space or slash, or longer than 64 bytes - fails the
 dotted-name grammar and is `invalid_envelope` (CLI exit 2), whereas a *well-formed
 but unregistered* name passes the grammar and is `unknown_command` (CLI exit 2).
 The one-shot `cmd` CLI returns the same `invalid_envelope` envelope on stdout for
@@ -98,12 +98,12 @@ an invalid name (it never exits with a FATAL log line); e.g. `cmd LINK.CREATE` i
 `invalid_envelope` while `cmd nope.nothing` is `unknown_command`.
 
 **`cmd` never exits with a FATAL log line on malformed input.** A malformed
-`--arg` operand — a token with no `=` (`--arg foo`) or an empty key
-(`--arg =v`) — is `invalid_envelope` on stdout with exit 2 (the operand value is
+`--arg` operand - a token with no `=` (`--arg foo`) or an empty key
+(`--arg =v`) - is `invalid_envelope` on stdout with exit 2 (the operand value is
 never echoed); an empty VALUE (`--arg k=`) is well-formed and assigns the empty
-string. A genuine CLI *usage* error — an unknown option, a flag missing its
+string. A genuine CLI *usage* error - an unknown option, a flag missing its
 value, a repeated or mutually-exclusive flag (`--json` twice, `--json` with
-`--arg`), a missing command name, or a stray positional — is reported as a
+`--arg`), a missing command name, or a stray positional - is reported as a
 value-free `cmd failed: invalid_request: <reason>` line on **stderr** with exit
 2 (a usage error, not an envelope). Neither path reaches the process-level
 `unhandled_exception` (FATAL / exit 1) handler.
@@ -145,9 +145,9 @@ The server has no authentication in front of `/api/v1/*` today. Therefore:
   accepted but cannot occur while the acceptors are IPv4-only); requests from
   any other peer, or with no known peer, run as `user`.
 - **What enabling the gate exposes:** turning on `--command-api-enabled true`
-  publishes every `user`-level (read) command — `link.list` (listing active,
+  publishes every `user`-level (read) command - `link.list` (listing active,
   disabled and expired links), `link.get`/`link.stats`, the `db.*` reads of the
-  non-auth allowlisted tables, and `system.info` — to **every client that can
+  non-auth allowlisted tables, and `system.info` - to **every client that can
   reach the bound interfaces, with no per-request credential** (there is no
   authentication until Milestone 0002). `GET /api/v1/commands` lists the full
   command catalog to any such caller. The config gate is the only access
@@ -426,7 +426,7 @@ Errors: `invalid_field`, `not_authorized`, `unsupported`.
 | Command | Perm | Args | Result |
 |---|---|---|---|
 | `job.get` | `read` | `id` | `{ id, command, state, progress{done,total}, result?, error?, created_at, started_at?, finished_at? }` (`started_at` set when the job leaves `queued`) |
-| `job.list` | `read` | `state?`, `limit?`, `offset?` | `{ items:[job...], total }` — each item excludes `result` (T-109) |
+| `job.list` | `read` | `state?`, `limit?`, `offset?` | `{ items:[job...], total }` - each item excludes `result` (T-109) |
 | `job.cancel` | `write` | `id` | job object; cancelling a finished job is a no-op returning its final state |
 
 States: `queued`, `running`, `succeeded`, `failed`, `cancelled`. Unknown id: `not_found`.
@@ -778,11 +778,11 @@ authoring guide at
 
 **Drift and coverage gates:**
 
-- `commands__12_catalog_drift` — block 3.7 of this file must match the
+- `commands__12_catalog_drift` - block 3.7 of this file must match the
   registry.
-- `docs__03_command_catalog_matches_registry` — prose sections must match the
+- `docs__03_command_catalog_matches_registry` - prose sections must match the
   registry and error table.
-- `conformance_20_coverage_gate` — every non-waived error code must appear in
+- `conformance_20_coverage_gate` - every non-waived error code must appear in
   the corpus.
 
 Run the full conformance suite:

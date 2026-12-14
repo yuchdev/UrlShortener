@@ -31,7 +31,7 @@ validation run.
   (`isPrivateHost` + `shortener_allow_private_targets`) lives in
   `validateAndNormalizeUrl` at **link-creation** time (`src/core/utils.cpp:237`). Redirect
   handlers only reflect the already-validated stored `target_url`; they perform no outbound
-  fetch (server does not connect to the target — this is browser-driven redirection, not
+  fetch (server does not connect to the target - this is browser-driven redirection, not
   server-side request forgery).
 
 ## Findings
@@ -44,12 +44,12 @@ validation run.
   create time. Private/loopback/link-local/metadata targets are rejected at creation by
   `isPrivateHost` unless `shortener_allow_private_targets` is set. No re-validation on
   redirect existed before and none is expected here.
-- Mitigation: None required for this slice — the create-time gate is unchanged. (Future
+- Mitigation: None required for this slice - the create-time gate is unchanged. (Future
   hardening: optional egress re-check if targets can be mutated post-creation.)
 
 ### [INFO] No header/CRLF injection via Location (CWE-113)
 - Vector / evidence: slug is constrained by `isValidSlug`
-  (`^[A-Za-z0-9][A-Za-z0-9_-]{2,63}$`, `src/core/utils.cpp:135`) — no CR/LF/`?`/`/`.
+  (`^[A-Za-z0-9][A-Za-z0-9_-]{2,63}$`, `src/core/utils.cpp:135`) - no CR/LF/`?`/`/`.
   `target_url` is validated/normalized at creation. Only these two values reach response
   headers.
 - Impact: No response-splitting vector introduced.

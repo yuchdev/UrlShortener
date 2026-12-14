@@ -18,7 +18,7 @@ update / delete / enable / disable / restore / preview / stats)
 
 ---
 
-## Storage scoping — read this before running multi-step cases
+## Storage scoping - read this before running multi-step cases
 
 CLI mode **never** touches `uri.txt`. `uri.txt` is `UriMapSingleton`'s legacy
 key-value store for the generic Fallback routes (`GET`/`POST`/`DELETE /{path}`,

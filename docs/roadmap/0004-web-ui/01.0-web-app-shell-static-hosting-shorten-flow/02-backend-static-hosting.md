@@ -49,14 +49,14 @@ sources.cmake                 # add the new .cpp so it is actually built
    exposes runtime paths; do not hardcode an absolute path.
 5. Follow the coding guardrails: no cross-layer leakage, no management-plane
    logic in the redirect fast path, and keep the handler minimal (serve
-   static bytes; no link/business logic). Treat request targets as untrusted —
+   static bytes; no link/business logic). Treat request targets as untrusted -
    reject path traversal (`..`) and never serve files outside the asset root.
 6. Never log secrets; static hosting logs at most the served path at debug
    level.
 
 ## Constraints
 
-- This handler does no link creation, no preview, no analytics — static bytes
+- This handler does no link creation, no preview, no analytics - static bytes
   only.
 - Path handling must be traversal-safe: a crafted `/app/../../etc/passwd`
   style target must resolve to a `404`/rejection, never escape the asset root.

@@ -14,8 +14,8 @@
 ## Objective
 
 Implement the public, unauthenticated tracking ingest as **dedicated
-RouteRegistry handlers on the public listener** — **not** registry commands and
-**not** admin endpoints — following the "outside the registry" precedent of
+RouteRegistry handlers on the public listener** - **not** registry commands and
+**not** admin endpoints - following the "outside the registry" precedent of
 redirects/observability (ADR 0004 §6, §10). The handlers validate, rate-limit,
 and hand off a **self-contained** `TrackingIngestItem` to the write pipeline
 (subtask 06) **without touching any database on the request thread**. They are
@@ -62,8 +62,8 @@ and expose no admin data.
 
 - `tracking::TrackingIngestItem` (`tracking_item.hpp`): the value **moved** from
   the handler into the queue. Like `analytics::ClickEvent`, it is fully
-  self-contained — owned `std::string`s, never a view into the Beast request
-  buffer — carrying the request kind (`fingerprint` | `beacon`), `slug`, the raw
+  self-contained - owned `std::string`s, never a view into the Beast request
+  buffer - carrying the request kind (`fingerprint` | `beacon`), `slug`, the raw
   provider payload text (already size-bounded to `max-body-bytes`, see validation
   below), the coarse-input fields the worker needs (the peer IP **string** to be
   coarsened + hashed on the worker thread, never stored raw), `referrer`,
@@ -82,7 +82,7 @@ and expose no admin data.
   registered in the public `RouteRegistry`; signature matches the existing public
   `HandlerFn` (`BeastRequest, const ServerConfig&, bool is_tls, const RouteContext&)
   -> BeastResponse`). They include **no** command-layer header
-  (`commands__80`-style include isolation applies — see subtask 05).
+  (`commands__80`-style include isolation applies - see subtask 05).
 
 ## Requirements
 
@@ -90,8 +90,8 @@ and expose no admin data.
    tracking is enabled **and** the write pipeline was constructed (subtask 06;
    which itself requires `--admin-enabled` + a usable identity salt). When tracking
    is off, the routes are **not registered at all**, so a tracking POST answers
-   **exactly like any unmatched route** — the same status, headers, and body the
-   public router returns for an unknown path — not a tracking-specific error and
+   **exactly like any unmatched route** - the same status, headers, and body the
+   public router returns for an unknown path - not a tracking-specific error and
    not a `503`. The only inherent on/off signal is 404-when-off vs. 202/204-when-on,
    which reveals nothing about any slug or link. There is no `mode` switch.
 2. **Validation (synchronous, no DB).** Enforce `Content-Type: application/json`;
@@ -116,11 +116,11 @@ and expose no admin data.
    throttle key or for peer identity. A trusted-proxy allowlist + bounded
    `X-Forwarded-For` parse is explicitly **deferred to a future deployment task**:
    behind a reverse proxy the throttle collapses to one bucket and the coarse IP
-   dimension of the graph degrades — an accepted, recorded limitation for a
+   dimension of the graph degrades - an accepted, recorded limitation for a
    direct-to-app deployment, not a silently-trusted header.
 4. **Hand-off only.** On a valid POST the handler builds a `TrackingIngestItem`
    and calls `TrackingIngestService::enqueue` (move). It does **not** normalize,
-   score, hash, resolve a link, or write — all of that is the worker's job
+   score, hash, resolve a link, or write - all of that is the worker's job
    (subtask 06). A full queue drops the item silently; the handler still returns a
    fast, non-committal `202`/`204` (success is "accepted for best-effort
    processing", never "persisted").
@@ -130,14 +130,14 @@ and expose no admin data.
    and enqueued by the same front end with request kind `beacon`.
 6. **Best-effort isolation.** These handlers must never block, slow, or change the
    redirect response, and must do no blocking I/O on the `io_context` thread (no
-   DB, no hashing, no link lookup — all deferred to the worker). The redirect fast
+   DB, no hashing, no link lookup - all deferred to the worker). The redirect fast
    path (`GET /{slug}`, `/r/{slug}`) is not modified and includes no
    tracking/command-layer headers.
 7. **Indistinguishable responses (no oracle).** For a grammar-valid, well-formed
    POST while tracking is enabled, the response is **byte-identical and
    constant-timing** regardless of whether the slug names an existing, missing, or
    disabled link, and regardless of whether the event was accepted into the queue
-   or dropped-on-overflow — the handler returns the same non-committal `202`/`204`
+   or dropped-on-overflow - the handler returns the same non-committal `202`/`204`
    in every case (success means "accepted for best-effort processing", never
    "persisted"). Slug **existence/state** is resolved only on the worker, after
    the handler has already returned, so the public response is never an oracle for
@@ -145,7 +145,7 @@ and expose no admin data.
    differs, which reveals nothing about any link.
 8. **GPC / DNT backstop (D2 / T-214, binding).** A tracking POST carrying
    `Sec-GPC: 1` **or** `DNT: 1` is **accepted with the normal `202`/`204`
-   response** (indistinguishable from any other accepted POST — no oracle) and then
+   response** (indistinguishable from any other accepted POST - no oracle) and then
    **dropped before enqueue**: nothing is queued, normalized, hashed, resolved, or
    persisted. This server-side backstop catches non-browser / non-compliant clients
    that ignore the tracker's own GPC/DNT gate (subtask 04). The check reads only
@@ -153,7 +153,7 @@ and expose no admin data.
 
 ## Constraints
 
-- The request path opens or touches **no** database — in particular never
+- The request path opens or touches **no** database - in particular never
   `admin_auth.db` (ADR 0004 §10, amended 2026-12-04). The only shared state the
   handler references is the ingest service's bounded queue and `ServerConfig`.
 - Never persist or log a raw IP, raw fingerprint component, or the Fingerprint Pro
@@ -163,7 +163,7 @@ and expose no admin data.
 - The tracking tables are **not** on the `db.*` allowlist (ADR 0004 §12).
 - Handlers hold no admin-command or session logic; they are public ingest only.
 - No raw IP, UA, provider payload, visitor id, salt, or API key is ever logged,
-  put in a metric label, or reflected in an error body — on any path (accept,
+  put in a metric label, or reflected in an error body - on any path (accept,
   drop, validation-fail). Ingest metrics are count-only with fixed labels
   (accepted / dropped-overflow / rejected), never a peer or any PII.
 

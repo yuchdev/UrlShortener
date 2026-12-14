@@ -32,7 +32,7 @@ web/app/src/pages/ShortenPage.tsx   # replace placeholder with the real flow
 1. `shortenForm.ts` defines the React Hook Form + Zod form schema: a required
    long-URL field and an optional custom-slug field. Client-side validation
    catches obviously-invalid input (empty URL, non-`http(s)` scheme, slug
-   with illegal characters/length) for fast feedback — but must not claim to
+   with illegal characters/length) for fast feedback - but must not claim to
    know *why* the server would reject a syntactically plausible URL (see
    [plan.md SC3](/docs/roadmap/0004-web-ui/plan.md)).
 2. `ShortenForm` uses React Hook Form with the Zod resolver, renders inline
@@ -47,7 +47,7 @@ web/app/src/pages/ShortenPage.tsx   # replace placeholder with the real flow
    clipboard-failure fault state is refined in task 02.0.
 5. On error, show a **minimal** single error surface for now (e.g. an
    `ErrorState` with the envelope `message`). The complete, per-code
-   fault-state model is task 02.0 — this subtask should not try to enumerate
+   fault-state model is task 02.0 - this subtask should not try to enumerate
    every failure, only fail visibly and safely.
 6. Submitting again (new URL) resets the result cleanly.
 

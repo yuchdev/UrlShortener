@@ -54,7 +54,7 @@ include/url_shortener/analytics/identity_hasher.hpp
 src/analytics/identity_hasher.cpp
 ```
 
-Migrations — **this subtask owns `007_admin_identity`**, the full identity +
+Migrations - **this subtask owns `007_admin_identity`**, the full identity +
 tracking schema (ADR 0004 §12). Next free numbers after `006_admin_audit_log`
 (SQLite/shared) and the Postgres `006_*`:
 
@@ -94,11 +94,11 @@ Defense-in-depth: add `visitor_profile`, `fingerprint`, `fingerprint_signal`,
 `k_forbidden_names` (now 12 names), and assert no identity `ITableSource` is
 ever constructed/registered.
 
-## Migration `007_admin_identity` — schema (hash-only; ADR 0004 §12)
+## Migration `007_admin_identity` - schema (hash-only; ADR 0004 §12)
 
 Create all six tables (the `fingerprint`/`ip_address` adapters land in subtask
 02, but the schema is one migration created here so task 06.0 can write every
-table). `admin_audit_log` is **not** here — it is `006_admin_audit_log`, owned
+table). `admin_audit_log` is **not** here - it is `006_admin_audit_log`, owned
 by task 01.0.
 
 | Table | Columns (one line) |
@@ -117,7 +117,7 @@ are written only by task 06.0's tracking pipeline and are never settable through
 any command argument (T-180).
 
 Migration rules (T-175): all DDL is idempotent (`CREATE TABLE/INDEX IF NOT
-EXISTS`); applied atomically (one transaction per dialect — rollback on partial
+EXISTS`); applied atomically (one transaction per dialect - rollback on partial
 failure); versioned. **SQLite has no file-based runner**, so the whole 007 DDL
 is applied by one owner, `SqlIdentitySchema::Bootstrap`, invoked once at admin
 runtime composition before any identity repository serves traffic (the four
@@ -144,7 +144,7 @@ with the admin auth store. All predicates are bound parameters; `ORDER BY` /
   token is captured, percent-decoded **exactly once**, and rejected
   (`400 invalid_request`, before any command/store access) when it contains `/`,
   `\`, `%` (surviving/encoded separator), NUL, a control byte, is a `.`/`..`
-  dot-segment, is empty, or is over-length — then the token's validator runs
+  dot-segment, is empty, or is over-length - then the token's validator runs
   (`isValidSlug` for `{slug}`; a new `isValidIdentityId` enforcing the 32-hex
   grammar for `{id}`). Expose `decodeIdSegment(std::string_view raw,
   std::string* out)` mirroring the existing `decodeSlugSegment`. Exact routes win
@@ -175,7 +175,7 @@ Domain separation guarantees a `fingerprint_hash` can never equal or correlate
 with an `ip_hash`, and the identity subkeys never equal the click-events
 `client_id_hash` key. `ip_hash` is taken over the **coarse** value, so a salt
 leak reveals at most the `/24` or `/48`, never the host. **The default/empty
-salt is refused wherever an identity hash is computed** — admin mode already
+salt is refused wherever an identity hash is computed** - admin mode already
 refuses it; task 06.0's public tracking writer must also refuse to enable
 (record that as a cross-task requirement). Rotating the salt starts a new hash
 generation: existing identity rows are orphaned and age out by retention; there
@@ -195,17 +195,17 @@ the display form shown to Admins; **no raw address is stored anywhere**.
 
 ## Ports (described, not implemented; `bool` + `*error`, `IClock` injected)
 
-`IVisitorProfileRepository` — read: `List(ListQuery, *out, *error)` (paging/
+`IVisitorProfileRepository` - read: `List(ListQuery, *out, *error)` (paging/
 sort/enumerated filters, returns items + total), `GetById(id, *out, *error)`,
 `ListRelated(id, relation, Page, *out, *error)` for `events|fingerprints|ips`;
 write (used by task 06.0): `Upsert(VisitorProfileRecord, *error)`,
-`BumpCounters(...)`. `ITrackingEventRepository` — write: `Insert(TrackingEvent,
+`BumpCounters(...)`. `ITrackingEventRepository` - write: `Insert(TrackingEvent,
 *error)` (from the tracking handler, task 06.0); read: distinct-count and
 related-row queries that back `visitor.related`, the `isTrackingAvailable`
 existence probe, and `analytics.link*`. Records are hash-only (no raw IP, no raw
 fingerprint components). `ListQuery` carries only paging, a fixed `sort_by`
 allowlist, `sort_direction`, and exact-match enumerated filters (no free-text
-`q`, no hash/prefix match — T-170). Batched related/distinct queries bind
+`q`, no hash/prefix match - T-170). Batched related/distinct queries bind
 exactly N placeholders (N = page size, capped 500), built from the bound count,
 never from text (T-172).
 
@@ -232,7 +232,7 @@ ids are surrogates; **no hash field**. Related item shapes: `fingerprints` →
 `{id, provider, confidence, last_seen_at, current_risk_level}`; `ips` →
 `{id, ip_coarse, last_seen_at, current_risk_level}`; `events` →
 `{occurred_at, slug, risk_level, referrer}` (referrer origin-only via
-`ReduceReferrer`, control-stripped, rendered as text — V-8).
+`ReduceReferrer`, control-stripped, rendered as text - V-8).
 
 `visitor.*` carry `Permission::write` (the registry value that means "Admin";
 precedent: `exports:create_raw`, a non-mutating `read` command whose
@@ -250,7 +250,7 @@ Admin routes (ADR 0004 §7, all `GET`, Admin-only): `/admin/api/v1/visitor-profi
 ## Identity rate budget (T-178) and values-free read auditing (T-174)
 
 - **Identity rate budget.** Identity list/get/related routes use a **separate,
-  smaller** per-session budget than generic reads — new flags
+  smaller** per-session budget than generic reads - new flags
   `--admin-identity-rate-limit` (default `30`; `0` disables) and
   `--admin-identity-rate-window-seconds` (default `60`) on `AdminConfig`,
   following the `--admin-list-*` / `--admin-mutation-*` naming. Add a third owned
@@ -283,7 +283,7 @@ referenced. New flag `--admin-identity-retention-days` (default `90`, floor
 `7`): a value below the floor, or any value that would "delete everything", is
 refused at startup. The job uses the injected clock, runs in bounded batches,
 never blocks a request, and writes **one** values-free summary audit row per
-pass (counts only). **No per-subject purge command ships this milestone** —
+pass (counts only). **No per-subject purge command ships this milestone** -
 retention expiry is the erasure mechanism (documented limitation); a future
 purge-by-hash would be Admin-only, audited, and values-free.
 
@@ -306,7 +306,7 @@ this subtask:
    → `offset/limit` capped at 500; `sort_by`/`sort_direction` validated against
    the per-command allowlist, bad value → `invalid_request`);
    `PageResponse.total` = command `total`. Only enumerated exact-match filters
-   are accepted — **no** free-text `q`, no `LIKE`/prefix on any column, never a
+   are accepted - **no** free-text `q`, no `LIKE`/prefix on any column, never a
    hash filter (T-170).
 2. `current_risk_score`/`current_risk_level`, distinct counts, and
    `isTrackingAvailable` return the **real stored column/probe** (`0`/`low`/

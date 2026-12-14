@@ -3,7 +3,7 @@
 > **Architecture Decision Records:**
 >
 > | ADR | Title | Status |
-> |-----|-------|--------|
+> |-----------------|----------------------------------------------------------------------|----------------------------|
 > | [ADR 0001](docs/adr/0001-cli-rest-shared-command-layer.md) | CLI/REST Shared Command Layer | Accepted (amended by 0002) |
 > | [ADR 0002](docs/adr/0002-unified-command-model.md) | Unified Command Model (JSON commands and jobs, pluggable transports) | Implemented |
 > | [ADR 0003](docs/adr/0003-tui-framework-and-architecture.md) | TUI Framework and Architecture | Implemented |
@@ -47,7 +47,7 @@ Data flow:
    `CommandRegistry::execute`; redirect routes call `ILinkStore` directly (fast path).
 6. CLI (`link`, `cmd`), `serve-stdio`, and `tui` are other entry points that share
    the same `CommandRegistry` built by `composition::build_command_runtime`
-   (ADR 0002 — one registry, no mode builds its own).
+   (ADR 0002 - one registry, no mode builds its own).
 7. Analytics events are enqueued to `BoundedClickEventQueue` for background processing.
 
 ## 2) Source layout
@@ -131,7 +131,7 @@ Responsibilities: parse CLI options into `ServerConfig`; call
 `HttpServer` manages the public listeners and spawns `PlainSession` or `TlsSession`
 objects for the asynchronous read/write loop per connection. The public listener
 bind address is `0.0.0.0` by default; `--http-bind-address` overrides it. Because
-the command API grants Admin to loopback peers, deployments must firewall the port.
+the command API grants Admin to loopback peers, deployments must protect the port with the firewall.
 
 `AdminHttpServer` (`src/http/admin_http_server.cpp`; its router, session middleware
 and endpoints live in `src/admin/http/`) is a **separate, optional acceptor** with
@@ -261,7 +261,7 @@ events, convert at the point of use with `url_shortener::toUnsigned(status)` or
 
 `composition::InitLinkBackend` selects the storage backend from `StorageConfig` at
 startup and installs it as the process-wide `app::LinkBackend::store()`. All modes
-— redirects, REST handlers, CLI, and TUI — read and write the same backend through
+- redirects, REST handlers, CLI, and TUI - read and write the same backend through
 this single `ILinkStore`. Analytics events are offloaded to `BoundedClickEventQueue`
 to preserve redirect latency; `AnalyticsWorker` drains the queue in the background.
 
@@ -316,7 +316,7 @@ The `--read-only` flag downgrades the TUI session to `ControlSet::User`.
   TUI sources are inside a `URLSHORTENER_ENABLE_TUI`-guarded block; `commands/`
   and `transport/` sources are always compiled.
 - `-DURLSHORTENER_ENABLE_TUI=ON|OFF` (default `ON`); FTXUI is fetched via
-  `FetchContent` — no manual install needed.
+  `FetchContent` - no manual installation needed.
 - CTest labels: `unit`, `contract`, `integration`, `e2e` (POSIX-only, toggle with
   `-DURLSHORTENER_ENABLE_E2E_TESTS=OFF`), `perf`, and `conformance` (cross-transport
   corpus under `tests/conformance/`).

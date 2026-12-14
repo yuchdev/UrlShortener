@@ -19,16 +19,16 @@ list/detail pages that render them. This task **defines the schema that task
 contract safe to write into.
 
 **The identity explorer is Admin-only (user ruling).** `visitor.*`,
-`fingerprint.*`, and `ip.*` — list, single-record `get`, and every
-`related`/traversal read — require an **Admin** session. A read-only
+`fingerprint.*`, and `ip.*` - list, single-record `get`, and every
+`related`/traversal read - require an **Admin** session. A read-only
 (`ControlSet::User`) session gets `not_authorized` on every identity route and
 sees no identity navigation; read-only users keep the aggregate counts already
 shown on the dashboard (task 03.0) and per-link pages (task 04.0). Every
 response is coarse/masked/hash-only and carries **only opaque per-table
-surrogate ids** — the stored HMAC hashes (`visitor_id_hash`,
+surrogate ids** - the stored HMAC hashes (`visitor_id_hash`,
 `fingerprint_hash`, `ip_hash`, `client_id_hash`) never appear in any response,
 error, log, audit row, or URL. Raw fingerprint components are never stored or
-returned and there is no full-IP surface (`ips:read_full` dropped — ADR 0004
+returned and there is no full-IP surface (`ips:read_full` dropped - ADR 0004
 §5, §11; contract C5).
 
 **Depends on:** task 01.0 (loopback admin listener, session/CSRF,
@@ -78,7 +78,7 @@ against MSW mocks without waiting:
 - Identity data is reached only through typed `visitor.*`/`fingerprint.*`/
   `ip.*` registry commands; the generic `db.rows` browser never reaches the
   identity tables (all six table names are added to `k_forbidden_names`, and no
-  identity `ITableSource` is ever registered — ADR 0004 §12). There is **no**
+  identity `ITableSource` is ever registered - ADR 0004 §12). There is **no**
   `VisitorProfilesController`/`FingerprintsController`/`IpAddressesController`/
   DTO/`*Repository` under `src/admin/`.
 - Admin-only is enforced by the registry's `Permission`, not the adapter: every

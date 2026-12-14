@@ -17,7 +17,7 @@ tracking POST into rows in the Task 05.0 identity/tracking tables
 (`visitor_profile` / `fingerprint` / `fingerprint_signal` /
 `fingerprint_regeneration_event` / `ip_address` / `tracking_event`). This task
 turns the zero/empty risk and distinct-count fields left by tasks 03.0-05.0 into
-real data — see [plan.md - Shared contract C1](/docs/roadmap/0002-admin_console/plan.md),
+real data - see [plan.md - Shared contract C1](/docs/roadmap/0002-admin_console/plan.md),
 [ADR 0004 §10/§12](/docs/adr/0004-admin-console-reconciliation.md), and
 [plan.md - Dependency graph](/docs/roadmap/0002-admin_console/plan.md).
 
@@ -28,21 +28,21 @@ this milestone: Fingerprint Pro verification is the injected `IFingerprintProCli
 seam with a **fixture-backed fake** only (the real `HttpFingerprintProClient` is a
 future seam, off by default; there is no outbound HTTP client in the codebase).
 The browser tracker ships only ThumbmarkJS, vendored and pinned (lockfile/SRI)
-into a first-party `web/tracker/` bundle — no third-party fingerprinting SDK is
+into a first-party `web/tracker/` bundle - no third-party fingerprinting SDK is
 loaded. **The tracker is built and tested but NOT deployed this milestone (D3):**
 the server serves no tracker asset and no public HTML page embeds it. Identity
 data arrives **only** when an operator chooses to embed this bundle on a
 first-party page of their own; such a page must set the CSP
 `default-src 'none'; script-src 'self'; connect-src 'self'`. (The earlier claim
-that the tracker is served "under the console's strict CSP" is withdrawn — the
+that the tracker is served "under the console's strict CSP" is withdrawn - the
 console is the loopback admin SPA anonymous visitors never load, and with the
 interstitial dropped there is no public host page this milestone.) See the
 ["Why Fingerprint Pro" note](/docs/roadmap/0002-admin_console/status.md) for the
 rationale and what is deliberately *not* built here.
 
 **Depends on:** task 05.0 (the hash-only identity/tracking schema `007_admin_identity`,
-the six repositories with their **write** methods — `Upsert`/`BumpCounters`/
-`AppendSignal`/`RecordRegeneration`/`Insert` —, `analytics::IdentityHasher`,
+the six repositories with their **write** methods - `Upsert`/`BumpCounters`/
+`AppendSignal`/`RecordRegeneration`/`Insert` -, `analytics::IdentityHasher`,
 `storage::generateIdentityId`, and the `IdentityRetentionJob`). This task is the
 **only** writer of those tables. The tracking handlers are registered in the
 **public** `RouteRegistry` (not the admin listener, not registry commands). The
@@ -80,7 +80,7 @@ redirect fast path is untouched: no `enhanced_analytics` interstitial, no
 | 05 | [Tests and fixtures](05-tests-and-fixtures.md) | Tests | ✅ Complete | none |
 
 **Execution order:** `01 → 02 → 03 → 06 → 04 → 05` (subtask 05, tests, runs
-last; 06 — the write pipeline + `main.cpp` wiring + availability conjunct — is
+last; 06 - the write pipeline + `main.cpp` wiring + availability conjunct - is
 split out of the original subtask 03 because it is the load-bearing cross-task
 seam and deserves its own spec. Numbering is kept stable: no existing file is
 renumbered.)
@@ -93,7 +93,7 @@ renumbered.)
   `analytics::IdentityHasher`. Any identity hashing refuses the default/empty
   `URL_SHORTENER_ANALYTICS_HASH_SALT` (the tracking writer is inert without a real
   salt and fails loudly at startup, never logging the salt). Console responses
-  carry surrogate ids only — no key ending in `_hash`, no 64-hex value (owned and
+  carry surrogate ids only - no key ending in `_hash`, no 64-hex value (owned and
   enforced by task 05.0's read surface; this task must not write anything that
   would make those reads leak one).
 - **Redirect fast path untouched.** The tracking endpoints are their own public
@@ -136,10 +136,10 @@ renumbered.)
   `DNT: 1` is accepted with the normal `202`/`204` response and dropped before
   enqueue. The hash-only + 90-day retention + no-per-subject-purge posture is the
   documented privacy basis (subtask 04, subtask 03).
-- **Pinned bounds.** Every ingest/worker bound — queue capacity (512), batch size
+- **Pinned bounds.** Every ingest/worker bound - queue capacity (512), batch size
   (32), drain interval (500 ms), `busy_timeout` (250 ms), route body limit (16384),
   JSON nesting (32) / token (1024) caps, per-peer throttle (60/60 s), and the
-  `referrer`/signal/UA length caps (256/128/512) — is pinned in the canonical table
+  `referrer`/signal/UA length caps (256/128/512) - is pinned in the canonical table
   in [subtask 06](06-backend-tracking-write-pipeline.md#pinned-limits-canonical).
   Conservative, below the analytics pipeline's sizing, so a tracking flood never
   out-competes admin writes (D5).

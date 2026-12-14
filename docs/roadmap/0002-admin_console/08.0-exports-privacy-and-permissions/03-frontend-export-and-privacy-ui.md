@@ -1,7 +1,7 @@
 # 03 - Frontend Export and Privacy UI
 
 > Amended 2026-12-05 per rulings D1-D5 (status.md, 2026-12-05): exports are
-> inline — the SPA turns the job result's `data` into a client-side Blob download
+> inline - the SPA turns the job result's `data` into a client-side Blob download
 > (no server file, no `GET` download route); `SettingsPage` renders the
 > allowlisted `system.info` privacy fields; `PrivacyNotice` states the accepted
 > exact-count re-identification residual (T-231).
@@ -42,7 +42,7 @@ GET  /admin/api/v1/settings                 -> system.info
 ```
 
 `exportJob.ts` Zod schema models the result (`id`, `state`,
-`rows?`, `data?`) — `data` is the inline payload (CSV text or JSON array), there
+`rows?`, `data?`) - `data` is the inline payload (CSV text or JSON array), there
 is **no** `path` field (D1). All POSTs attach `X-CSRF-Token` via `apiClient`.
 
 ## Requirements
@@ -53,7 +53,7 @@ is **no** `path` field (D1). All POSTs attach `X-CSRF-Token` via `apiClient`.
    analytics dashboard (task 03.0), and redirect-event tables.
 2. `ExportDialog` hides the `redirect-events` (raw) option unless the current
    user holds `write` (derived from `auth.me` `permissions[]`); this is a
-   `PermissionGate` UX hint — the backend enforces `permission_for -> write` and
+   `PermissionGate` UX hint - the backend enforces `permission_for -> write` and
    the D3 result re-check regardless. There is **no** full-IP toggle and **no**
    file-path field (both dropped).
 3. `ExportDialog` polls `GET /admin/api/v1/exports/{id}` for job completion
@@ -67,12 +67,12 @@ is **no** `path` field (D1). All POSTs attach `X-CSRF-Token` via `apiClient`.
    **and** the accepted residual that exact counts with no small-cohort
    suppression can, when joined offline across exports, re-identify a small
    cohort (T-231). It mounts on identity-data pages (visitor profiles,
-   fingerprints, IPs — task 05.0) and near export controls.
+   fingerprints, IPs - task 05.0) and near export controls.
 5. `SettingsPage` at `/admin/settings` renders `system.info`'s allowlisted fields
-   read-only, including the new `privacy` sub-object — retention windows
+   read-only, including the new `privacy` sub-object - retention windows
    (`identity_retention_days`, `audit_retention_days`), masking status
    (`masking`, `coarse_ip_granularity`), provider mode (`fingerprint_provider`,
-   `tracking_enabled`) — **display only**; there is no edit control and no
+   `tracking_enabled`) - **display only**; there is no edit control and no
    `settings.set` call (ADR 0004 §9, contract C6/C8).
 
 ## Constraints
@@ -88,9 +88,9 @@ is **no** `path` field (D1). All POSTs attach `X-CSRF-Token` via `apiClient`.
 This subtask owns these standing requirements (threat model §"Standing
 requirements for implementers"):
 
-- **13 [T-231]** — `PrivacyNotice` documents the accepted exact-count
+- **13 [T-231]** - `PrivacyNotice` documents the accepted exact-count
   re-identification residual (no min-cohort floor this milestone).
-- **15 [T-233]** (UI half) — a failed/over-cap export surfaces the error and
+- **15 [T-233]** (UI half) - a failed/over-cap export surfaces the error and
   offers to narrow the range; never a partial download.
 
 ## Success criteria

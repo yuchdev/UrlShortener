@@ -23,7 +23,7 @@ is untouched and the public request thread never opens `admin_auth.db`.
 
 ## Resolved write-path design (authoritative summary)
 
-1. **Where the rows live:** unchanged — the Task 05.0 tables in
+1. **Where the rows live:** unchanged - the Task 05.0 tables in
    `<admin-data-dir>/admin_auth.db` (`0600`), bootstrapped by
    `SqlIdentitySchema::Bootstrap` when `--admin-enabled`. No new store, no move.
 2. **Who writes, on which thread:** a new `tracking::TrackingIngestWorker` on its
@@ -113,7 +113,7 @@ include/url_shortener/admin/service/admin_analytics_service.hpp (+ .cpp)   # AND
 is already enforced by admin mode, and the admin-disabled case is a force-off at
 wiring time, not a parse error.)
 
-## Types and signatures (described, project style — `bool`/`optional` + `*error`, snake_case)
+## Types and signatures (described, project style - `bool`/`optional` + `*error`, snake_case)
 
 - `tracking::BoundedTrackingQueue` (mirrors `analytics::BoundedClickEventQueue`):
   `explicit BoundedTrackingQueue(std::size_t capacity)`;
@@ -132,7 +132,7 @@ wiring time, not a parse error.)
   `SuspicionAnalyzer&`/`RiskScore&`, an `app::ILinkStore&` (public link store, for
   best-effort slug→link_id resolution), the `IClock&`, and a `Logger`. Methods:
   `void start()` / `void stop()` / `State state() const noexcept` /
-  `void flush_once()` (drains one batch synchronously, test seam — same shape as
+  `void flush_once()` (drains one batch synchronously, test seam - same shape as
   `AnalyticsWorker::FlushOnce`). The destructor calls `stop()` (joins the thread).
   **Batched, rate-bounded drain (D5 / G7 / T-207):** each cycle the worker drains
   **at most `batch-size` (32)** items into one write transaction, sleeps/waits the
@@ -140,7 +140,7 @@ wiring time, not a parse error.)
   `<= 64 rows/s` at defaults), and opens its own SQLite session with a short
   **`busy_timeout` (250 ms)**. A write that hits the single-writer lock retries at
   most **once** (100 ms backoff) and then **drops the batch** rather than blocking
-  — so admin login/session/`admin_audit_log` writes always make progress; tracking
+  - so admin login/session/`admin_audit_log` writes always make progress; tracking
   yields the lock. The `BoundedTrackingQueue` capacity (**512**), the batch size,
   the flush interval, and the busy_timeout all come from
   `ServerConfig::fingerprint` (subtask 01 flags); the retry count and backoff are
@@ -168,7 +168,7 @@ wiring time, not a parse error.)
      run `SuspicionAnalyzer`/`RiskScore` → `risk_score`/`risk_level`/`risk_reasons[]`.
   5. upsert the identity rows keyed by their HMAC join keys and mint surrogate ids
      via `storage::generateIdentityId` for new rows: `IVisitorProfileRepository::Upsert`
-     + `BumpCounters` (additive deltas only — `known_fingerprint_count`,
+     + `BumpCounters` (additive deltas only - `known_fingerprint_count`,
      `known_ip_count`, `redirect_count`, optional `regeneration_attempt_count`,
      `last_seen_at`); `IFingerprintRepository::Upsert` + `AppendSignal` (one row per
      allowlisted signal) + `RecordRegeneration` when a regeneration was detected;
@@ -177,12 +177,12 @@ wiring time, not a parse error.)
      `risk_level`, origin-only `referrer_bounded`, `occurred_at`).
      **Ingest-time string hardening (G4 / T-212, binding):** at write the worker
      sets `provider` **only** from the allowlisted/configured set
-     (`noop`/`thumbmark`/`fingerprint_pro`) — any other provider claim is
+     (`noop`/`thumbmark`/`fingerprint_pro`) - any other provider claim is
      normalized to the configured provider or the event is dropped, never a free
      client string; `referrer_bounded` is `ReduceReferrer` (origin-only) +
      `StripControl` + length-capped to **256 bytes**; every stored
      `signal_value_bounded` is `StripControl` + length-capped to **128 bytes**
-     (T-205). No UA column is added to any table — the UA is transient (used only
+     (T-205). No UA column is added to any table - the UA is transient (used only
      for the `ua_client_hint_inconsistency` rule, capped at 512 bytes in memory)
      and never stored.
   6. the `current_risk_*` columns are written from the analyzer output via `Upsert`;
@@ -209,7 +209,7 @@ wiring time, not a parse error.)
    schema (reuse the existing `admin_store`), the writer-dedicated SQL identity
    repos (own connections, `busy_timeout`), the `IdentityHasher`, the
    `BoundedTrackingQueue`, the `TrackingIngestWorker` (`start()`ed), and the
-   `TrackingIngestService` over the queue — **before** `HttpServer` is
+   `TrackingIngestService` over the queue - **before** `HttpServer` is
    constructed, and inject a `tracking::TrackingIngestService*` into the public
    `HttpServer`/`RouterBuilder` (null when tracking is off). The admin listener
    block reuses the same `admin_store`. Lifetime: the worker is declared so its
@@ -245,7 +245,7 @@ wiring time, not a parse error.)
 composite on `(occurred_at, seq)`, which cannot answer `MAX(seq)` without a scan,
 so under the new tracking-driven write pressure on the shared `admin_auth.db`
 every audit append pays an unindexed full-table `MAX`. **Chore:** make `MAX(seq)`
-O(log n) — add a dedicated index on `seq` alone (idempotent
+O(log n) - add a dedicated index on `seq` alone (idempotent
 `CREATE INDEX IF NOT EXISTS`, both dialects), **or** keep an in-memory monotonic
 counter seeded once at open (as the in-memory repo already does via `next_id_`).
 This keeps the audit path cheap so it is never the bottleneck when tracking is
@@ -262,7 +262,7 @@ Standing requirements from the Task 06.0 threat model that bind this subtask:
 - **[2 / T-211 / T-169]** Peer IP coarsened before hashing; only `ip_coarse` +
   `ip_hash`(over coarse) stored; no raw IP / UA / payload / visitor id / salt /
   subkey / API key persisted, logged, serialized, in a metric label, or in an
-  error — on any path (success, drop, normalize-fail, backend-fail).
+  error - on any path (success, drop, normalize-fail, backend-fail).
 - **[5 / T-180]** `current_risk_*` and every `*_count` written only from analyzer
   output via `Upsert`/`BumpCounters` (additive deltas); never a client value.
 - **[6 / T-212 / G4]** `provider` from the allowlisted set; `referrer_bounded`
@@ -289,48 +289,48 @@ Standing requirements from the Task 06.0 threat model that bind this subtask:
 
 ## Tests (reserved stems; see subtask 05 for the full matrix)
 
-- `tests/unit/admin/39_tracking_queue_semantics_test.cpp` — `admin__39`: queue
+- `tests/unit/admin/39_tracking_queue_semantics_test.cpp` - `admin__39`: queue
   drop-on-overflow, move semantics, thread-safe enqueue/dequeue.
-- `tests/unit/admin/40_tracking_ingest_worker_test.cpp` — `admin__40`: `flush_once`
+- `tests/unit/admin/40_tracking_ingest_worker_test.cpp` - `admin__40`: `flush_once`
   over in-memory identity repos produces the expected rows; slug that does not
   resolve is dropped; `current_risk_*` set from the analyzer, never a client value.
-- `tests/unit/admin/41_tracking_availability_conjunct_test.cpp` — `admin__41`:
+- `tests/unit/admin/41_tracking_availability_conjunct_test.cpp` - `admin__41`:
   `tracking.available` is `false` when disabled even with rows, `true` only when
   enabled AND ≥1 row.
-- `tests/unit/admin/42_tracking_gating_startup_test.cpp` — `admin__42`: enabling
+- `tests/unit/admin/42_tracking_gating_startup_test.cpp` - `admin__42`: enabling
   tracking without `--admin-enabled` forces tracking off (server still starts, a
   salt-free message is emitted, the endpoints answer unmatched); with admin + an
   unusable salt the worker refuses to construct (forced off).
-- `tests/unit/admin/43_tracking_identity_hashing_test.cpp` — `admin__43`
+- `tests/unit/admin/43_tracking_identity_hashing_test.cpp` - `admin__43`
   (G1 / T-206): a payload carrying `fingerprint_hash` / `visitor_id_hash` /
   `ip_hash` has those fields **ignored**; the stored hash equals
   `HMAC(subkey, raw value)`; two posts with the same raw value collide only via
   the server HMAC, not because the client asserted a key.
-- `tests/unit/admin/44_tracking_string_hardening_test.cpp` — `admin__44`
+- `tests/unit/admin/44_tracking_string_hardening_test.cpp` - `admin__44`
   (G4 / T-212): a `referrer` / `provider` / signal value of
   `<img src=x onerror=…>`, `=HYPERLINK(...)`, and control bytes is stored
   origin-only / allowlisted / `StripControl`-ed and length-capped (256 / 128); no
   UA column exists on any table.
-- `tests/unit/admin/45_tracking_log_pii_scan_test.cpp` — `admin__45`
+- `tests/unit/admin/45_tracking_log_pii_scan_test.cpp` - `admin__45`
   (T-211): across accept, drop-overflow, normalize-fail, and backend-fail paths no
   raw IP / UA / provider payload / visitor id / salt / API key appears in any log
   line, metric label, or error body; ingest metrics are count-only.
-- `tests/integration/admin/27_tracking_flood_vs_admin_login_test.cpp` —
+- `tests/integration/admin/27_tracking_flood_vs_admin_login_test.cpp` -
   `admin__27` (integration, D5 / T-207, **required**): with the
   `BoundedTrackingQueue` saturated and the worker writing continuously to the real
   SQLite `admin_auth.db`, an admin login over the admin listener still succeeds
   within a bounded time and its `auth_audit_log` / `admin_audit_log` row is
-  persisted — proving tracking drops under contention and never starves auth.
-- `tests/integration/admin/28_identity_db_file_mode_test.cpp` — `admin__28`
+  persisted - proving tracking drops under contention and never starves auth.
+- `tests/integration/admin/28_identity_db_file_mode_test.cpp` - `admin__28`
   (integration, **required**): after `SqlIdentitySchema::Bootstrap` **and** after
   tracking writes, `<admin-data-dir>/admin_auth.db` is still mode **0600** inside a
   **0700** data directory (POSIX; the file-mode invariant is not relaxed by the
   worker's own connection or by schema bootstrap).
-- `tests/integration/admin/26_tracking_write_lights_up_reads_test.cpp` —
+- `tests/integration/admin/26_tracking_write_lights_up_reads_test.cpp` -
   `admin__26` (integration): a tracking POST on the public listener populates the
   identity tables so `visitor.list`/`analytics.overview` on the admin listener read
   non-zero, over the real SQLite admin store.
-- `tests/contract/admin/04_tracking_event_write_contract.cpp` — `admin__04`
+- `tests/contract/admin/04_tracking_event_write_contract.cpp` - `admin__04`
   (contract): the `ITrackingEventRepository::Insert` + identity `Upsert`/`BumpCounters`
   write path runs identically on in-memory + SQLite, and every stored
   `tracking_event` row carries the fields the explorer related-lists read (slug,

@@ -39,7 +39,7 @@ AWS/Anthropic/OpenAI/Google/Slack key patterns are intentionally **not** include
 
 The full pattern table, the complete placeholder allowlist, per-type remediation,
 and the skipped-suffix list are in
-**[references/pattern-catalog.md](references/pattern-catalog.md)** — kept in sync
+**[references/pattern-catalog.md](references/pattern-catalog.md)** - kept in sync
 with `.github/hooks/scripts/secret_scan.py`.
 
 ## Output

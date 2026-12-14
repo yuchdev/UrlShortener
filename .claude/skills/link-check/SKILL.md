@@ -43,8 +43,8 @@ inbound direction - who points *at* a target you are about to rename - use
    has a hand-written `<a id="...">` anchor, prefer that stable name over the
    generated slug. Report each `missing anchor`.
 5. **Fix** each finding at the reported line:
-   - **`missing anchor`** — update the anchor to the target's current heading slug.
-   - **`dangling link`** — the target file does not exist. Fix the **link**, not
+   - **`missing anchor`** - update the anchor to the target's current heading slug.
+   - **`dangling link`** - the target file does not exist. Fix the **link**, not
      the filename, when the correct file already exists elsewhere; `git grep` for
      the basename to locate a moved target.
 6. If a heading was renamed/moved, also run `/doc-xref <target>` to fix *inbound*

@@ -12,7 +12,7 @@
 Build the reusable presentational masking/display components and
 identity-detail widgets (signals panel, risk reasons, timeline) that every
 explorer detail page (subtask 04) and later fingerprint-related UI (task
-06.0/08.0) composes from. Masking is **entirely server-side** — these components
+06.0/08.0) composes from. Masking is **entirely server-side** - these components
 render exactly what the backend returns and never reconstruct, reveal, or toggle
 a full value (ADR 0004 §11; contract C5). The backend sends only coarse display
 values and opaque surrogate ids; no `*_hash` and no full IP ever reach the
@@ -31,14 +31,14 @@ web/admin/src/model/identityId.ts            # the surrogate-id grammar + valida
 ```
 
 (`SurrogateId` replaces the previously planned `FingerprintId.tsx`: identities
-are addressed by the opaque surrogate id, not a hash — ruling 2.)
+are addressed by the opaque surrogate id, not a hash - ruling 2.)
 
 ## Requirements
 
 1. `MaskedIp` renders the backend-provided coarse display network string
    (`ip_coarse`, e.g. `203.0.113.0/24`) only; it has **no** full-IP mode, **no**
    `ip_hash` field, and **no** reveal toggle (the backend never sends a full IP
-   or a hash — `ips:read_full` is dropped and hashes stay server-side).
+   or a hash - `ips:read_full` is dropped and hashes stay server-side).
    `SensitiveValue` likewise renders exactly what it receives; neither mask nor
    unmask client-side (contract C5).
 2. `SurrogateId` renders an identity's opaque surrogate id (lowercase 32-hex,
@@ -53,7 +53,7 @@ are addressed by the opaque surrogate id, not a hash — ruling 2.)
    `confidence`, `bot`, `incognito`, `vpn`, `proxy`, `tor`, `relay`,
    `datacenter`, `tampering`, `tampering_confidence`, `anomaly_score`,
    `anti_detect_browser`, `virtual_machine`, `developer_tools`) and degrades
-   gracefully ("no signals recorded") when fields are **absent** — masked-out
+   gracefully ("no signals recorded") when fields are **absent** - masked-out
    fields are absent, not `null`, and task 06.0 is what populates them. It never
    renders a raw component.
 5. `RiskReasonsList` renders a `risk_reasons[]` array with badges (reuse the
@@ -61,7 +61,7 @@ are addressed by the opaque surrogate id, not a hash — ruling 2.)
 6. `IdentityTimeline` renders a mixed chronological feed (fingerprint changes, IP
    changes, redirect/tracking events) for the visitor/fingerprint/IP detail
    pages. Attacker-controlled strings (referrer/user_agent/domain) render as
-   **text** through `UntrustedText` — no `dangerouslySetInnerHTML`, no `href`
+   **text** through `UntrustedText` - no `dangerouslySetInnerHTML`, no `href`
    built from a referrer (V-8).
 
 ## Constraints

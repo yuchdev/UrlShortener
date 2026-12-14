@@ -73,7 +73,7 @@ file). Every touched `.cpp` must be in `ADMIN_SOURCES` in `sources.cmake`.
 All six are registered through subtask 01's template-route kinds; the `{slug}`
 segment is decode-once validated against `isValidSlug` before dispatch, and every
 route counts against the per-session **read** rate limit (the list budget from
-task 02.0 — object and list template routes alike).
+task 02.0 - object and list template routes alike).
 
 ## Requirements
 
@@ -81,7 +81,7 @@ task 02.0 — object and list template routes alike).
    combines three sources without any per-row query:
    - `slug`, `url`, `created_at`, `status`, and `redirects` / `last_redirect`
      come from `link.list`'s existing per-item `stats` (`total_redirects`,
-     `last_accessed_at`) — the same single lister pass that backs the url-pairs
+     `last_accessed_at`) - the same single lister pass that backs the url-pairs
      list. These are **lifetime** counts (the list view is not range-windowed);
      range-windowed redirect numbers live on the detail commands (`analytics.link`,
      `.link_timeseries`), which address a single slug and so cost one
@@ -96,7 +96,7 @@ task 02.0 — object and list template routes alike).
    matching `riskCountsBySlug(...)` (or one combined per-slug-counts method). It
    returns the whole page's counts in one call, reading the **zero-state**
    (`0` for every slug) until Tasks 05.0/06.0 populate the identity/`tracking_event`
-   tables — the real stored value, never a hardcoded placeholder. Implement in the
+   tables - the real stored value, never a hardcoded placeholder. Implement in the
    in-memory adapter (fixture-settable) and the SQL adapter (zero-state until
    migration `007_admin_identity`). The existing single-range methods are
    unchanged.
@@ -119,13 +119,13 @@ task 02.0 — object and list template routes alike).
    - Paging: shared `offset`/`limit` wire format; `limit` clamped to
      `kMaxClickEventPageSize` (500); `total` is the pre-paging match count.
    - Ordering: `occurred_at` descending (newest first); the only sort available
-     on this route — no client-chosen sort column (the route does not expose one).
+     on this route - no client-chosen sort column (the route does not expose one).
    - Optional filters: `from?`/`to?` (UTC epoch seconds, half-open; the usual
      366-day span cap) and `status_code?` (exact). No free-text filter.
    - **Projection (exactly these keys):** `event_id`, `occurred_at`,
      `status_code`, `domain`, `referrer`, `user_agent`. **`client_id_hash` is
      omitted** for every role (it is a stable cross-link HMAC; returning it would
-     let any read session correlate one visitor across links — the capability ADR
+     let any read session correlate one visitor across links - the capability ADR
      §11 reserves for the masked `visitor.*` commands, Task 05.0). `link_id` and
      `slug` are omitted as redundant with the route scope. `referrer` and
      `user_agent` (and `domain`) are **attacker-controlled strings**: they are

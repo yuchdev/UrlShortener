@@ -17,7 +17,7 @@ of the milestone reuses: a **path-template** route (a `{slug}` segment captured
 from the path) and a **mutation** route (a JSON body translated to command args).
 There is **no** `UrlPairsAdminController` business logic, **no** `UrlPairAdminDto`,
 and **no** `UrlPairsAdminRepository` (ADR 0004 §6, §7). Links are addressed by
-**slug**, not a numeric id (ADR 0004 §6; 0006 decision D1 — no `id` arg is added
+**slug**, not a numeric id (ADR 0004 §6; 0006 decision D1 - no `id` arg is added
 to `link.*`).
 
 ## Files to add / modify
@@ -61,7 +61,7 @@ spec-level; `cpp-expert` finalizes them against the as-built structs.
    injected as this command argument, merged with the query-/body-derived args.
    `AdminObjectRoute`, a new `AdminTemplateListRoute` (same shape as
    `AdminListRoute` but path-templated), and `AdminMutationRoute` all support it.
-2. **`AdminMutationRoute`** — a new declarative mutation route kind:
+2. **`AdminMutationRoute`** - a new declarative mutation route kind:
    - `boost::beast::http::verb method` (`patch` or `post`);
    - `std::string path` (template, e.g. `/admin/api/v1/url-pairs/{slug}`);
    - `std::string path_param_arg = "slug"`;
@@ -83,7 +83,7 @@ spec-level; `cpp-expert` finalizes them against the as-built structs.
    guards (empty arg, duplicate param, duplicate method+path across **all** route
    tables, a template `path` without exactly one `{slug}` token).
 
-## New config fields (mutation rate budget — T-162)
+## New config fields (mutation rate budget - T-162)
 
 ```text
 ServerConfig::admin.admin_mutation_rate_limit            (uint64, default 30, 0 disables)
@@ -109,7 +109,7 @@ and a flood of denied mutations cannot grow `admin_audit_log` at request rate.
    `%` (a surviving/encoded separator), NUL, any control byte, or is a `.` / `..`
    dot-segment. The decoded value must then satisfy `isValidSlug`
    (`^[A-Za-z0-9][A-Za-z0-9_-]{2,63}$`, 3..64 bytes). Any failure is
-   `400 invalid_request` with **no command executed** — never a `404`-probe of
+   `400 invalid_request` with **no command executed** - never a `404`-probe of
    the store with garbage, never a decode-twice. Reserved slugs are **not**
    special-cased (they cannot exist, so `link.get` returns `not_found`); only the
    grammar is applied.
@@ -131,7 +131,7 @@ and a flood of denied mutations cannot grow `admin_audit_log` at request rate.
 
 6. **Body parsing.** The PATCH body is read with the sanctioned command scanner
    (`commands/json_scan.hpp`, which already rejects duplicate members and
-   NUL-in-string), capped at `max_body_bytes = 16384` (16 KiB — small, well under
+   NUL-in-string), capped at `max_body_bytes = 16384` (16 KiB - small, well under
    the args scanner's 64 KiB outer bound), and **must be a JSON object** (an
    array or scalar → `400 invalid_request`).
 7. **Command selection (declarative).** A body of exactly `{"enabled": false}` →
@@ -139,19 +139,19 @@ and a flood of denied mutations cannot grow `admin_audit_log` at request rate.
    with another member → `link.update {slug, ...body}`. The discriminator `field`
    (`enabled`) is consumed by the selection and **not** forwarded to
    `link.enable`/`link.disable` (whose ArgSpec is `{slug}` only); for
-   `link.update` the whole body — including `enabled` — is forwarded.
+   `link.update` the whole body - including `enabled` - is forwarded.
 8. **Unknown fields are rejected by the command, not dropped by the transport.**
    The adapter forwards every body member as a command arg; `link.update`'s
    ArgSpec rejects any member it does not declare (`invalid_request`), so unknown
    or out-of-scope fields are rejected, never silently ignored. In particular
    `target_url`, `redirect_type`, and any slug-rename member are **not** declared
-   by `link.update` and so fail closed — the adapter must **never** forward them
+   by `link.update` and so fail closed - the adapter must **never** forward them
    to any command (see the editable-field set below).
 9. **The path `slug` cannot be overridden by the body.** A body member named
    `slug` (or the configured `path_param_arg`) is rejected with
    `400 invalid_request`; the path value is authoritative.
 
-### Editable field set (T-164 — enumerated from the `link.update` descriptor)
+### Editable field set (T-164 - enumerated from the `link.update` descriptor)
 
 `link.update` (`src/commands/link_update_command.cpp`) accepts exactly, besides
 the required addressing `slug`:
@@ -169,7 +169,7 @@ the required addressing `slug`:
 target URL and slug read-only (subtask 03). `redirect_type` is likewise not a
 `link.update` field and is not accepted. **Enable/disable** map to `link.enable` /
 `link.disable` (slug-only). **Delete and restore are OUT of scope for this Task**
-— the plan's write promise is the disable action. `link.delete` / `link.restore`
+- the plan's write promise is the disable action. `link.delete` / `link.restore`
 remain reachable via CLI/TUI (the `link.*` registry commands are unchanged); they
 are simply not wired to an admin HTTP route here.
 
@@ -191,8 +191,8 @@ are simply not wired to an admin HTTP route here.
     verb under `/admin/api/v1/*` **before** route resolution (as built); this
     subtask adds nothing there.
 12. **Audit is automatic and bounded.** The registry emits exactly one
-    `AuditRecord` per mutating attempt — success **and** `not_authorized` denial
-    — through `admin::PersistentAuditSink` (task 01.0), carrying
+    `AuditRecord` per mutating attempt - success **and** `not_authorized` denial
+    - through `admin::PersistentAuditSink` (task 01.0), carrying
     actor/action/target(=slug)/outcome/request-id and **no** argument values
     (contract C6/C7). This subtask adds no bespoke audit writer. Audit-table
     growth from denied attempts is bounded by the per-session mutation budget
@@ -214,7 +214,7 @@ are simply not wired to an admin HTTP route here.
     target URL, created/updated at, status, `Redirect Count`
     (`stats.total_redirects`), `Last Redirect` (`stats.last_accessed_at`). **No
     N+1, no new command.** `Unique Visitors` is **not** a column of this
-    operational list — it is an analytics column on `analytics.links` (subtask
+    operational list - it is an analytics column on `analytics.links` (subtask
     02).
 15. **Detail.** `GET /url-pairs/{slug}` forwards the captured slug to
     `link.get {slug}` and renders the command result through the command bridge
@@ -225,8 +225,8 @@ are simply not wired to an admin HTTP route here.
 - The adapter holds no per-endpoint error switch; failures render through
   `makeApiErrorResponse` + the as-built command error-code → HTTP table
   (`src/commands/error_codes.cpp`). The error vocabulary is the as-built command
-  codes — an invalid field is `invalid_request`, not `validation_error` (ADR
-  0004 §7; contract C4) — plus the transport codes `not_authenticated` / `csrf_failed`
+  codes - an invalid field is `invalid_request`, not `validation_error` (ADR
+  0004 §7; contract C4) - plus the transport codes `not_authenticated` / `csrf_failed`
   / `unsupported_media_type` / `rate_limited`.
 - Links are addressed by **slug** everywhere; the `{slug}` grammar is enforced
   before dispatch (requirement 2). No numeric `id` is accepted.

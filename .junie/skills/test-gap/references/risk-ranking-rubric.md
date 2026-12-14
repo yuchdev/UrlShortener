@@ -5,7 +5,7 @@ concrete module examples, so the `testing-expert` agent ranks uncovered code
 consistently across runs. The ranking question is always: *if this uncovered
 branch is wrong, what is the blast radius?*
 
-## P0 — must test (safety- or correctness-critical)
+## P0 - must test (safety- or correctness-critical)
 
 An untested defect here serves a wrong/revoked redirect, exposes the service to
 SSRF, corrupts a link's lifecycle, or leaks a secret. Rank first.
@@ -29,20 +29,20 @@ SSRF, corrupts a link's lifecycle, or leaks a secret. Rank first.
 - **Secret redaction** (`observability::redactSecretValue` and log sinks): DSNs,
   TLS keys, tokens, and the analytics salt must never reach a log line.
 
-## P1 — should test (behavioural correctness)
+## P1 - should test (behavioural correctness)
 
 Wrong output but bounded blast radius; caught downstream or degrades gracefully.
 
 - Storage backend strategy implementations and the `StorageFactory`
-  (inmemory/sqlite/postgres/redis) — each backend honouring the same `IStorage`
+  (inmemory/sqlite/postgres/redis) - each backend honouring the same `IStorage`
   contract.
 - Config parsing / `ServerConfig` from YAML (defaults, overrides, invalid values).
-- Analytics recording — must be **best-effort**: an analytics failure must never
+- Analytics recording - must be **best-effort**: an analytics failure must never
   break or slow a redirect. Test that the redirect still succeeds when the
   analytics sink errors.
 - Struct/record serialisation round-trips and `std::optional` field defaults.
 
-## P2 — nice to have (low-risk / cosmetic)
+## P2 - nice to have (low-risk / cosmetic)
 
 - CLI/`program_options` formatting and help text.
 - Log message shape (beyond the redaction guarantee, which is P0).

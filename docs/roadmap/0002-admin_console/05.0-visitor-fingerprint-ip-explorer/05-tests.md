@@ -22,7 +22,7 @@ windows with `ManualClock`). The full ctest regression is run serially.
 
 ## Files to add
 
-Backend — shared repository contract suites (`tests/contract/admin/`, label
+Backend - shared repository contract suites (`tests/contract/admin/`, label
 `contract`, target prefix `admin__`; stems continue after the existing
 `admin__02`; wire each adapter through the same runner pattern as
 `tests/integration/sqlite/03_contract_suite_runner.cpp` /
@@ -35,7 +35,7 @@ tests/contract/admin/05_ip_address_repo_roundtrip.cpp
 tests/contract/admin/06_tracking_event_repo_roundtrip.cpp
 ```
 
-Backend — command/API integration (`tests/integration/admin/`, label
+Backend - command/API integration (`tests/integration/admin/`, label
 `integration`, stems continue after the existing `admin__22`):
 
 ```text
@@ -52,7 +52,7 @@ tests/integration/admin/32_identity_retention_cleanup_test.cpp
 tests/integration/admin/33_identity_migration_007_test.cpp
 ```
 
-Backend — unit (`tests/unit/admin/`, stems continue after the existing
+Backend - unit (`tests/unit/admin/`, stems continue after the existing
 `admin__30`):
 
 ```text
@@ -107,7 +107,7 @@ Playwright e2e (real server binary): `e2e_35_admin_identity_explorer`.
 | 16 (T-181) | Opaque id in URL (client-validated); in-memory cache cleared on logout; masked components never reveal | `identityNoWebStorage.test.tsx`, `MaskedIp.test.tsx`, `e2e_35_admin_identity_explorer` |
 | 17 (T-182) | Fixtures in documentation ranges; fixture lint | `tests/fixtures/identity/` fixture lint |
 | 18 (T-183/V-8) | Referrer origin-only + control-stripped + rendered as text on every identity surface | `23`/`24`/`25` (backend projection), `FingerprintSignalsPanel.test.tsx`/`IdentityTimeline` (text render) |
-| 19 (T-184) | Carried to Task 08.0 export (same `MaskingService`, no full hash, Admin-gated, audited) | *not in 05.0* — covered by Task 08.0 tests |
+| 19 (T-184) | Carried to Task 08.0 export (same `MaskingService`, no full hash, Admin-gated, audited) | *not in 05.0* - covered by Task 08.0 tests |
 | 20 (T-185) | Masked-out/unavailable fields absent, not `null`, both roles | `26_ip_masking_all_roles_test`, `28_identity_no_stored_hash_regression_test` |
 
 Additional structural guard: `33_identity_schema_no_raw_identifier_column_test`
@@ -126,7 +126,7 @@ column breaks the build).
    types, and assert `not_authorized` for a `ControlSet::User` session on every
    identity route.
 3. `26_ip_masking_all_roles_test` asserts **both** an Admin and a read-only
-   session (when it can even reach a route — note identity routes are Admin-only,
+   session (when it can even reach a route - note identity routes are Admin-only,
    so the read-only path asserts `not_authorized`) and that no response carries a
    `null` masked-out field (absent-not-null). There is no `ips:read_full` case
    and no `ip_hash` in any response.

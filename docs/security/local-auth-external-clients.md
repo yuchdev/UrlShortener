@@ -50,7 +50,7 @@ The service must **never** bind to `0.0.0.0`.
 
 ## Auth Broker API
 
-### POST /v1/auth/sessions — Create Session
+### POST /v1/auth/sessions - Create Session
 
 **Request:**
 ```json
@@ -72,7 +72,7 @@ The service must **never** bind to `0.0.0.0`.
 { "ok": false, "error": "invalid_credentials" }
 ```
 
-### POST /v1/auth/tokens/introspect — Inspect Token
+### POST /v1/auth/tokens/introspect - Inspect Token
 
 **Request:**
 ```json
@@ -94,7 +94,7 @@ The service must **never** bind to `0.0.0.0`.
 { "active": false }
 ```
 
-### POST /v1/auth/tokens/revoke — Revoke Token
+### POST /v1/auth/tokens/revoke - Revoke Token
 
 **Request:**
 ```json
@@ -331,9 +331,9 @@ broker.revokeToken(token);
 
 ## Security Invariants
 
-1. Passwords are **never** stored in plaintext — hashed with PBKDF2-SHA256 (100,000 iterations, 16-byte random salt).
-2. Raw tokens are **never** stored — only their SHA-256 hash is persisted.
-3. Failed login attempts return a generic error — the response does **not** indicate whether the username or password was wrong.
+1. Passwords are **never** stored in plaintext - hashed with PBKDF2-SHA256 (100,000 iterations, 16-byte random salt).
+2. Raw tokens are **never** stored - only their SHA-256 hash is persisted.
+3. Failed login attempts return a generic error - the response does **not** indicate whether the username or password was wrong.
 4. All credential and token operations are recorded in `auth_audit_log`.
 5. The audit log never stores passwords, hashes, raw tokens, or client secrets.
 6. The auth service binds only to a Unix socket or loopback interface.

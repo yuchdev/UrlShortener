@@ -7,7 +7,7 @@ source changes, update this file (drift here means the catalog lies about what i
 actually blocked).
 
 > Note: this file deliberately describes secret *shapes* in prose and uses
-> `${VAR}`/placeholder forms in every example — a literal credential here would be
+> `${VAR}`/placeholder forms in every example - a literal credential here would be
 > blocked by the very hook it documents.
 
 ## Detected shapes → per-type remediation
@@ -59,7 +59,7 @@ A line is skipped if it contains any of these case-insensitive substrings:
 `example`, `placeholder`, `your-`, `your_`, `changeme`, `dummy`, `xxxx`, `${`,
 `<your`, `redacted`, `fake`, `test`.
 
-This is why `API_KEY=${OPENAI_API_KEY}` and `token="your-token-here"` pass — they
+This is why `API_KEY=${OPENAI_API_KEY}` and `token="your-token-here"` pass - they
 read as obvious non-secrets. Consequence: the correct fix for a real hit is to
 convert it into an allowlisted form (a `${VAR}` reference), which also makes the
 scanner pass.
@@ -67,22 +67,22 @@ scanner pass.
 ## Skipped file types
 
 Binary/large artifacts are not scanned: `.lock`, `.png`, `.jpg`, `.jpeg`, `.gif`,
-`.pdf`, `.dmp`, `.db`. Note `.dmp` (crash dumps) are skipped by the scanner — but
+`.pdf`, `.dmp`, `.db`. Note `.dmp` (crash dumps) are skipped by the scanner - but
 they can still contain sensitive data (memory contents, credentials, PII); never
 commit them regardless.
 
 ## Reporting rules
 
-- Print `file:line: <type>: <short excerpt>` — **never** the full secret value.
+- Print `file:line: <type>: <short excerpt>` - **never** the full secret value.
 - On any hit: instruct the user to (1) remove the literal, (2) **rotate** it if it
   ever reached a remote, (3) replace with an env/`${VAR}` reference (see `.mcp.json`)
   or a secrets manager.
 - If the secret was already committed, recommend `git filter-repo` / history rewrite
-  — deletion in a new commit does not remove it from history.
+  - deletion in a new commit does not remove it from history.
 
 ## False-positive handling
 
 If a real detection is genuinely not a secret (e.g. a test fixture), prefer making
 it *look* like a placeholder (add `example`/`dummy`/`test` context or a `${VAR}`)
-rather than widening the allowlist — the allowlist is shared with the blocking hook,
+rather than widening the allowlist - the allowlist is shared with the blocking hook,
 so loosening it weakens the automatic gate for everyone.

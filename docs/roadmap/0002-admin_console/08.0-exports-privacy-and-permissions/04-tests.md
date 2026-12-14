@@ -3,7 +3,7 @@
 > Amended 2026-12-05 per the Task 08.0 threat model (T-219..T-233) and rulings
 > D1-D5: enumerates the test each threat requires, with reserved `admin__`
 > stems. Reserved ranges: `tests/unit/admin/80-89`,
-> `tests/integration/admin/80-89` (both free — existing unit up to 49 and 70-79;
+> `tests/integration/admin/80-89` (both free - existing unit up to 49 and 70-79;
 > existing integration up to 30), `tests/e2e/scripts` section `37`.
 
 **Parent task:** 08.0 Exports, Privacy, and Permissions
@@ -49,8 +49,8 @@ web/admin/src/pages/SettingsPage.test.tsx
 web/admin/src/components/privacy/PrivacyNotice.test.tsx
 ```
 
-E2E (POSIX shell under `tests/e2e/scripts/`; reserved **section 37** — exports +
-settings privacy — next free after 36).
+E2E (POSIX shell under `tests/e2e/scripts/`; reserved **section 37** - exports +
+settings privacy - next free after 36).
 
 ## Tests per threat
 
@@ -63,7 +63,7 @@ settings privacy — next free after 36).
 | T-223 | `admin__83_export_formatter_test` | CSV cell with a `= + - @`/TAB/CR-leading referrer/tag is neutralised (leading `'`) on top of RFC-4180 quoting; JSON masks absent-not-null. |
 | T-224 | `admin__85_export_store_contention_test` | A max-range `export.events` runs in bounded batches while an admin login + its audit row succeed concurrently (mirrors the Task 06.0 flood test). |
 | T-225 / D1 | `admin__80_export_api_test` | An `export.*`/`link.export` body with a `path` arg is refused; only inline `data` is produced; no file written. |
-| T-226 | (no route) | No `GET` export-download route exists — asserted by the absence of a registered route and the SPA Blob path (frontend). |
+| T-226 | (no route) | No `GET` export-download route exists - asserted by the absence of a registered route and the SPA Blob path (frontend). |
 | T-227 | `admin__87_export_transport_isolation_test` | `export.analytics`/`export.events` answer `command.not_found` on `cmd`/`serve-stdio`/`tui`/public REST. |
 | T-228 / D4 | `admin__82_export_audit_log_test` | Submit, completion, failure and retrieval rows all present, values-free (names only). |
 | T-229 / D5 | `admin__86_settings_secret_scan_test` | `GET /settings` contains the allowlisted privacy keys and **none** of the salt / Fingerprint Pro key / CSRF key / DSN / TLS path / admin-data-dir / bind address. |

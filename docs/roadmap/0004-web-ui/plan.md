@@ -19,7 +19,7 @@ visitor identities, fingerprints, IPs, or click analytics.
 The V1 scope is intentionally minimal: shorten a URL, show the result, copy
 it, and optionally preview an existing slug. There are **no accounts, no link
 history, no ownership, and no analytics charts** (see Non-goals below). The
-entire backend dependency is the *already-public* `/api/v1/links` API — this
+entire backend dependency is the *already-public* `/api/v1/links` API - this
 milestone adds exactly one new backend surface (static asset hosting for the
 SPA) plus one small optional one (public-create rate limiting), and otherwise
 reuses what exists.
@@ -31,11 +31,11 @@ first-class design inputs rather than incidental details:
   (`src/core/utils.cpp`) rejects private-host targets (`isPrivateHost`, unless
   `SHORTENER_ALLOW_PRIVATE_TARGETS`) with the *same* `invalid_url` 400 as a
   plainly malformed URL. The UI cannot and must not try to distinguish
-  "malformed" from "blocked target" — see Shared contract SC3.
+  "malformed" from "blocked target" - see Shared contract SC3.
 - **There is no rate limiting on link creation today.** `IRateLimiter` is
   wired only into the redirect path, not into `POST /api/v1/links`. A public,
   unauthenticated create form is an abuse vector, so a `429` fault mode
-  requires genuinely new backend work — see Shared contract SC5.
+  requires genuinely new backend work - see Shared contract SC5.
 
 Rationale for the prefix choice, the "no accounts in V1" line, and the
 reuse-not-fork API decision lives in
@@ -60,21 +60,21 @@ reuse-not-fork API decision lives in
 Short, focused rationale for the three decisions that are not obvious from
 [plan.md](/docs/roadmap/0004-web-ui/plan.md). Everything else that would live
 in a decision record for a larger milestone is folded into plan.md's
-Background instead — this UI is deliberately thin.
+Background instead - this UI is deliberately thin.
 
 ### 1. Why `/app` as the prefix, and the router-ordering constraint
 
 The public UI needs a stable path that does not collide with anything the
 server already routes. The taken/reserved space is:
 
-- `/admin` — reserved by [Milestone 0002](/docs/roadmap/0002-admin_console/plan.md).
-- `/{slug}` and `/r/{slug}` — the protected redirect fast path.
-- `/api/*` and the observability routes — the management/ops plane.
+- `/admin` - reserved by [Milestone 0002](/docs/roadmap/0002-admin_console/plan.md).
+- `/{slug}` and `/r/{slug}` - the protected redirect fast path.
+- `/api/*` and the observability routes - the management/ops plane.
 
 `/app` is free, short, and reads naturally as "the app". In
 `src/http/router.cpp` the `Router` dispatches by specificity
 (`pathSpecificity` counts literal segments), so a literal `/app` already
-outranks the `/{slug}` catch-all — a request for `/app` will not be
+outranks the `/{slug}` catch-all - a request for `/app` will not be
 mistaken for a redirect slug.
 
 The constraint is that this same router supports only a *single-segment*
@@ -89,15 +89,15 @@ contract: [plan.md SC4](/docs/roadmap/0004-web-ui/plan.md).
 
 ### 2. Why no accounts, history, or ownership in V1
 
-The product goal is the single most common action — turn a long URL into a
-short one — available to anyone with zero friction. Accounts, "my links",
+The product goal is the single most common action - turn a long URL into a
+short one - available to anyone with zero friction. Accounts, "my links",
 ownership, and editing all imply identity, persistence of *who*, and an auth
 surface. That is a different, heavier product, and the identity/analytics
 half of it already has a home in 0002.
 
 Keeping V1 anonymous also keeps the attack surface small: no credentials to
 leak, no session to fix, no per-user data to mask. The one abuse vector an
-anonymous public create form does introduce — unbounded automated creation —
+anonymous public create form does introduce - unbounded automated creation -
 is addressed narrowly by the new rate-limiting surface
 ([plan.md SC5](/docs/roadmap/0004-web-ui/plan.md)) rather than by gating the
 whole tool behind login. The full non-goals list is
@@ -117,7 +117,7 @@ So the UI consumes those endpoints directly and treats their response shapes
 as the contract, pinned by Zod schemas on the frontend
 ([plan.md SC1](/docs/roadmap/0004-web-ui/plan.md)). The only new backend work
 this milestone adds is (a) the static-assets handler for `/app` and (b) the
-optional public-create rate limiter — both additive, neither forking the link
+optional public-create rate limiter - both additive, neither forking the link
 API.
 
 ## Architecture
@@ -130,7 +130,7 @@ API.
 | Server state | TanStack Query |
 | Forms | React Hook Form + Zod |
 | Styling | Tailwind CSS + shadcn/ui-style internal component wrappers |
-| Auth model | None — public and unauthenticated by design |
+| Auth model | None - public and unauthenticated by design |
 | Backend dependency | The existing public `/api/v1/links` API only |
 | Static hosting | New C++ static-assets handler serving `/app` and `/app/*`, mounted ahead of the redirect/fallback catch-alls |
 | New backend surface | Config-gated, fail-open public-create rate limiter (returns `429` in the standard error envelope) |
@@ -159,7 +159,7 @@ the create path; all link creation and preview reuse the existing handlers in
 ## Shared contracts (authoritative)
 
 Cross-cutting rules every task must honor. Unlike 0002, this milestone has
-**no** fingerprint, RBAC, session, audit-log, or masking contracts — none of
+**no** fingerprint, RBAC, session, audit-log, or masking contracts - none of
 those concepts exist in an unauthenticated public tool.
 
 ### SC1. Backend dependency: the existing public `/api/v1/links` API
@@ -167,13 +167,13 @@ those concepts exist in an unauthenticated public tool.
 The only backend link operations this milestone consumes are the three
 already-public, no-auth endpoints, used exactly as they exist today:
 
-- `POST /api/v1/links` — create. Returns the `serializeLinkViewJson` shape:
+- `POST /api/v1/links` - create. Returns the `serializeLinkViewJson` shape:
   `{ id, slug, url, short_url, status, redirect_type, ... }` (see
   `handleCreateLink` / `src/app/link_command_service.cpp`).
-- `GET /api/v1/links/{slug}/preview` — preview. Returns
+- `GET /api/v1/links/{slug}/preview` - preview. Returns
   `{ slug, url, status, redirect_type, enabled, expires_at, deleted_at }`
   (see `handlePreviewLink`).
-- `GET /api/v1/links/{slug}` — fetch by slug (available if needed;
+- `GET /api/v1/links/{slug}` - fetch by slug (available if needed;
   `handleGetLinkBySlug`).
 
 No new *read* endpoint is created by this milestone. The UI must treat these
@@ -192,7 +192,7 @@ Backend errors from the endpoints above use the envelope produced by
 
 This is **distinct from 0002's admin C4 envelope**: there are no
 auth-specific codes (`not_authenticated`, `csrf_failed`, …), and `request_id`
-is *not* `req_`-prefixed — do not assume 0002's format. The frontend parses
+is *not* `req_`-prefixed - do not assume 0002's format. The frontend parses
 this envelope with a dedicated Zod schema and surfaces `message` where safe
 and `request_id` in a copyable "report this" affordance. The set of codes the
 UI must map is enumerated in task
@@ -202,7 +202,7 @@ UI must map is enumerated in task
 
 The backend rejects both a malformed URL and a blocked (private-host) target
 with the identical `invalid_url` 400. The UI **must not** attempt to tell
-these apart or hint that a target was blocked for being private/internal — a
+these apart or hint that a target was blocked for being private/internal - a
 distinction would leak whether an internal host exists. Both conditions map to
 one honest, non-leaky message (e.g. "That URL can't be shortened. Check that
 it's a valid, publicly reachable http(s) address."). Client-side Zod
@@ -221,7 +221,7 @@ literal segments), so a literal `/app` already outranks the `/{slug}`
 catch-all. **But** that router supports only a *single-segment* catch-all and
 cannot serve nested SPA asset paths like `/app/assets/index-*.js`. Therefore
 `/app` and `/app/*` require a **dedicated static-assets handler, mounted ahead
-of the redirect and generic-fallback catch-alls** — the same pattern 0002
+of the redirect and generic-fallback catch-alls** - the same pattern 0002
 uses for `/admin`. The handler serves `index.html` for `/app` and unknown
 `/app/*` sub-paths (SPA client-routing fallback) and serves hashed assets from
 the built `web/app/dist/` directory. It must never shadow `/{slug}`,
@@ -291,7 +291,7 @@ consolidates the per-task component tests into shared infra, adds the
 Playwright e2e suite that must exercise the happy path *and every fault mode
 from 02.0*, and writes the documentation.
 
-The first useful deliverable — the MVP — is task `01.0` alone: a public page
+The first useful deliverable - the MVP - is task `01.0` alone: a public page
 that shortens a URL and lets the user copy the result.
 
 ## File map
@@ -332,7 +332,7 @@ docs/web-app/                              # Task 04.0
 ## Global acceptance criteria
 
 - [ ] A user can open `/app`, paste a long URL, submit, and see a short URL
-      with a working copy-to-clipboard button — no login, no account.
+      with a working copy-to-clipboard button - no login, no account.
 - [ ] `/app` and nested `/app/*` asset paths are served by the new
       static-assets handler without shadowing `/{slug}`, `/api/*`, or
       observability routes.

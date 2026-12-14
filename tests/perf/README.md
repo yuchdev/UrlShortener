@@ -51,9 +51,9 @@ explicitly with `-L perf`.
 
 ## Measurement properties
 
-- **`RUN_SERIAL TRUE`** — perf tests never run concurrently with other tests, so
+- **`RUN_SERIAL TRUE`** - perf tests never run concurrently with other tests, so
   a parallel `ctest -j` cannot skew timing.
-- **`TIMEOUT 300`** — a hung benchmark fails instead of blocking the suite.
+- **`TIMEOUT 300`** - a hung benchmark fails instead of blocking the suite.
 
 ## Methodology (`docs/benchmarking.md`)
 
@@ -84,7 +84,7 @@ benchmark files themselves.
 2. Take the median of the reported numbers.
 3. Record the new baseline alongside the benchmark (and in
    `docs/benchmarking.md` when a shared baseline table exists), with the machine
-   class and build type noted — a baseline is only comparable against the same
+   class and build type noted - a baseline is only comparable against the same
    hardware and Release settings.
 4. Never relax a threshold to make a failing run pass without an explicit,
    reviewed justification.
@@ -97,7 +97,7 @@ guard finds that file through the `PERF_BASELINE_PATH` compile definition set in
 `CMakeLists.txt`; there is no runtime path to configure.
 
 - **Debug builds skip.** A build without `NDEBUG` prints
-  `skipped: not an optimized build` and exits 0 — the numbers would not be
+  `skipped: not an optimized build` and exits 0 - the numbers would not be
   comparable to the Release baseline. Measure and record **only** in a Release
   build.
 - **Checks and thresholds.** Everything is computed on normalised numbers
@@ -109,7 +109,7 @@ guard finds that file through the `PERF_BASELINE_PATH` compile definition set in
     in-process keeps the redirect p50 ratio **≤ 1.10**.
   - *C-no-regression-vs-self* (always on): three repetitions; a relative spread
     (stddev/median) **> 15 %** marks the run `UNRELIABLE` and suppresses the
-    baseline/registry checks (exit 0) — a noisy runner, not a regression.
+    baseline/registry checks (exit 0) - a noisy runner, not a regression.
 - **Writing a new baseline (human only, never CI).** On a quiet Release machine:
 
   ```bash

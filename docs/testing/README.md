@@ -181,13 +181,13 @@ tests/
 
 Corpus linting and coverage tooling lives alongside the corpus:
 
-- `tools/conformance_lint.py` — lint rules 1-14; also run as
+- `tools/conformance_lint.py` - lint rules 1-14; also run as
   `conformance_00_corpus_lint`.
-- `tools/conformance_coverage.py` — coverage gate (also run as
+- `tools/conformance_coverage.py` - coverage gate (also run as
   `conformance_20_coverage_gate`); reads per-transport summaries from
   `$URLSHORTENER_CONFORMANCE_OUT`; waivers in
   `tools/conformance_waivers.json`.
-- `tools/conformance_gen_authz.py` — authz-matrix generator.
+- `tools/conformance_gen_authz.py` - authz-matrix generator.
 
 Companion documents:
 
@@ -405,7 +405,7 @@ enabled.
 
 E2E sections depend on a Bash interpreter with POSIX tooling. They use
 `run_with_timeout` from `tests/e2e/scripts/common.sh`, which prefers GNU
-`timeout`, then `gtimeout`, then a pure-shell watchdog — so wall-clock bounds
+`timeout`, then `gtimeout`, then a pure-shell watchdog - so wall-clock bounds
 are consistent whether or not `timeout` is on PATH. Sections that carry
 wall-clock bounds may fail under ThreadSanitizer overhead.
 

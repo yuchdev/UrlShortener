@@ -16,9 +16,9 @@ task 04.0 (`analytics.link_events` redirect-event projection)
 
 ## Objective
 
-Implement the centralized `admin::PrivacyPolicy` and `admin::MaskingService` —
+Implement the centralized `admin::PrivacyPolicy` and `admin::MaskingService` -
 the single place field suppression, IP coarsening and fingerprint stripping live
-— and route every admin surface that serializes a sensitive field through them:
+- and route every admin surface that serializes a sensitive field through them:
 the task 05.0 `ip.*`/`fingerprint.*`/`visitor.*` handlers, the task 04.0
 `analytics.link_events` redirect-event projection, and (subtask 02) the
 `export.events` redirect-event export. After the hash-only ruling (ADR 0004 §11)
@@ -72,7 +72,7 @@ public:
     void stripRawFingerprintComponents(FingerprintSignals& signals) const;
 
     /// True when an identity field must be OMITTED from the output entirely
-    /// (absent, not null) — the serializer skips the key rather than write null.
+    /// (absent, not null) - the serializer skips the key rather than write null.
     bool isSuppressed(IdentityField field) const;
 
     /// The allowlisted column name set for a serialized redirect-event row,
@@ -87,7 +87,7 @@ public:
 ### `admin::PrivacyPolicy` (config-backed, non-secret inputs)
 
 Holds the configurable privacy inputs read from `ServerConfig::admin` and the
-fingerprint flags (ADR 0004 §10, §12) — no `fingerprinting:` YAML block, no
+fingerprint flags (ADR 0004 §10, §12) - no `fingerprinting:` YAML block, no
 `store_raw_debug_payloads` flag (raw components are never stored):
 
 ```cpp
@@ -117,7 +117,7 @@ public:
    (that permission is dropped, ADR 0004 §5). Raw fingerprint components are
    never stored and never returned.
 2. **Masked-out fields are absent** from the output (JSON and, in subtask 02,
-   CSV) — not `null`, not an empty-with-key — so their existence is not leaked
+   CSV) - not `null`, not an empty-with-key - so their existence is not leaked
    (contract C5; matches task 05.0's constraint; standing requirement 17).
 3. **`MaskingService` owns these fields and no handler re-implements them**
    (T-221/T-222, standing requirement 4): (a) IP display coarsening (`maskIp`);
@@ -147,7 +147,7 @@ public:
 - `MaskingService` is the **only** place IP coarsening, fingerprint stripping,
   identity-field suppression and redirect-event column selection live after this
   subtask; no command or export handler branches on role for masking.
-- No full-IP code path exists anywhere (storage, API, or export) — removing any
+- No full-IP code path exists anywhere (storage, API, or export) - removing any
   `ips:read_full` conditional left by an earlier draft is in scope.
 - `PrivacyPolicy::Config` carries no secret; adding a secret-bearing field is
   forbidden (the Settings view renders it, subtask 02 D5).
@@ -157,12 +157,12 @@ public:
 This subtask owns these standing requirements (threat model §"Standing
 requirements for implementers"):
 
-- **3 [T-221]** — behaviour-preserving rewire; task 05.0/04.0 tests stay green;
+- **3 [T-221]** - behaviour-preserving rewire; task 05.0/04.0 tests stay green;
   parity test pins absent-not-null, `ip_coarse` form, and no-hash output.
-- **4 [T-222]** — `MaskingService` is the only identity/event suppression path;
+- **4 [T-222]** - `MaskingService` is the only identity/event suppression path;
   `clickEventColumns` is shared by the live read and the export; no bespoke
   export row builder.
-- **17 [C5/ADR §11]** — masked-out fields are **absent**, not `null`.
+- **17 [C5/ADR §11]** - masked-out fields are **absent**, not `null`.
 
 ## Tests / success criteria
 

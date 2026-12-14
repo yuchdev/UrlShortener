@@ -53,7 +53,7 @@ a `*_hash` or a full IP.
    routes, and the navigation entries are rendered only for an Admin session
    (via `PermissionGate` on the `permissions[]` the admin role holds); a
    read-only session sees no identity navigation and no identity route. The gate
-   is a UI hint — the backend enforces. A 403 from any identity endpoint renders
+   is a UI hint - the backend enforces. A 403 from any identity endpoint renders
    a "not permitted" state (never a reconstructed or cached value), via the
    shared error envelope (contract C4).
 2. Three list pages using `PaginatedTable` with the column sets from subtasks
@@ -80,10 +80,10 @@ a `*_hash` or a full IP.
    `['fingerprints', filters, pagination]`, `['ips', filters, pagination]`. The
    query cache is **in-memory only** (no `localStorage`/`sessionStorage`
    persistence of identity data) and is cleared on logout. There is **no**
-   auto-traversal prefetching of related objects — a related query runs only on
+   auto-traversal prefetching of related objects - a related query runs only on
    explicit navigation.
 8. Every sensitive field goes through `MaskedIp`/`SurrogateId`/`SensitiveValue`/
-   `UntrustedText` — no page renders a raw IP, a hash, or an untrusted string as
+   `UntrustedText` - no page renders a raw IP, a hash, or an untrusted string as
    markup.
 
 ## Constraints

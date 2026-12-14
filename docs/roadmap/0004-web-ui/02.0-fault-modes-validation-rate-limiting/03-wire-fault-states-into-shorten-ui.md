@@ -45,13 +45,13 @@ web/app/src/pages/ShortenPage.tsx                     # edit (page-level errors)
 4. Empty and loading states remain correct: the form's empty state, the
    in-flight loading state (from task 01.0), and a clean reset after a new
    submission.
-5. Error copy is rendered verbatim from the `FaultState` message — components
+5. Error copy is rendered verbatim from the `FaultState` message - components
    do not re-derive or embellish messages, keeping SC3's opacity guarantee in
    one place.
 
 ## Constraints
 
-- No component may branch on raw HTTP status or backend `code` directly — it
+- No component may branch on raw HTTP status or backend `code` directly - it
   consumes `FaultState` only, so the mapping stays single-sourced in subtask
   02.
 - Never render internal error detail (DSNs, IPs, stack traces); only the safe

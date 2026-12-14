@@ -117,7 +117,7 @@ the authoritative source; the section numbers below point into it.
 All fingerprint collection goes through an `IFingerprintProvider` interface
 (`FingerprintProProvider`, `ThumbmarkProvider`, `NoopFingerprintProvider`;
 FingerprintJS OSS dropped). Provider-specific JSON must never leak past the
-normalization boundary — every provider result is normalized into
+normalization boundary - every provider result is normalized into
 `ClientFingerprintEnvelope` / `FingerprintSignals` by `FingerprintNormalizer`
 before it reaches storage or the admin API. Fingerprint Pro verification is an
 injected `IFingerprintProClient` seam with a fixture-backed fake; the real HTTP
@@ -204,8 +204,8 @@ as-built command error-code -> HTTP table (`src/commands/error_codes.cpp`):
 { "error": { "code": "invalid_request", "message": "...", "request_id": "req_..." } }
 ```
 
-The vocabulary is the as-built command legacy codes — notably an invalid field
-is **`invalid_request`** (not `validation_error`) — plus `not_found`,
+The vocabulary is the as-built command legacy codes - notably an invalid field
+is **`invalid_request`** (not `validation_error`) - plus `not_found`,
 `slug_conflict`, `reserved_slug`, `invalid_url`, `invalid_slug`,
 `not_authorized`, `unsupported`, `busy`, `repository`, `internal_error`, **plus
 four transport-only codes** the admin transport produces before any command
@@ -219,7 +219,7 @@ the outcome. See
 
 The backend decides masking; the frontend renders what it receives and never
 reconstructs masked data. After the hash-only ruling: every role sees only the
-coarse display IP network (`ip_coarse`, IPv4 `/24` / IPv6 `/48`) — there is **no
+coarse display IP network (`ip_coarse`, IPv4 `/24` / IPv6 `/48`) - there is **no
 full-IP surface** (`ips:read_full` dropped). Raw fingerprint components
 (canvas/audio/font/WebGL) are never stored and never returned. Masked-out fields
 are **absent** from JSON (not `null`). `admin::MaskingService`/`PrivacyPolicy`
@@ -242,7 +242,7 @@ Two roles map directly onto the as-built `ControlSet`: `admin` ==
 **only** as a documented UI-facing mapping onto those four (the `auth.me`
 `permissions[]` array drives `PermissionGate`), not as a backend axis.
 `ips:read_full` and `settings:write` are dropped. **Amended 2026-12-03, Task
-05.0:** the identity explorer is **Admin-only** — `visitor.*`/`fingerprint.*`/
+05.0:** the identity explorer is **Admin-only** - `visitor.*`/`fingerprint.*`/
 `ip.*` (list, `get`, and every `related`/traversal) carry base
 `Permission::write` (`mutating = false`), so `visitor_profiles:read`/
 `fingerprints:read`/`ips:read` map to `write`, not `read`; a read-only session
@@ -252,7 +252,7 @@ gets `not_authorized` on every identity route. See
 ### C7. Audit logging requirements
 
 One queryable trail, `admin_audit_log`, fed by two writers and read by
-`audit.list` — **no third bespoke `AuditLogger`**. (1) The admin runtime installs
+`audit.list` - **no third bespoke `AuditLogger`**. (1) The admin runtime installs
 `admin::PersistentAuditSink` as the `commands::IAuditSink`, so every mutating
 command (`user.*`, admin `link.disable`/`update`, `export.*`) is audited
 automatically (one line per attempt, no arg values, contract C6 of 0006).
@@ -264,7 +264,7 @@ Secrets and argument values never appear. See
 [ADR 0004 §8](/docs/adr/0004-admin-console-reconciliation.md).
 
 **Amended 2026-12-03, Task 07.0.** `audit.list` requires an **Admin** session
-(`manage_users`), not `read` — the trail is auth-adjacent, so a read-only session
+(`manage_users`), not `read` - the trail is auth-adjacent, so a read-only session
 cannot read it. The read projection returns `source` as **presence only** and
 never the raw/truncated `source_ip_hash`. A successful `audit.list` records one
 bounded, values-free `audit.read` row per session per window. Deletion is the
@@ -272,7 +272,7 @@ only mutation on the trail and is **time-only** and off the command path: a
 bounded `deleteOlderThan` retention job (injected clock, own connection, one
 summary row per pass) governs both `admin_audit_log` and `auth_audit_log` with
 `--admin-audit-retention-days` (default 365, hard floor 30; `<= 0`/`< 30` refused
-at startup — no "delete everything"). For `user.*` rows the audit `target_id` is
+at startup - no "delete everything"). For `user.*` rows the audit `target_id` is
 the user's opaque id and the addressing arg `username` is excluded from
 `metadata_json.fields`.
 
@@ -360,11 +360,11 @@ write landed in `01.0`).
 > server still starts). The non-default `URL_SHORTENER_ANALYTICS_HASH_SALT`
 > requirement is already fatal in admin mode, so a tracking writer always has a
 > usable salt (the message never logs the salt). `tracking.available = tracking-enabled AND ≥1
-> tracking_event row` — Task 06.0 adds the enabled conjunct in
+> tracking_event row` - Task 06.0 adds the enabled conjunct in
 > `AdminAnalyticsService`. Full ruling in
 > [ADR 0004 §10](/docs/adr/0004-admin-console-reconciliation.md).
 
-The first useful milestone — the MVP — is:
+The first useful milestone - the MVP - is:
 
 ```text
 React admin shell + safe login + analytics overview + URL pair list + URL pair detail analytics
@@ -412,7 +412,7 @@ include/url_shortener/admin/ , src/admin/    # Admin backend: services + thin ro
   commands/       admin_command_registration, analytics_commands, identity_commands,
                   user_commands, audit_commands, export_commands
   (no controllers/ holding business logic; no UrlPairsAdminRepository; no AdminCommandBridge
-   mapping layer; no AuditLogger — audit is PersistentAuditSink over commands::IAuditSink)
+   mapping layer; no AuditLogger - audit is PersistentAuditSink over commands::IAuditSink)
 
 include/url_shortener/fingerprint/ , src/fingerprint/   # Provider + suspicion engine (task 06.0)
   fingerprint_envelope, i_fingerprint_provider, fingerprint_normalizer,
@@ -457,7 +457,7 @@ docs/admin-console/                          # Task 09.0
       `csrf_failed`.
 - [ ] Admin and read-only users can log in and are redirected to `/admin/dashboard`.
 - [ ] Read-only users do not see admin-only navigation (Console Users, Audit Log
-      — amended 2026-12-03, Task 07.0) or admin-only actions.
+      - amended 2026-12-03, Task 07.0) or admin-only actions.
 - [ ] All list endpoints support pagination, sorting, and the shared error
       format (`invalid_request` for a bad field), bucket `hour|day|week`.
 - [ ] The dashboard and analytics overview render real data and a correct zero-state on an empty database.
@@ -468,7 +468,7 @@ docs/admin-console/                          # Task 09.0
       `not_authorized` on every identity route and sees no identity navigation,
       keeping only the aggregate counts on the dashboard and per-link pages.
       Identity responses carry coarse IP (`ip_coarse`) and opaque per-table
-      surrogate ids only — no `*_hash` and no full IP for any role — and raw
+      surrogate ids only - no `*_hash` and no full IP for any role - and raw
       fingerprint components are never returned.
 - [ ] The `IFingerprintProvider` abstraction supports Fingerprint Pro and
       ThumbmarkJS without business-logic changes; Fingerprint Pro verification is

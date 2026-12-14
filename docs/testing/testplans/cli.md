@@ -32,11 +32,11 @@ CLI verbs in total:
 
 Additional modes over the shared command registry:
 
-- `cmd <command> [--arg key=value ...] [--id <id>] [--read-only]` — sends a
+- `cmd <command> [--arg key=value ...] [--id <id>] [--read-only]` - sends a
   single command envelope to the registry and exits.
-- `serve-stdio` — NDJSON line-per-request session over stdin/stdout; exits on
+- `serve-stdio` - NDJSON line-per-request session over stdin/stdout; exits on
   EOF with no HTTP listener.
-- `tui` — interactive terminal UI; a non-TTY stdin causes immediate exit with
+- `tui` - interactive terminal UI; a non-TTY stdin causes immediate exit with
   code `2` and no listener.
 
 ## Required coverage
