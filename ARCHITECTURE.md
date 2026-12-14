@@ -228,7 +228,10 @@ Coverage:
 - `admin__90_admin_stack_test`: a real store and listener login and `me`
   round-trip, null-store rejection, teardown in every order, injected-clock
   ownership and idle expiry over TCP, deny auditing into the stack's repository,
-  bind failure on a busy port, and consistent accessors.
+  bind failure on a busy port, consistent accessors, TCP logout and CSRF refusal,
+  login throttling and Host rejection, store/session lifetime across stack
+  teardown and rebuild, concurrent authenticated clients, and isolation between
+  separate stacks.
 
 ### 3.3 Request handling and route metadata
 

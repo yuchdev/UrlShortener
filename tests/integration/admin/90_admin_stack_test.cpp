@@ -7,6 +7,8 @@
 #include <stdexcept>
 #include <string>
 #include <system_error>
+#include <thread>
+#include <vector>
 
 #include <boost/asio.hpp>
 #include <boost/test/unit_test.hpp>
@@ -31,10 +33,10 @@
 // Test type: integration (AdminStack over a real on-disk AdminAuthStore + a
 // real loopback listener on its own thread).
 // Scenario: the single-owner admin composition root (ARCHITECTURE.md "Admin
-// listener ownership") builds the whole chain in dependency order, serves a
-// real login -> me round-trip over TCP, rejects a null store, and tears down
-// cleanly in every order (never started, started+stopped, started and
-// destroyed without stop) while the caller still co-owns the store.
+// listener ownership") builds the whole chain in dependency order and serves
+// login, logout, and authenticated requests over TCP. It also covers throttle
+// and Host/CSRF gates, store/session lifetime across stack teardown, concurrent
+// clients, stack isolation, and listener lifecycle failures.
 // On failure first check: AdminStack::create wiring and ~AdminStack in
 // src/admin/admin_stack.cpp, then AdminHttpServer::run/stop.
 
@@ -131,6 +133,25 @@ std::string sessionCookiePair(const std::string& raw)
     return raw.substr(at, end - at);
 }
 
+std::string csrfFromBody(const std::string& raw)
+{
+    static const std::string k_marker = "\"csrf_token\":\"";
+    const std::size_t body_at = raw.find("\r\n\r\n");
+    if (body_at == std::string::npos) {
+        return {};
+    }
+    const std::size_t at = raw.find(k_marker, body_at + 4);
+    if (at == std::string::npos) {
+        return {};
+    }
+    const std::size_t value_at = at + k_marker.size();
+    const std::size_t end = raw.find('"', value_at);
+    if (end == std::string::npos) {
+        return {};
+    }
+    return raw.substr(value_at, end - value_at);
+}
+
 std::string login_request(const std::string& host)
 {
     const std::string body = R"({"username":"admin","password":"secret"})";
@@ -148,6 +169,25 @@ std::string me_request(const std::string& host, const std::string& cookie)
         request += "Cookie: " + cookie + "\r\n";
     }
     return request + "Connection: close\r\n\r\n";
+}
+
+std::string logout_request(const std::string& host,
+                          const std::string& cookie,
+                          const std::string& csrf)
+{
+    return "POST /admin/api/v1/auth/logout HTTP/1.1\r\nHost: " + host
+        + "\r\nCookie: " + cookie
+        + "\r\nContent-Type: application/json\r\nX-CSRF-Token: " + csrf
+        + "\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+}
+
+std::string logout_request_without_csrf(const std::string& host,
+                                        const std::string& cookie)
+{
+    return "POST /admin/api/v1/auth/logout HTTP/1.1\r\nHost: " + host
+        + "\r\nCookie: " + cookie
+        + "\r\nContent-Type: application/json\r\nContent-Length: 0"
+          "\r\nConnection: close\r\n\r\n";
 }
 
 std::size_t auditCount(storage::IAdminAuditRepository& repository,
@@ -320,4 +360,185 @@ BOOST_AUTO_TEST_CASE(stack_accessors_expose_one_consistent_graph)
 
     BOOST_TEST(auditCount(stack->auditRepository(), "logout") == 1U);
     BOOST_TEST(stack->auditSink().failure_count() == 0U);
+}
+
+BOOST_AUTO_TEST_CASE(logout_over_tcp_revokes_session_and_is_audited)
+{
+    Fixture f;
+    auto stack = admin::AdminStack::create(f.config, f.backend, f.store);
+    stack->run();
+    const std::uint16_t port = stack->boundPort();
+    const std::string host = "127.0.0.1:" + std::to_string(port);
+
+    const std::string login = http_roundtrip(port, login_request(host));
+    BOOST_TEST(login.rfind("HTTP/1.1 200", 0) == 0);
+    const std::string cookie = sessionCookiePair(login);
+    const std::string csrf = csrfFromBody(login);
+    BOOST_REQUIRE(!cookie.empty());
+    BOOST_REQUIRE(!csrf.empty());
+
+    const std::string logout = http_roundtrip(
+        port, logout_request(host, cookie, csrf));
+    BOOST_TEST(logout.rfind("HTTP/1.1 204", 0) == 0);
+    BOOST_TEST(http_roundtrip(port, me_request(host, cookie))
+                   .rfind("HTTP/1.1 401", 0)
+               == 0);
+    BOOST_TEST(auditCount(stack->auditRepository(), "logout") == 1U);
+}
+
+BOOST_AUTO_TEST_CASE(logout_without_csrf_is_refused_and_session_survives)
+{
+    Fixture f;
+    auto stack = admin::AdminStack::create(f.config, f.backend, f.store);
+    stack->run();
+    const std::uint16_t port = stack->boundPort();
+    const std::string host = "127.0.0.1:" + std::to_string(port);
+
+    const std::string login = http_roundtrip(port, login_request(host));
+    BOOST_TEST(login.rfind("HTTP/1.1 200", 0) == 0);
+    const std::string cookie = sessionCookiePair(login);
+    BOOST_REQUIRE(!cookie.empty());
+
+    const std::string logout = http_roundtrip(
+        port, logout_request_without_csrf(host, cookie));
+    BOOST_TEST(logout.rfind("HTTP/1.1 403", 0) == 0);
+    BOOST_TEST(http_roundtrip(port, me_request(host, cookie))
+                   .rfind("HTTP/1.1 200", 0)
+               == 0);
+}
+
+BOOST_AUTO_TEST_CASE(login_throttle_applies_over_tcp)
+{
+    Fixture f;
+    f.config.admin.login_rate_limit = 2;
+    auto stack = admin::AdminStack::create(f.config, f.backend, f.store);
+    stack->run();
+    const std::uint16_t port = stack->boundPort();
+    const std::string host = "127.0.0.1:" + std::to_string(port);
+
+    BOOST_TEST(http_roundtrip(port, login_request(host))
+                   .rfind("HTTP/1.1 200", 0)
+               == 0);
+    BOOST_TEST(http_roundtrip(port, login_request(host))
+                   .rfind("HTTP/1.1 200", 0)
+               == 0);
+    const std::string throttled = http_roundtrip(port, login_request(host));
+    BOOST_TEST(throttled.rfind("HTTP/1.1 429", 0) == 0);
+}
+
+BOOST_AUTO_TEST_CASE(foreign_host_login_is_refused_over_tcp)
+{
+    Fixture f;
+    auto stack = admin::AdminStack::create(f.config, f.backend, f.store);
+    stack->run();
+    const std::uint16_t port = stack->boundPort();
+
+    const std::string response = http_roundtrip(
+        port, login_request("attacker.example:" + std::to_string(port)));
+    BOOST_TEST(response.rfind("HTTP/1.1 401", 0) == 0);
+    BOOST_TEST(response.find("Set-Cookie:") == std::string::npos);
+}
+
+BOOST_AUTO_TEST_CASE(stack_co_owns_store_after_caller_drops_it)
+{
+    Fixture f;
+    std::weak_ptr<admin::AdminAuthStore> store_watch = f.store;
+    auto stack = admin::AdminStack::create(f.config, f.backend, f.store);
+    f.store.reset();
+    BOOST_TEST(!store_watch.expired());
+
+    stack->run();
+    const std::uint16_t port = stack->boundPort();
+    const std::string host = "127.0.0.1:" + std::to_string(port);
+    BOOST_TEST(http_roundtrip(port, login_request(host))
+                   .rfind("HTTP/1.1 200", 0)
+               == 0);
+
+    stack.reset();
+    BOOST_TEST(store_watch.expired());
+}
+
+BOOST_AUTO_TEST_CASE(session_survives_stack_rebuild_over_same_store)
+{
+    Fixture f;
+    const std::uint16_t port = f.config.admin.port;
+    const std::string host = "127.0.0.1:" + std::to_string(port);
+    std::string cookie;
+    {
+        auto first = admin::AdminStack::create(f.config, f.backend, f.store);
+        first->run();
+        const std::string login = http_roundtrip(port, login_request(host));
+        BOOST_TEST(login.rfind("HTTP/1.1 200", 0) == 0);
+        cookie = sessionCookiePair(login);
+        BOOST_REQUIRE(!cookie.empty());
+        first->stop();
+    }
+
+    auto second = admin::AdminStack::create(f.config, f.backend, f.store);
+    second->run();
+    BOOST_TEST(second->boundPort() == port);
+    BOOST_TEST(http_roundtrip(port, me_request(host, cookie))
+                   .rfind("HTTP/1.1 200", 0)
+               == 0);
+}
+
+BOOST_AUTO_TEST_CASE(concurrent_clients_share_one_session_safely)
+{
+    Fixture f;
+    auto stack = admin::AdminStack::create(f.config, f.backend, f.store);
+    stack->run();
+    const std::uint16_t port = stack->boundPort();
+    const std::string host = "127.0.0.1:" + std::to_string(port);
+    const std::string login = http_roundtrip(port, login_request(host));
+    BOOST_REQUIRE(login.rfind("HTTP/1.1 200", 0) == 0);
+    const std::string cookie = sessionCookiePair(login);
+    BOOST_REQUIRE(!cookie.empty());
+
+    constexpr std::size_t k_clients = 8;
+    std::vector<std::string> responses(k_clients);
+    std::vector<std::thread> clients;
+    clients.reserve(k_clients);
+    for (std::size_t i = 0; i < k_clients; ++i) {
+        clients.emplace_back([&, i]
+        {
+            responses[i] = http_roundtrip(port, me_request(host, cookie));
+        });
+    }
+    for (std::thread& client : clients) {
+        client.join();
+    }
+    for (const std::string& response : responses) {
+        BOOST_TEST(response.rfind("HTTP/1.1 200", 0) == 0);
+    }
+}
+
+BOOST_AUTO_TEST_CASE(two_stacks_are_isolated)
+{
+    Fixture first_fixture;
+    auto first = admin::AdminStack::create(
+        first_fixture.config, first_fixture.backend, first_fixture.store);
+    first->run();
+    const std::uint16_t first_port = first->boundPort();
+    const std::string first_host =
+        "127.0.0.1:" + std::to_string(first_port);
+    const std::string login =
+        http_roundtrip(first_port, login_request(first_host));
+    BOOST_REQUIRE(login.rfind("HTTP/1.1 200", 0) == 0);
+    const std::string cookie = sessionCookiePair(login);
+    BOOST_REQUIRE(!cookie.empty());
+
+    // Constructing the second fixture while the first listener is bound
+    // ensures its free-port probe cannot select the first listener's port.
+    Fixture second_fixture;
+    auto second = admin::AdminStack::create(
+        second_fixture.config, second_fixture.backend, second_fixture.store);
+    second->run();
+    const std::uint16_t second_port = second->boundPort();
+    BOOST_REQUIRE(second_port != first_port);
+    const std::string second_host =
+        "127.0.0.1:" + std::to_string(second_port);
+
+    BOOST_TEST(http_roundtrip(second_port, me_request(second_host, cookie))
+                   .rfind("HTTP/1.1 401", 0)
+               == 0);
 }
