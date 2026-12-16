@@ -32,8 +32,8 @@ namespace admin
 {
 
 AdminStack::AdminStack(const ServerConfig& config, std::shared_ptr<AdminAuthStore> store)
-    : config_(config)
-    , store_(std::move(store))
+    : _config(config)
+    , _store(std::move(store))
 {
 }
 
@@ -53,65 +53,65 @@ std::unique_ptr<AdminStack> AdminStack::create(const ServerConfig& config,
     // The unified admin_audit_log trail (ADR 0004 §8) on the auth store file,
     // and the ONE persistent sink shared by the command runtime and the
     // transport auth stack.
-    s.audit_repo_ = std::make_shared<storage::sql::SqlAdminAuditRepository>(s.store_->path());
-    s.audit_sink_ = std::make_shared<PersistentAuditSink>(*s.audit_repo_,
+    s._audit_repo = std::make_shared<storage::sql::SqlAdminAuditRepository>(s._store->path());
+    s._audit_sink = std::make_shared<PersistentAuditSink>(*s._audit_repo,
                                                           observability::LoggerFactory::Component("admin_audit"));
 
     // Credential/session/audit-log repositories over the store session, and
     // the broker over them.
-    s.users_ = std::make_unique<UserCredentialsRepository>(s.store_->session());
-    s.sessions_ = std::make_unique<AuthSessionRepository>(s.store_->session());
-    s.auth_audit_ = std::make_unique<AuthAuditLogRepository>(s.store_->session());
-    s.broker_ = std::make_unique<AuthBrokerService>(*s.users_,
-                                                    *s.sessions_,
-                                                    s.hasher_,
-                                                    s.token_generator_,
-                                                    *s.auth_audit_,
+    s._users = std::make_unique<UserCredentialsRepository>(s._store->session());
+    s._sessions = std::make_unique<AuthSessionRepository>(s._store->session());
+    s._auth_audit = std::make_unique<AuthAuditLogRepository>(s._store->session());
+    s._broker = std::make_unique<AuthBrokerService>(*s._users,
+                                                    *s._sessions,
+                                                    s._hasher,
+                                                    s._token_generator,
+                                                    *s._auth_audit,
                                                     std::chrono::seconds(admin.session_absolute_seconds));
 
-    s.clock_ = options.clock ? std::move(options.clock) : std::make_shared<SystemClock>();
-    s.login_limiter_ = std::make_unique<InMemoryRateLimiter>(*s.clock_);
+    s._clock = options.clock ? std::move(options.clock) : std::make_shared<SystemClock>();
+    s._login_limiter = std::make_unique<InMemoryRateLimiter>(*s._clock);
 
     // Admin-analytics + identity read repositories, each over its own
     // connection to the same store (schema bootstrapped by `main`).
-    s.analytics_repo_ = std::make_unique<storage::sql::SqlAdminAnalyticsRepository>(s.store_->path());
-    s.visitor_repo_ = std::make_unique<storage::sql::SqlVisitorProfileRepository>(s.store_->path());
-    s.fingerprint_repo_ = std::make_unique<storage::sql::SqlFingerprintRepository>(s.store_->path());
-    s.ip_repo_ = std::make_unique<storage::sql::SqlIpAddressRepository>(s.store_->path());
+    s.analytics_repo_ = std::make_unique<storage::sql::SqlAdminAnalyticsRepository>(s._store->path());
+    s.visitor_repo_ = std::make_unique<storage::sql::SqlVisitorProfileRepository>(s._store->path());
+    s.fingerprint_repo_ = std::make_unique<storage::sql::SqlFingerprintRepository>(s._store->path());
+    s.ip_repo_ = std::make_unique<storage::sql::SqlIpAddressRepository>(s._store->path());
 
     s.user_mgmt_ = std::make_unique<UserManagementService>(
-        *s.users_, s.hasher_, *s.auth_audit_, *s.sessions_, s.store_->session());
+        *s._users, s._hasher, *s._auth_audit, *s._sessions, s._store->session());
 
     // The admin runtime: the ONE builder with the admin bundle (contract C11)
     // and the explicit persistent sink installed on its registry.
     composition::CommandRuntimeOptions runtime_opts;
     AdminRuntimeServices services;
-    services.broker = s.broker_.get();
-    services.audit = s.audit_repo_.get();
+    services.broker = s._broker.get();
+    services.audit = s._audit_repo.get();
     services.analytics = s.analytics_repo_.get();
-    services.clock = s.clock_.get();
+    services.clock = s._clock.get();
     services.user_management = s.user_mgmt_.get();
     services.visitor_profiles = s.visitor_repo_.get();
     services.fingerprints = s.fingerprint_repo_.get();
     services.ip_addresses = s.ip_repo_.get();
     runtime_opts.admin = services;
-    runtime_opts.audit_sink = s.audit_sink_;
+    runtime_opts.audit_sink = s._audit_sink;
     s.runtime_ = std::make_shared<composition::CommandRuntime>(
         composition::build_command_runtime(config, backend, runtime_opts));
 
     s.auth_service_ = std::make_shared<AdminAuthService>(
-        *s.broker_, *s.login_limiter_, admin.login_rate_limit, admin.login_rate_window_seconds);
+        *s._broker, *s._login_limiter, admin.login_rate_limit, admin.login_rate_window_seconds);
     // Transport auth events flow into the same trail with an HMAC'd peer.
-    s.auth_service_->setAuditTrail(s.audit_sink_, config.analytics_client_hash_salt);
+    s.auth_service_->setAuditTrail(s._audit_sink, config.analytics_client_hash_salt);
 
     // The router co-owns the service, the registry (aliased onto the whole
     // runtime), the sink and the clock; the server owns the router.
     AdminRouter router = AdminRouterBuilder::buildAdminRouter(s.auth_service_,
                                                               composition::shareRegistry(s.runtime_),
                                                               admin,
-                                                              s.audit_sink_,
+                                                              s._audit_sink,
                                                               config.analytics_client_hash_salt,
-                                                              s.clock_);
+                                                              s._clock);
     s.server_ = std::make_unique<AdminHttpServer>(config, std::move(router));
     return stack;
 }
@@ -142,12 +142,12 @@ std::uint16_t AdminStack::boundPort() const
 
 PersistentAuditSink& AdminStack::auditSink()
 {
-    return *audit_sink_;
+    return *_audit_sink;
 }
 
 storage::sql::SqlAdminAuditRepository& AdminStack::auditRepository()
 {
-    return *audit_repo_;
+    return *_audit_repo;
 }
 
 AdminAuthService& AdminStack::authService()

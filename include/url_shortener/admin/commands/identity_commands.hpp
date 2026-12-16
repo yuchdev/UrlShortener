@@ -123,8 +123,7 @@ commands::CommandDescriptor makeFingerprintRelatedDescriptor(storage::IFingerpri
 commands::CommandDescriptor makeIpListDescriptor(storage::IIpAddressRepository& repo);
 
 /**
- * @brief Builds the `ip.get` command descriptor (ADR 0004 §6, Task 05.0
- * subtask 02).
+ * @brief Builds the `ip.get` command descriptor (ADR 0004 §6, Task 05.0 subtask 02).
  *
  * Admin-only, `sync`, non-mutating. Arg: `id` (surrogate). Result: an `IpView`
  * (coarse `ip_coarse` + surrogate `id`; never `ip_hash`, never a full IP). A
@@ -141,10 +140,10 @@ commands::CommandDescriptor makeIpGetDescriptor(storage::IIpAddressRepository& r
  * Admin-only, `sync`, non-mutating. Args: `id` (surrogate), `relation`
  * (`events`|`fingerprints`|`visitors`, wired as a constant per route), and
  * paging. Result: `{items:[…], offset, limit, total}` whose item shape depends
- * on the relation (events → `{occurred_at, slug, risk_level, referrer}`;
- * fingerprints → `{id, provider, confidence, last_seen_at,
- * current_risk_level}`; visitors → `{id, last_seen_at, redirect_count,
- * current_risk_level}`).
+ * on the following relation:
+ * events → `{occurred_at, slug, risk_level, referrer}`
+ * fingerprints → `{id, provider, confidence, last_seen_at, current_risk_level}`
+ * visitors → `{id, last_seen_at, redirect_count, current_risk_level}`
  * @param repo The IP-address repository; borrowed, must outlive the registry.
  * @return The `ip.related` descriptor.
  */

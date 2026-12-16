@@ -91,8 +91,7 @@ class AdminAuthEndpoints
 {
 public:
     /**
-     * @brief Takes shared ownership of the collaborators and copies the admin
-     * config.
+     * @brief Takes shared ownership of the collaborators and copies the admin config.
      * @param auth The transport-auth service; co-owned, must be non-null.
      * @param registry The one command registry (for `auth.me`); co-owned, must
      * be non-null. Pass a handle that keeps the registry's owning runtime
@@ -117,8 +116,7 @@ public:
      * and raw token are never logged.
      * @param req The incoming request.
      * @param config Server config for the response helpers.
-     * @param is_tls `true` on a TLS admin connection (sets the cookie `Secure`
-     * flag).
+     * @param is_tls `true` on a TLS admin connection (sets the cookie `Secure` flag).
      * @param peer The TCP peer, used only as a throttle-key dimension.
      * @return The login response.
      */
@@ -136,8 +134,7 @@ public:
      * @param req The incoming request.
      * @param config Server config for the response helpers.
      * @param is_tls `true` on a TLS admin connection.
-     * @param decision The authorized middleware decision (carries the raw token
-     * and the session caller's username).
+     * @param decision The authorized middleware decision (carries the raw token and the session caller's username).
      * @param peer The TCP peer, used only for the audit `source_ip_hash`
      * HMAC (Hash-based Message Authentication Code), never stored raw; never an authorization input.
      * @return A `204` response clearing the cookie.
@@ -157,8 +154,7 @@ public:
      * @param req The incoming request.
      * @param config Server config for the response helpers.
      * @param is_tls `true` on a TLS admin connection.
-     * @param decision The authorized middleware decision (carries the caller
-     * and csrf token).
+     * @param decision The authorized middleware decision (carries the caller and csrf token).
      * @return The `auth.me` response.
      */
     [[nodiscard]] http::BeastResponse me(const http::BeastRequest& req,

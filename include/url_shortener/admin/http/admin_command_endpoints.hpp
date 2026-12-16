@@ -157,8 +157,7 @@ public:
      * `GET /admin/api/v1/analytics/overview` -> `analytics.overview`,
      * `GET /admin/api/v1/url-pairs/{slug}` -> `link.get` (template object), and
      * `PATCH /admin/api/v1/url-pairs/{slug}` -> `link.update` (mutation).
-     * @param registry The one command registry (admin runtime); co-owned, must
-     * be non-null.
+     * @param registry The one command registry (admin runtime); co-owned, must be non-null.
      * @param admin The admin config; the read/mutation rate-limit/window values
      * are copied. Not retained by reference.
      * @param clock Clock the owned rate limiters use for their fixed windows;
@@ -167,8 +166,7 @@ public:
      * @param audit_sink Sink used to write the bounded `audit.read`
      * audit-of-audit row for the `GET /admin/api/v1/audit-log` route (T-198)
      * and the bounded values-free identity read-audit rows (T-174); may be
-     * null (then no audit row is written, e.g. in unit tests). Co-owned when
-     * set.
+     * null (then no audit row is written, e.g. in unit tests). Co-owned when set.
      * @param ip_hash_salt HMAC salt used to hash the peer address into the
      * `source_ip_hash` of an identity read-audit / audit-of-audit row (Task
      * 05.0, T-174). The **same** salt and the **same** mechanism
@@ -186,8 +184,7 @@ public:
                           std::string ip_hash_salt = {});
 
     /**
-     * @brief Registers a declarative list route (the later-task extension
-     * point).
+     * @brief Registers a declarative list route (the later-task extension point).
      *
      * Registration-time validation (fail-fast; a bad descriptor is a
      * programming error, so this throws at composition): a filter with an empty
@@ -224,8 +221,7 @@ public:
      * programming error, so this throws at composition): a method other than
      * `patch`/`post`, an empty `command`, an empty `path_param_arg`, a
      * `max_body_bytes` of `0`, a template `path` without exactly one `{slug}`
-     * token, or a method+path already registered on **any** route table all
-     * throw.
+     * token, or a method+path already registered on **any** route table all throw.
      * @param route The mutation route descriptor; copied into the route table.
      * @throws std::invalid_argument when @p route fails the validation above.
      */
@@ -238,8 +234,7 @@ public:
      * Registration-time validation (fail-fast; a bad descriptor is a
      * programming error): a method other than `post`, an empty `command`, a
      * `max_body_bytes` of `0`, or a method+path already registered on any route
-     * table all throw. A job route's path is always exact (the export paths
-     * carry no token).
+     * table all throw. A job route's path is always exact (the export paths carry no token).
      * @param route The job route descriptor; copied into the route table.
      * @throws std::invalid_argument when @p route fails the validation above.
      */
@@ -256,8 +251,7 @@ public:
      * bound; or when the decoded value fails `isValidSlug`
      * (`^[A-Za-z0-9][A-Za-z0-9_-]{2,63}$`). On success @p out holds the
      * decoded, validated slug and the function returns `true`. No store/command
-     * access happens here; a `false` maps to `400 invalid_request`. Reserved
-     * slugs are
+     * access happens here; a `false` maps to `400 invalid_request`. Reserved slugs are
      * **not** special-cased (only the grammar is applied).
      * @param raw The captured, still-encoded path segment (one `/`-delimited
      * segment of the request path).
@@ -292,6 +286,7 @@ public:
      * untouched on failure. Must be non-null.
      * @return `true` with @p out set when @p raw decodes to a value accepted by
      * @p kind's grammar; `false` on any rejected segment or unknown kind.
+     * TODO: [16.12.2026][Yurii] Make sure whether @p or `@p`
      */
     static bool decodeTokenSegment(std::string_view kind, std::string_view raw, std::string* out);
 
@@ -299,8 +294,7 @@ public:
      * @brief Dispatches one already-session-authorized admin request to a
      * registered list route, if any matches.
      *
-     * @param req The incoming admin request (session already validated by the
-     * middleware).
+     * @param req The incoming admin request (session already validated by the middleware).
      * @param config Server configuration threaded to the response helpers.
      * @param is_tls `true` on a TLS admin connection.
      * @param caller The session-derived caller; `control_set` is the sole
@@ -315,12 +309,13 @@ public:
      * (method + path); `std::nullopt` when no list route matches (the router
      * then continues to its next stage / terminal 404).
      */
-    std::optional<http::BeastResponse> dispatch(const http::BeastRequest& req,
-                                                const ServerConfig& config,
-                                                bool is_tls,
-                                                const commands::CallerContext& caller,
-                                                const std::string& session_id,
-                                                const std::optional<boost::asio::ip::address>& peer = {}) const;
+    [[nodiscard]] std::optional<http::BeastResponse> dispatch(
+        const http::BeastRequest& req,
+        const ServerConfig& config,
+        bool is_tls,
+        const commands::CallerContext& caller,
+        const std::string& session_id,
+        const std::optional<boost::asio::ip::address>& peer = {}) const;
 
 private:
     /**
@@ -442,12 +437,12 @@ private:
      * @return The fully-rendered response (success page, `400`/`429`/error
      * envelope).
      */
-    http::BeastResponse runAuditListRoute(const http::BeastRequest& req,
-                                          const ServerConfig& config,
-                                          bool is_tls,
-                                          const commands::CallerContext& caller,
-                                          const std::string& session_id,
-                                          const std::string& source_ip_hash) const;
+    [[nodiscard]] http::BeastResponse runAuditListRoute(const http::BeastRequest& req,
+                                                        const ServerConfig& config,
+                                                        bool is_tls,
+                                                        const commands::CallerContext& caller,
+                                                        const std::string& session_id,
+                                                        const std::string& source_ip_hash) const;
 
     /**
      * @brief Runs the `POST /admin/api/v1/exports/{kind}` job pipeline for a
@@ -473,13 +468,13 @@ private:
      * @return The fully-rendered response
      * (`202`/`400`/`403`/`429`/`503`/error).
      */
-    http::BeastResponse runJobRoute(const AdminJobRoute& route,
-                                    const http::BeastRequest& req,
-                                    const ServerConfig& config,
-                                    bool is_tls,
-                                    const commands::CallerContext& caller,
-                                    const std::string& session_id,
-                                    const std::string& source_ip_hash) const;
+    [[nodiscard]] http::BeastResponse runJobRoute(const AdminJobRoute& route,
+                                                  const http::BeastRequest& req,
+                                                  const ServerConfig& config,
+                                                  bool is_tls,
+                                                  const commands::CallerContext& caller,
+                                                  const std::string& session_id,
+                                                  const std::string& source_ip_hash) const;
 
     /**
      * @brief Runs the bespoke `GET /admin/api/v1/exports/{id}` export-result
@@ -511,13 +506,13 @@ private:
      * (empty when no peer/salt).
      * @return The fully-rendered response (`200` record / `404` / `429`).
      */
-    http::BeastResponse runExportResultRoute(const std::string& job_id,
-                                             const http::BeastRequest& req,
-                                             const ServerConfig& config,
-                                             bool is_tls,
-                                             const commands::CallerContext& caller,
-                                             const std::string& session_id,
-                                             const std::string& source_ip_hash) const;
+    [[nodiscard]] http::BeastResponse runExportResultRoute(const std::string& job_id,
+                                                           const http::BeastRequest& req,
+                                                           const ServerConfig& config,
+                                                           bool is_tls,
+                                                           const commands::CallerContext& caller,
+                                                           const std::string& session_id,
+                                                           const std::string& source_ip_hash) const;
 
     /**
      * @brief Writes the one-shot values-free completion/failure audit row (D4)
@@ -557,11 +552,11 @@ private:
      * this attempt (append failed, or a concurrent reader's append is in
      * flight), so the caller must fail closed (no body).
      */
-    bool writeTerminalExportAudit(const std::string& job_id,
-                                  const commands::scan_result& record,
-                                  const std::string& request_id,
-                                  const commands::CallerContext& caller,
-                                  const std::string& source_ip_hash) const;
+    [[nodiscard]] bool writeTerminalExportAudit(const std::string& job_id,
+                                                const commands::scan_result& record,
+                                                const std::string& request_id,
+                                                const commands::CallerContext& caller,
+                                                const std::string& source_ip_hash) const;
 
     /**
      * @brief Applies the per-session **read** rate limit for a matched read

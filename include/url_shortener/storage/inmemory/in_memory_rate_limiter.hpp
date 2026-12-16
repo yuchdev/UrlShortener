@@ -98,7 +98,7 @@ private:
         uint64_t count = 0;
 
         ///< Wall-clock time when the window resets; initialized to
-        ///< `clock_.now() + window` on the first use or after a
+        ///< `_clock.now() + window` on the first use or after a
         ///< rollover.
         std::chrono::system_clock::time_point reset_at;
     };

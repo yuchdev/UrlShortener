@@ -104,13 +104,11 @@ public:
      * @param config Runtime configuration; borrowed, must outlive the stack.
      * @param backend The active link-backend handle the command runtime's
      * lister/service borrow; must outlive the stack.
-     * @param store The opened, migrated admin auth store; co-owned, must be
-     * non-null.
+     * @param store The opened, migrated admin auth store; co-owned, must be non-null.
      * @param options Optional overrides (clock).
      * @return The ready, not-yet-listening stack.
      * @throws std::invalid_argument when @p store is null.
-     * @throws std::runtime_error (or a storage error) on an unrecoverable
-     * wiring failure.
+     * @throws std::runtime_error (or a storage error) on an unrecoverable wiring failure.
      */
     static std::unique_ptr<AdminStack> create(const ServerConfig& config,
                                               const app::LinkBackendHandle& backend,
@@ -143,7 +141,7 @@ public:
      * @brief The listener's bound port (diagnostics/tests).
      * @return The bound port after @ref run, else `0`.
      */
-    std::uint16_t boundPort() const;
+    [[nodiscard]] std::uint16_t boundPort() const;
 
     /**
      * @brief The one persistent audit sink (shared with the runtime and the
@@ -175,52 +173,52 @@ private:
     AdminStack(const ServerConfig& config, std::shared_ptr<AdminAuthStore> store);
 
     ///< Runtime configuration; borrowed for the stack's lifetime.
-    const ServerConfig& config_;
+    const ServerConfig& _config;
 
     ///< The admin auth store (SOCI session + path); co-owned with `main`.
-    std::shared_ptr<AdminAuthStore> store_;
+    std::shared_ptr<AdminAuthStore> _store;
 
     ///< The unified `admin_audit_log` trail (own connection).
-    std::shared_ptr<storage::sql::SqlAdminAuditRepository> audit_repo_;
+    std::shared_ptr<storage::sql::SqlAdminAuditRepository> _audit_repo;
 
-    ///< The one persistent audit sink over @ref audit_repo_.
-    std::shared_ptr<PersistentAuditSink> audit_sink_;
+    ///< The one persistent audit sink over @ref _audit_repo.
+    std::shared_ptr<PersistentAuditSink> _audit_sink;
 
     ///< Credential/session/auth-audit repositories over the store session.
-    std::unique_ptr<UserCredentialsRepository> users_;
-    std::unique_ptr<AuthSessionRepository> sessions_;
-    std::unique_ptr<AuthAuditLogRepository> auth_audit_;
+    std::unique_ptr<UserCredentialsRepository> _users;
+    std::unique_ptr<AuthSessionRepository> _sessions;
+    std::unique_ptr<AuthAuditLogRepository> _auth_audit;
 
     ///< Password hashing and token minting primitives the broker borrows.
-    PasswordHasher hasher_;
-    TokenGenerator token_generator_;
+    PasswordHasher _hasher;
+    TokenGenerator _token_generator;
 
     ///< The credential/session broker.
-    std::unique_ptr<AuthBrokerService> broker_;
+    std::unique_ptr<AuthBrokerService> _broker;
 
     ///< The stack's one clock; declared before every throttle that borrows it.
-    std::shared_ptr<const IClock> clock_;
+    std::shared_ptr<const IClock> _clock;
 
     ///< Login throttle the auth service borrows.
-    std::unique_ptr<IRateLimiter> login_limiter_;
+    std::unique_ptr<IRateLimiter> _login_limiter;
 
     ///< Admin-analytics and identity read repositories (own connections).
-    std::unique_ptr<storage::sql::SqlAdminAnalyticsRepository> analytics_repo_;
-    std::unique_ptr<storage::sql::SqlVisitorProfileRepository> visitor_repo_;
-    std::unique_ptr<storage::sql::SqlFingerprintRepository> fingerprint_repo_;
-    std::unique_ptr<storage::sql::SqlIpAddressRepository> ip_repo_;
+    std::unique_ptr<storage::sql::SqlAdminAnalyticsRepository> _analytics_repo;
+    std::unique_ptr<storage::sql::SqlVisitorProfileRepository> _visitor_repo;
+    std::unique_ptr<storage::sql::SqlFingerprintRepository> _fingerprint_repo;
+    std::unique_ptr<storage::sql::SqlIpAddressRepository> _ip_repo;
 
     ///< Console-user lifecycle service backing `user.*`.
-    std::unique_ptr<UserManagementService> user_mgmt_;
+    std::unique_ptr<UserManagementService> _user_mgmt;
 
     ///< The admin command runtime (registry + handler dependencies).
-    std::shared_ptr<composition::CommandRuntime> runtime_;
+    std::shared_ptr<composition::CommandRuntime> _runtime;
 
     ///< The transport-auth service; shared with the router.
-    std::shared_ptr<AdminAuthService> auth_service_;
+    std::shared_ptr<AdminAuthService> _auth_service;
 
     ///< The admin listener (owns the router). Declared last: destroyed first.
-    std::unique_ptr<AdminHttpServer> server_;
+    std::unique_ptr<AdminHttpServer> _server;
 };
 
 }  // namespace admin
