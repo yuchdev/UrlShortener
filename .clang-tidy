@@ -6,15 +6,18 @@
 # misc-non-private-member-variables-in-classes: the options don't do anything
 # modernize-use-trailing-return-type: the coding standard prefers leading return
 # types and allows trailing ones only where the leading form is illegible
-# google-build-using-namespace: using-directives are allowed in .cpp files and
-# function scope; namespace-scope using in headers is still caught by
-# google-global-names-in-headers
+# google-build-using-namespace: a using-directive for the paired header's
+# namespace is allowed in .cpp files; the narrower rule is checked by the
+# plugin's urlshortener-using-namespace-paired-header, and namespace-scope
+# using in headers by google-global-names-in-headers
 # llvm-prefer-static-over-anonymous-namespace: the coding standard allows an
 # unnamed namespace (or static) for internal linkage
 # modernize-pass-by-value: const& constructor parameters copied into members
 # are kept; switching them to by-value + std::move is not required
 # bugprone-easily-swappable-parameters: adjacent parameters of similar type
 # (e.g. two std::string or two ints) are common and legitimate in this API
+# readability-trailing-comma (recent clang-tidy, e.g. CLion's bundled one): a
+# trailing comma after the last enumerator or initializer is optional
 # urlshortener-*: project checks from the plugin in tools/clang_tidy_plugin/,
 # enabled by "*" when clang-tidy runs through tools/clang_tidy.sh (which passes
 # --load). Without the plugin they are simply absent.
@@ -31,7 +34,8 @@ Checks: "*,\
   -google-build-using-namespace,\
   -llvm-prefer-static-over-anonymous-namespace,\
   -modernize-pass-by-value,\
-  -bugprone-easily-swappable-parameters"
+  -bugprone-easily-swappable-parameters,\
+  -readability-trailing-comma"
 WarningsAsErrors: ''
 # -Wmissing-prototypes: with `using namespace X;` in a .cpp file, an unqualified
 # free-function definition silently defines a new global function instead of
@@ -68,6 +72,14 @@ CheckOptions:
     value: 'true'
   - key: 'readability-inconsistent-declaration-parameter-name.Strict'
     value: 'true'
+  # Parameter names of any length are allowed (`ok`, `id`, `n`); 0 turns the
+  # parameter part of readability-identifier-length off.
+  - key: 'readability-identifier-length.MinimumParameterNameLength'
+    value: '0'
+  # Local and global variable names of any length are allowed (`to`, `it`);
+  # 0 turns the variable part of readability-identifier-length off.
+  - key: 'readability-identifier-length.MinimumVariableNameLength'
+    value: '0'
   - key: 'readability-qualified-auto.AddConstToQualified'
     value: 'true'
   - key: 'readability-redundant-access-specifiers.CheckFirstDeclaration'

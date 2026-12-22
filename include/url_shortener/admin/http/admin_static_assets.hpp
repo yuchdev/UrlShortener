@@ -15,7 +15,7 @@ namespace url_shortener::admin
  * `GET`/`HEAD` only. The sub-path below `/admin` is percent-decoded exactly
  * once (any remaining `%` is then refused, defeating double-encoded traversal),
  * rejected if it contains a `..` segment, a NUL, a backslash, or a dotfile
- * component, canonicalised with `weakly_canonical`, and re-confined to the
+ * component, made canonical with `weakly_canonical`, and re-confined to the
  * assets root *after* resolution (defeating in-root symlink escape). A resolved
  * path outside the root, or any dotfile, is `404`. Content types come from a
  * fixed extension allowlist (never sniffed). A non-asset, non-API `GET`

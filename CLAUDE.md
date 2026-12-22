@@ -148,6 +148,7 @@ Admin commands (`auth.me`, `analytics.*`, `visitor.*`, `fingerprint.*`, `ip.*`, 
 
 - **C++17 only** - do not use C++20 features.
 - **Naming** (enforced by `.clang-tidy`, per `docs/dev/cpp_coding_standard.md`; every `.clang-tidy`/`.clang-format` setting is explained in `docs/dev/clang_tooling.md`, kept in sync by `docs__07_clang_tooling_doc_matches_configs`): variables and namespaces `snake_case`; functions and methods `camelCase`; classes/structs/enums `PascalCase`; static/global/class constants (`const` or `constexpr`) `snake_case` with a `k_` or `c_` prefix (`k_max_entries`; local `constexpr` is plain `snake_case`); global variables `gPascalCase`; enum values `snake_case`; private/protected and const members `_snake_case`; public struct fields plain `snake_case`; function parameters `snake_case`; template parameters `PascalCase`; macros `UPPER_CASE`. Legacy code predating this (e.g. `m_` members, `lower_case` functions) is migrated as it is touched.
+- **Namespaces** (`docs/dev/cpp_coding_standard.md`, "Namespaces"; warned by the plugin run through `tools/clang_tidy.sh` and `modernize-concat-nested-namespaces`): named `namespace` blocks only in `.hpp`, written C++17-nested (`namespace url_shortener::admin`); in `.cpp` no named namespace blocks (unnamed ones are fine), `using namespace X;` only for namespaces declared in the paired header (same file stem), names from every other namespace via using-declarations (`using std::vector;`), methods class-qualified and free functions fully qualified.
 - **Formatting** (enforced by `.clang-format`): 4-space indent, 120 columns, no namespace indentation, braces always (even single-line bodies); opening brace on the same line for `if`/`for`/`while`/`switch`/`do`, on its own line for function/class/struct/enum/namespace definitions; includes grouped related header → C system → C++ standard → other libraries → project.
 - **Doxygen completeness:** every class/struct/interface, method/function, enum/enumerator, template parameter, and non-obvious struct field carries a complete Doxygen comment - not just a `@brief` that restates the name, but `@param`/`@return` (including every failure case for the `bool`+`*error`-out-param convention below) and the lifetime contract for any reference/pointer-capturing constructor. See `.claude/skills/doxygen-documentation/SKILL.md` for templates and worked examples; `cpp-code-documenter` runs dedicated backfill passes on legacy modules.
 - **JSON parsing:** manual string-scanning helpers in `core/utils.hpp` (`extractJsonStringField`, `extractJsonBoolField`, etc.) - no JSON library dependency. Use these, don't add a new JSON library. The command layer's JSON tokenizer is `commands/json_scan.hpp`; use it there.
@@ -166,6 +167,7 @@ This repo defines specialized subagents in `.claude/agents/` for a design → im
 
 - **app-architect** - design decisions, ADRs, interface contracts (does not write code).
 - **cpp-expert** - all implementation in `src/`, `include/`, `tests/`. For command/descriptor work, read `docs/commands/README.md` and `docs/commands/adding-a-transport.md` first.
+- **cpp-code-styler** - scoped, behavior-preserving C++ style refactors using `.clang-format`, `.clang-tidy`, the coding standard, and reviewed Clang/CLion fixes.
 - **testing-expert** - test generation and coverage analysis; add conformance corpus cases before handler tests. **test-documenter** - Boost.Test Scenario/Boundaries doc comments on existing tests.
 - **cpp-code-documenter** - brings existing C++ entity declarations up to full Doxygen completeness (parameters, return/error semantics, ownership/thread-safety) on a legacy module or dedicated backfill pass; not a substitute for `cpp-expert` writing docs on new code as it's authored.
 - **feature-reviewer** + **security-auditor** - review gate before merge (run together via the `/pr-review` skill).
@@ -185,3 +187,4 @@ Useful skills:
 * `/doc-registry`
 * `/link-check`
 * `/secret-scan`
+* `/cpp-coding-style`

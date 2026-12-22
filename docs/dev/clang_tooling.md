@@ -21,6 +21,7 @@ This document explains every setting in the repository's [`.clang-format`](../..
   - [Checks](#checks)
   - [Check options](#check-options)
   - [How identifier naming resolves](#how-identifier-naming-resolves)
+  - [Namespace rules](#namespace-rules)
 - [Project clang-tidy plugin](#project-clang-tidy-plugin)
 - [Rules not enforced by tooling](#rules-not-enforced-by-tooling)
 
@@ -29,7 +30,7 @@ This document explains every setting in the repository's [`.clang-format`](../..
 | Tool | Version | Notes |
 |---|---|---|
 | `clang-format` | 17 | `clang-format-mp-17` on MacPorts. Older versions reject `InsertBraces` (added in 15). |
-| `clang-tidy` | 17 | Run through [`tools/clang_tidy.sh`](../../tools/clang_tidy.sh) to load the project plugin. |
+| `clang-tidy` | 17 | Run through [`tools/clang_tidy.sh`](../../tools/clang_tidy.sh) to load the project plugin. IDEs may bundle a newer clang-tidy (CLion does) with checks 17 lacks; `.clang-tidy` disables those by name where needed (e.g. `-readability-trailing-comma`), and 17 ignores names it does not know. |
 | clang-tidy plugin | built against the same LLVM as `clang-tidy` | [`tools/clang_tidy_plugin/`](../../tools/clang_tidy_plugin/); see [Project clang-tidy plugin](#project-clang-tidy-plugin). |
 
 ## clang-format
@@ -241,10 +242,11 @@ and a later positive entry re-enables a check inside a disabled group.
 | `-llvmlibc-*` | Disables LLVM libc implementation rules. | Not relevant |
 | `-misc-non-private-member-variables-in-classes` | Disables: public data members in classes. | Its options do not work; passive structs have public fields by design |
 | `-modernize-use-trailing-return-type` | Disables: every function must use `auto f() -> T`. | C++ Coding Standard, Functions (leading return type preferred) |
-| `-google-build-using-namespace` | Disables: every `using namespace` is reported. | C++ Coding Standard, Namespaces (using-directives allowed in `.cpp`) |
+| `-google-build-using-namespace` | Disables: every `using namespace` is reported. | C++ Coding Standard, Namespaces, rule 4: a using-directive for the paired header's namespace is allowed in `.cpp`; the narrower rule is checked by `urlshortener-using-namespace-paired-header` |
 | `-llvm-prefer-static-over-anonymous-namespace` | Disables: anonymous namespaces reported in favour of `static`. | C++ Coding Standard, Namespaces (unnamed namespace allowed) |
 | `-modernize-pass-by-value` | Disables: a `const T&` constructor parameter copied into a member must become a by-value parameter with `std::move` (e.g. `AdminAuthEndpoints(…, const AdminConfig& admin) : _admin(admin)`). | `const&` parameters are the project convention; the by-value + `std::move` rewrite is optional, not required |
 | `-bugprone-easily-swappable-parameters` | Disables: "N adjacent parameters of similar type are easily swapped by mistake" for functions with neighbouring parameters of the same or convertible types (e.g. `(const std::string& username, const std::string& password)`). | Such signatures are common and legitimate here; wrapping each in a strong type or reordering is not required |
+| `-readability-trailing-comma` | Disables: "enum should have a trailing comma" (and the initializer-list form), which requires a trailing comma after the last item of a multi-line enum or braced list and removes it on one line. The check exists only in recent clang-tidy releases (2026, e.g. CLion's bundled clang-tidy); older versions such as 17 ignore the entry. | A trailing comma is optional: the author decides |
 
 ### Check options
 
@@ -266,6 +268,8 @@ Every `CheckOptions` entry. Options not listed use the clang-tidy default.
 | `readability-else-after-return.WarnOnUnfixable` | `true` | Reports `else` after `return` even when no automatic fix is possible. | Reduce nesting |
 | `readability-else-after-return.WarnOnConditionVariables` | `true` | Also reports when the `if` declares a condition variable. | Reduce nesting |
 | `readability-inconsistent-declaration-parameter-name.Strict` | `true` | Strict mode: parameter-name mismatches between declarations and the definition are reported in cases the default mode tolerates. | Doxygen `@param` stays correct |
+| `readability-identifier-length.MinimumParameterNameLength` | `0` | No minimum length for parameter names: the "Parameter name 'ok' is too short, expected at least 3 characters" warning is off (the default minimum is 3, with only `n` exempt). Loop-counter and exception-variable lengths keep their defaults. | Short parameter names such as `ok`, `id`, `os` are clear in context; a length floor adds noise, not readability |
+| `readability-identifier-length.MinimumVariableNameLength` | `0` | No minimum length for variable names: the "Variable name 'to' is too short, expected at least 3 characters" warning is off (the default minimum is 3). Loop counters still need 2 characters (`i`/`j`/`k`/`_` exempt) and caught exceptions 2 (`e` exempt). | Short local names such as `to`, `it`, `ec` are clear in a small scope; a length floor adds noise, not readability |
 | `readability-qualified-auto.AddConstToQualified` | `true` | `auto*` to a const object is fixed to `const auto*`. | C++ Coding Standard, Const Correctness |
 | `readability-redundant-access-specifiers.CheckFirstDeclaration` | `true` | Also reports a redundant *first* access specifier, e.g. `private:` at the top of a `class` (off by default). | Clean class layout |
 | `readability-uppercase-literal-suffix.NewSuffixes` | `L;LL;U;UL;ULL;f` | Allowed literal suffixes: uppercase `L`/`LL`/`U`/`UL`/`ULL`, lowercase `f`. | C++ Coding Standard, Variables (`0L`, `0U`, `0ULL`, `0.0f`) |
@@ -350,6 +354,23 @@ Every `CheckOptions` entry. Options not listed use the clang-tidy default.
 - **Parameters** resolve to `ConstantParameter`, `ConstantPointerParameter`, `PointerParameter`,
   `ParameterPack` or `Parameter` depending on the declaration, so each one is set. `const std::string& s`
   is a `Parameter` (the reference itself is not const-qualified).
+- **Parameter and variable length** is not limited: `readability-identifier-length.MinimumParameterNameLength`
+  and `MinimumVariableNameLength` are `0`, so `ok`, `id` or `to` passes. Loop counters and caught exception
+  variables keep that check's defaults: at least 2 characters, with `i`/`j`/`k`/`_` and `e` exempt.
+
+### Namespace rules
+
+How the four namespace rules of the [C++ Coding Standard, Namespaces](cpp_coding_standard.md#namespaces)
+are checked. All of them are warnings (`WarningsAsErrors: ''`). Rules 1, 3 and 4 need the project plugin
+(see [Project clang-tidy plugin](#project-clang-tidy-plugin)).
+
+| Rule | Enforced by | Reported |
+|---|---|---|
+| 1. Named `namespace X { }` blocks only in `*.hpp` | `urlshortener-prefer-using-namespace` (plugin) | Every outermost named namespace block in a `.cpp` file, once per block. Not reported: unnamed namespaces, `std` (option `IgnoredNamespaces`). |
+| 2. C++17 nested namespace definitions (`namespace a::b { }`) | `modernize-concat-nested-namespaces` (enabled by `*`) | `namespace a { namespace b { } }` in any file; the fix-it rewrites it to `namespace a::b { }`. |
+| 3. In `.cpp`, names from other namespaces via using-declarations (`using std::vector;`) | `urlshortener-using-namespace-paired-header` (plugin) | The forbidden alternative: a using-directive for such a namespace. Qualified names written in the code body are checked in review. |
+| 4. In `.cpp`, using-directives only for namespaces of the paired header | `urlshortener-using-namespace-paired-header` (plugin) | A `using namespace X;` (any scope) where no header with the `.cpp` file's stem declares `X`. |
+| Free functions defined with qualified names under `using namespace X;` | `-Wmissing-prototypes` (`ExtraArgs`) | An unqualified definition that silently creates `::f` instead of `X::f`. |
 
 ## Project clang-tidy plugin
 
@@ -361,8 +382,9 @@ then enables the plugin checks. Without the plugin they are simply absent and no
 <!-- table:clang-tidy-plugin -->
 | Check | Option | Default | Effect | Reason |
 |---|---|---|---|---|
-| `urlshortener-prefer-using-namespace` | - | - | Warns when a named, non-inline `namespace … { }` block in a `.cpp` file directly contains a function or method definition. Not reported: anonymous namespaces, namespaces containing only declarations, headers (the translation unit's main file is `.h`/`.hpp`/`.hh`/`.hxx`). Silence a block kept on purpose with `// NOLINT(urlshortener-prefer-using-namespace)` on the `namespace` line. | C++ Coding Standard, Namespaces ("prefer" `using namespace X;` in `.cpp`: the tool warns, the developer decides) |
+| `urlshortener-prefer-using-namespace` | - | - | Warns on every outermost named `namespace … { }` block in a `.cpp` file, including inline namespaces, once per block; `namespace a::b { }` is reported as `a::b`. Not reported: unnamed namespaces, namespaces in `IgnoredNamespaces`, headers (the translation unit's main file is `.h`/`.hpp`/`.hh`/`.hxx`). | C++ Coding Standard, Namespaces, rule 1 (namespace blocks only in headers) |
 | `urlshortener-prefer-using-namespace` | `IgnoredNamespaces` | `std` | Semicolon-separated outermost namespaces never reported. | Explicit specializations such as `std::hash<T>` must be written inside `namespace std` |
+| `urlshortener-using-namespace-paired-header` | - | - | Warns on a using-directive in a `.cpp` file, at any scope, whose namespace is not declared in the paired header. The paired header is any header with the same file stem (`admin_routes.cpp` → `admin_routes.hpp`). A namespace counts as declared when one of its declarations is in that header, so `namespace a::b { }` declares `a` and `a::b`. A `.cpp` file without a paired header (`main.cpp`, tests) may use no using-directive. Implicit directives for unnamed namespaces are ignored. | C++ Coding Standard, Namespaces, rules 3 and 4 (using-declarations for other namespaces; using-directives only for the paired header) |
 
 **Build** (once per machine, and again after a clang-tidy/LLVM upgrade; the plugin only loads into the
 clang-tidy of the LLVM version it was built against):
@@ -392,5 +414,6 @@ These rules of the standard have no clang-format/clang-tidy equivalent and are c
 | Function names start with a verb, class names with a noun | Semantic |
 | `snake_case` file names | Not an identifier; the repo uses `.hpp` |
 | No `using` declaration/directive inside a `namespace` block in a header | `google-global-names-in-headers` only covers global scope |
+| In `.cpp`, names from other namespaces come in by using-declarations rather than qualified names in the code body (Namespaces, rule 3) | A check would have to flag every qualified name; only the using-directive half is checked by the plugin |
 | No `#include <iostream>` in library code | No check |
 | `TODO [{username} - {date} - {ticket}]` format | No check (`google-readability-todo` is disabled because its format differs) |

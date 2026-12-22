@@ -31,8 +31,8 @@ namespace admin
  * @par Closed ArgSpec
  * `from?`/`to?` (UTC epoch seconds, each capped at 4,000,000,000; the handler
  * rejects a `from > to` or an over-366-day span via the route), `user?`/
- * `action?`/`result?`/`target_type?`/`target_id?` (exact-match strings, byte-
- * capped at 128, control-stripped at write time), and paging
+ * `action?`/`result?`/`target_type?`/`target_id?` (exact-match strings, byte-capped
+ * at 128, control-stripped at write time), and paging
  * (`offset?`/`limit?`, `limit` capped at 500). Ordering is fixed newest-first;
  * there is no client-chosen sort.
  *
@@ -42,8 +42,8 @@ namespace admin
  * NAMES parsed from `metadata_json.fields`; absent/malformed metadata yields an
  * empty array, never the raw JSON), and `source_present` (boolean). The
  * `source_ip_hash` VALUE is **never** returned, truncated or otherwise (T-193);
- * absent optional values are omitted (never `null`); every string is JSON-
- * escaped and additionally output-capped as defense in depth (values were
+ * absent optional values are omitted (never `null`); every string is JSON-escaped
+ * and additionally output-capped as defense in depth (values were
  * already sanitized/capped at write time). The result envelope is
  * `{"items":[AuditView...],"total":N}`.
  *

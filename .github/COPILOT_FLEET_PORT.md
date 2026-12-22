@@ -36,7 +36,7 @@ Verified against the installed CLI package (`copilot 1.0.70`,
 `…/pkg/win32-x64/1.0.70/`): builtin `definitions/*.agent.yaml`, the
 `builtin-skills/*/SKILL.md`, and the hook config parser/schema in `app.js`.
 
-## Agents - 11 ported
+## Agents - 12 ported
 
 `.claude/agents/<name>.md` → `.github/agents/<name>.agent.md`
 
@@ -63,12 +63,12 @@ Tool-name map (Claude → Copilot):
 | `Write`     | `create`       | `TodoWrite`| *(dropped - Copilot has no equivalent tool; it uses native session todos)* |
 
 Agents ported: `agent-orchestrator`, `app-architect`, `background-reviewer`,
-`cpp-expert`, `docs-updater`, `docs-writer`, `feature-reviewer`,
+`cpp-code-styler`, `cpp-expert`, `docs-updater`, `docs-writer`, `feature-reviewer`,
 `security-auditor`, `subtask-verifier`, `test-documenter`, `testing-expert`.
 (`incident-analyst` from the reference project was already dropped in the C++
 migration and has no source file.)
 
-## Skills - 9 ported (+ 4 reference docs)
+## Skills - 10 ported (+ 4 reference docs)
 
 `.claude/skills/<name>/SKILL.md` → `.github/skills/<name>/SKILL.md`
 
@@ -80,7 +80,7 @@ migration and has no source file.)
 | *(none)*                    | `user-invocable: true` | **added** (Copilot marks user-callable skills)    |
 
 `references/` subdirectories are copied verbatim (with `.claude/`→`.github/`
-path rewrites). Skills ported: `adr-write`, `doc-registry`, `doc-xref`,
+path rewrites). Skills ported: `adr-write`, `cpp-coding-style`, `doc-registry`, `doc-xref`,
 `document-tests`, `link-check`, `pr-review`, `secret-scan`, `test-gap`,
 `verify-subtask`.
 

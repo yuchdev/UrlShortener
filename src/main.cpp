@@ -2,8 +2,9 @@
  * @file main.cpp
  * @brief Application entry point for url_shortener service.
  */
-#include <chrono>
 #include <cstdlib>
+
+#include <chrono>
 #include <filesystem>
 #include <functional>
 #include <iostream>
@@ -14,12 +15,10 @@
 #include <vector>
 
 #include <boost/asio.hpp>
-#include <soci/soci.h>
 #include <soci/sqlite3/soci-sqlite3.h>
 #include <url_shortener/admin/core/admin_stack.hpp>
 #include <url_shortener/admin/http/admin_router_builder.hpp>
 #include <url_shortener/admin/service/admin_audit_retention_job.hpp>
-#include <url_shortener/admin/service/admin_auth_service.hpp>
 #include <url_shortener/admin/service/admin_auth_store.hpp>
 #include <url_shortener/admin/service/identity_retention_job.hpp>
 #include <url_shortener/admin/service/persistent_audit_sink.hpp>
@@ -105,11 +104,12 @@ constexpr std::string_view uri_filename = "uri.txt";
 int main(int argc, char* argv[])
 {
     try {
-        CliParser cli;
         ParseResult parsed;
         try {
+            constexpr CliParser cli;
             parsed = cli.parse(argc, argv);
-        } catch (const std::exception& e) {
+        }
+        catch (const std::exception& e) {
             // Exception boundary for a malformed CLI invocation (user ruling):
             // a usage error must never reach the FATAL `unhandled_exception`
             // handler below. CliParser classifies every command-line usage
@@ -136,13 +136,11 @@ int main(int argc, char* argv[])
             // genuinely unexpected failure) is rethrown to the FATAL path below
             // (exit 1), so server-mode startup failures keep today's behavior.
             if (argc >= 2 && std::string(argv[1]) == "cmd") {
-                std::cerr << "cmd failed: invalid_request: " << e.what()
-                          << '\n';
+                std::cerr << "cmd failed: invalid_request: " << e.what() << '\n';
                 return 2;
             }
             if (dynamic_cast<const UsageError*>(&e) != nullptr) {
-                std::cerr << "error: " << e.what() << '\n'
-                          << "Try 'url_shortener --help' for usage.\n";
+                std::cerr << "error: " << e.what() << '\n' << "Try 'url_shortener --help' for usage.\n";
                 return 2;
             }
             throw;
@@ -160,8 +158,7 @@ int main(int argc, char* argv[])
         // backend. It resolves the SAME admin auth store the server uses, from
         // --admin-data-dir (threat model R16/R17).
         if (parsed.admin_create_first_admin.has_value()) {
-            return url_shortener::cli::RunAdminCreateFirstAdmin(
-                *parsed.admin_create_first_admin, parsed.config);
+            return url_shortener::cli::RunAdminCreateFirstAdmin(*parsed.admin_create_first_admin, parsed.config);
         }
 
         // Storage backend, installed at the one point correct for every mode:
@@ -178,10 +175,7 @@ int main(int argc, char* argv[])
         // above).
         struct link_backend_cleanup
         {
-            ~link_backend_cleanup()
-            {
-                url_shortener::app::LinkBackend::shutdown();
-            }
+            ~link_backend_cleanup() { url_shortener::app::LinkBackend::shutdown(); }
         } backend_cleanup;
         // RAII cleanup for the process-wide command runtime. Declared AFTER
         // backend_cleanup so it destructs FIRST: the runtime's link service
@@ -192,27 +186,24 @@ int main(int argc, char* argv[])
         // no-op when nothing was installed.
         struct process_runtime_cleanup
         {
-            ~process_runtime_cleanup()
-            {
-                url_shortener::composition::reset_process_command_runtime();
-            }
+            ~process_runtime_cleanup() { url_shortener::composition::reset_process_command_runtime(); }
         } runtime_cleanup;
         try {
             backend = url_shortener::app::InitLinkBackend(parsed.config);
-        } catch (const std::runtime_error& e) {
+        }
+        catch (const std::runtime_error& e) {
             // e.what() is a fixed, value-free message: never a DSN, a path, or
             // raw yaml-cpp output (sanitized in InitLinkBackend, subtask 11).
             std::cerr << e.what() << '\n';
-            return url_shortener::cli::ExitCodeForAppError(
-                url_shortener::app::AppErrorCode::storage_failure);
-        } catch (const std::exception&) {
+            return url_shortener::cli::ExitCodeForAppError(url_shortener::app::AppErrorCode::storage_failure);
+        }
+        catch (const std::exception&) {
             // Any other bootstrap failure (e.g. std::logic_error from a
             // malformed redis_address port) still maps to the storage exit
             // code; its what() is not known to be value-free, so print a
             // fixed message instead.
             std::cerr << "storage backend unavailable\n";
-            return url_shortener::cli::ExitCodeForAppError(
-                url_shortener::app::AppErrorCode::storage_failure);
+            return url_shortener::cli::ExitCodeForAppError(url_shortener::app::AppErrorCode::storage_failure);
         }
 
 #if URLSHORTENER_WITH_TUI
@@ -223,9 +214,7 @@ int main(int argc, char* argv[])
         // job runner's `job_runner_shutdown` teardown log, which would
         // otherwise reach the still-default stderr log sink (BUG-3, 06.0/20
         // smoke). run_tui repeats this check as defense in depth.
-        if (parsed.tui.has_value()
-            && !url_shortener::tui::tui_stdio_is_interactive())
-        {
+        if (parsed.tui.has_value() && !url_shortener::tui::tui_stdio_is_interactive()) {
             std::cerr << "tui: refusing to start without an interactive "
                          "terminal\n";
             return 2;
@@ -250,8 +239,8 @@ int main(int argc, char* argv[])
         // Invariant: a one-shot invocation (`link <verb>`, `cmd <name>` or
         // `serve-stdio`) short-circuits below and never constructs an
         // HttpServer.
-        const bool one_shot_mode = parsed.command.has_value()
-            || parsed.cmd.has_value() || parsed.serve_stdio.has_value();
+        const bool one_shot_mode =
+            parsed.command.has_value() || parsed.cmd.has_value() || parsed.serve_stdio.has_value();
 
         // File-path capability on the INSTALLED runtime (threat model T-95,
         // default-deny): only the one-shot CLI modes that execute file-naming
@@ -262,16 +251,14 @@ int main(int argc, char* argv[])
         // policy (05.0/17) and never uses this installed one, so it is
         // deliberately excluded here; allow_paths == true still implies the
         // process never builds HttpServer.
-        const bool installed_runtime_file_ops =
-            parsed.command.has_value() || parsed.cmd.has_value();
+        const bool installed_runtime_file_ops = parsed.command.has_value() || parsed.cmd.has_value();
         url_shortener::composition::CommandRuntimeOptions runtime_options;
         if (installed_runtime_file_ops) {
             runtime_options.file_paths.allow_paths = true;
         }
         url_shortener::composition::install_process_command_runtime(
             std::make_shared<url_shortener::composition::CommandRuntime>(
-                url_shortener::composition::build_command_runtime(
-                    parsed.config, backend, runtime_options)));
+                url_shortener::composition::build_command_runtime(parsed.config, backend, runtime_options)));
 
         // Latch "serving" before any request-handling thread can exist (before
         // CLI dispatch and before HttpServer is constructed), so install()/
@@ -283,8 +270,7 @@ int main(int argc, char* argv[])
         // before any io_context/HttpServer is constructed and before uri.txt is
         // loaded, so CLI mode never starts the server (plan.md C4/C5).
         if (parsed.command.has_value()) {
-            const int rc = url_shortener::cli::DispatchLinkCommand(
-                *parsed.command, parsed.config);
+            const int rc = url_shortener::cli::DispatchLinkCommand(*parsed.command, parsed.config);
             backend.flush();  // shutdown-only; no-op on the default path.
             return rc;
         }
@@ -293,8 +279,7 @@ int main(int argc, char* argv[])
         // same way, running through the shared command registry as the local
         // operator and never constructing an HttpServer (subtask 13; C4/C5).
         if (parsed.cmd.has_value()) {
-            const int rc = url_shortener::cli::DispatchCmdCommand(
-                *parsed.cmd, parsed.config);
+            const int rc = url_shortener::cli::DispatchCmdCommand(*parsed.cmd, parsed.config);
             backend.flush();  // shutdown-only; no-op on the default path.
             return rc;
         }
@@ -307,8 +292,7 @@ int main(int argc, char* argv[])
             // Pass the ACTIVE backend handle so serve-stdio's runtime lister
             // reads the configured repository `main` installed (no split store
             // under --storage-config; 05.0/17).
-            const int rc = url_shortener::cli::RunServeStdio(
-                parsed.config, *parsed.serve_stdio, backend);
+            const int rc = url_shortener::cli::RunServeStdio(parsed.config, *parsed.serve_stdio, backend);
             backend.flush();  // shutdown-only; no-op on the default path.
             return rc;
         }
@@ -322,8 +306,7 @@ int main(int argc, char* argv[])
         // compiled out the word still parses and fails with a clear message.
         if (parsed.tui.has_value()) {
 #if URLSHORTENER_WITH_TUI
-            const int rc = url_shortener::tui::run_tui(
-                *parsed.tui, parsed.config, backend);
+            const int rc = url_shortener::tui::run_tui(*parsed.tui, parsed.config, backend);
             backend.flush();  // shutdown-only; no-op on the default path.
             return rc;
 #else
@@ -339,15 +322,11 @@ int main(int argc, char* argv[])
         // with an audit/log sink that silently discards or misroutes output.
         // The diagnostic is value-free (it never contains a configured path).
         std::string log_init_error;
-        if (!url_shortener::observability::LoggerFactory::Initialize(
-                {}, &log_init_error))
-        {
-            std::cerr << "fatal: logging initialization failed: "
-                      << log_init_error << '\n';
+        if (!url_shortener::observability::LoggerFactory::Initialize({}, &log_init_error)) {
+            std::cerr << "fatal: logging initialization failed: " << log_init_error << '\n';
             return 1;
         }
-        auto logger =
-            url_shortener::observability::LoggerFactory::Component("main");
+        auto logger = url_shortener::observability::LoggerFactory::Component("main");
         logger.info("startup_begin");
         if (backend.active()) {
             logger.info("storage_backend", {{"summary", backend.summary()}});
@@ -359,11 +338,8 @@ int main(int argc, char* argv[])
         // deployments should keep role user (threat model T-64/T-65).
         {
             const std::vector<url_shortener::observability::LogField> fields = {
-                {"enabled", config.command_api_enabled ? "true" : "false"},
-                {"role", config.command_api_role}};
-            if (config.command_api_enabled
-                && config.command_api_role == "admin")
-            {
+                {"enabled", config.command_api_enabled ? "true" : "false"}, {"role", config.command_api_role}};
+            if (config.command_api_enabled && config.command_api_role == "admin") {
                 logger.warn(
                     "command_api: admin role grants admin to loopback "
                     "peers only; behind a same-host reverse proxy every "
@@ -404,12 +380,10 @@ int main(int argc, char* argv[])
         // borrows is torn down.
         std::unique_ptr<soci::session> admin_retention_auth_session;
         std::unique_ptr<AuthAuditLogRepository> admin_retention_auth_log;
-        std::unique_ptr<admin::AdminAuditRetentionJob>
-            admin_audit_retention_job;
+        std::unique_ptr<admin::AdminAuditRetentionJob> admin_audit_retention_job;
         // Declared after the sink/runtime it borrows so its thread is joined
         // (destructor) before the sink is destroyed (Task 05.0, T-179).
-        std::unique_ptr<admin::IdentityRetentionJob>
-            admin_identity_retention_job;
+        std::unique_ptr<admin::IdentityRetentionJob> admin_identity_retention_job;
 
         // ---- Public tracking ingest write pipeline (Task 06.0 subtask 06)
         // ---- Declared here (outer scope) so the whole pipeline destructs in
@@ -424,13 +398,10 @@ int main(int argc, char* argv[])
         fingerprint::FingerprintNormalizer tracking_normalizer;
         std::unique_ptr<analytics::IdentityHasher> tracking_hasher;
         std::unique_ptr<fingerprint::SuspicionAnalyzer> tracking_analyzer;
-        std::unique_ptr<storage::sql::SqlVisitorProfileRepository>
-            tracking_visitor_repo;
-        std::unique_ptr<storage::sql::SqlFingerprintRepository>
-            tracking_fingerprint_repo;
+        std::unique_ptr<storage::sql::SqlVisitorProfileRepository> tracking_visitor_repo;
+        std::unique_ptr<storage::sql::SqlFingerprintRepository> tracking_fingerprint_repo;
         std::unique_ptr<storage::sql::SqlIpAddressRepository> tracking_ip_repo;
-        std::unique_ptr<storage::sql::SqlTrackingEventRepository>
-            tracking_event_repo;
+        std::unique_ptr<storage::sql::SqlTrackingEventRepository> tracking_event_repo;
         std::unique_ptr<tracking::BoundedTrackingQueue> tracking_queue;
         std::unique_ptr<tracking::TrackingIngestWorker> tracking_worker;
         std::unique_ptr<tracking::TrackingIngestService> tracking_service;
@@ -445,8 +416,7 @@ int main(int argc, char* argv[])
             // cli_parser already enforced data_dir is set when admin is
             // enabled. Constructing may throw AdminAuthStoreError (FATAL
             // boundary below).
-            admin_store =
-                std::make_shared<admin::AdminAuthStore>(config.admin.data_dir);
+            admin_store = std::make_shared<admin::AdminAuthStore>(config.admin.data_dir);
             // The hash-only identity + tracking schema (migration
             // 007_admin_identity): applied once here by the single owner before
             // any identity repository (admin read-side or tracking writer)
@@ -471,8 +441,7 @@ int main(int argc, char* argv[])
                           "tracking disabled, public server still starts"}});
         }
         else if (config.fingerprint.tracking_enabled && config.admin.enabled) {
-            tracking_hasher = std::make_unique<analytics::IdentityHasher>(
-                config.analytics_client_hash_salt);
+            tracking_hasher = std::make_unique<analytics::IdentityHasher>(config.analytics_client_hash_salt);
             if (!tracking_hasher->usable()) {
                 tracking_hasher.reset();
                 logger.warn("tracking_forced_off",
@@ -482,52 +451,38 @@ int main(int argc, char* argv[])
                               "disabled, public server still starts"}});
             }
             else {
-                const int busy_ms = static_cast<int>(
-                    config.fingerprint.tracking_busy_timeout_ms);
+                const int busy_ms = static_cast<int>(config.fingerprint.tracking_busy_timeout_ms);
                 tracking_visitor_repo =
-                    std::make_unique<storage::sql::SqlVisitorProfileRepository>(
-                        admin_store->path(), busy_ms);
+                    std::make_unique<storage::sql::SqlVisitorProfileRepository>(admin_store->path(), busy_ms);
                 tracking_fingerprint_repo =
-                    std::make_unique<storage::sql::SqlFingerprintRepository>(
-                        admin_store->path(), busy_ms);
-                tracking_ip_repo =
-                    std::make_unique<storage::sql::SqlIpAddressRepository>(
-                        admin_store->path(), busy_ms);
+                    std::make_unique<storage::sql::SqlFingerprintRepository>(admin_store->path(), busy_ms);
+                tracking_ip_repo = std::make_unique<storage::sql::SqlIpAddressRepository>(admin_store->path(), busy_ms);
                 tracking_event_repo =
-                    std::make_unique<storage::sql::SqlTrackingEventRepository>(
-                        admin_store->path(), busy_ms);
+                    std::make_unique<storage::sql::SqlTrackingEventRepository>(admin_store->path(), busy_ms);
                 fingerprint::RiskThresholds thresholds;
                 thresholds.medium = config.fingerprint.risk_medium;
                 thresholds.high = config.fingerprint.risk_high;
                 thresholds.critical = config.fingerprint.risk_critical;
-                tracking_analyzer =
-                    std::make_unique<fingerprint::SuspicionAnalyzer>(
-                        thresholds);
+                tracking_analyzer = std::make_unique<fingerprint::SuspicionAnalyzer>(thresholds);
                 tracking_queue =
-                    std::make_unique<tracking::BoundedTrackingQueue>(
-                        config.fingerprint.tracking_queue_capacity);
-                tracking_worker =
-                    std::make_unique<tracking::TrackingIngestWorker>(
-                        *tracking_queue,
-                        *tracking_visitor_repo,
-                        *tracking_fingerprint_repo,
-                        *tracking_ip_repo,
-                        *tracking_event_repo,
-                        *tracking_hasher,
-                        tracking_normalizer,
-                        *tracking_analyzer,
-                        url_shortener::app::LinkBackend::store(),
-                        tracking_clock,
-                        config.fingerprint.tracking_batch_size,
-                        std::chrono::milliseconds(
-                            config.fingerprint.tracking_flush_interval_ms));
+                    std::make_unique<tracking::BoundedTrackingQueue>(config.fingerprint.tracking_queue_capacity);
+                tracking_worker = std::make_unique<tracking::TrackingIngestWorker>(
+                    *tracking_queue,
+                    *tracking_visitor_repo,
+                    *tracking_fingerprint_repo,
+                    *tracking_ip_repo,
+                    *tracking_event_repo,
+                    *tracking_hasher,
+                    tracking_normalizer,
+                    *tracking_analyzer,
+                    url_shortener::app::LinkBackend::store(),
+                    tracking_clock,
+                    config.fingerprint.tracking_batch_size,
+                    std::chrono::milliseconds(config.fingerprint.tracking_flush_interval_ms));
                 tracking_worker->start();
-                tracking_service =
-                    std::make_unique<tracking::TrackingIngestService>(
-                        *tracking_queue);
+                tracking_service = std::make_unique<tracking::TrackingIngestService>(*tracking_queue);
                 tracking_service_ptr = tracking_service.get();
-                logger.info("tracking_enabled",
-                            {{"component", "url_shortener"}});
+                logger.info("tracking_enabled", {{"component", "url_shortener"}});
             }
         }
 
@@ -546,14 +501,12 @@ int main(int argc, char* argv[])
             // listener runs on its OWN io_context + dedicated thread (threat
             // model IMPL-3), so its login PBKDF2/SQLite never blocks the public
             // redirect fast path driven by this `io_context`.
-            admin_stack =
-                admin::AdminStack::create(config, backend, admin_store);
+            admin_stack = admin::AdminStack::create(config, backend, admin_store);
             admin_stack->run();
             // Never log the CSRF key (secret, T-146/R18); only the bind
             // address/port are non-secret.
             logger.info("admin_listener_started",
-                        {{"bind_address", config.admin.bind_address},
-                         {"port", std::to_string(config.admin.port)}});
+                        {{"bind_address", config.admin.bind_address}, {"port", std::to_string(config.admin.port)}});
 
             // Audit retention (Task 07.0, T-194). The broker's auth_audit_log
             // is deleted through a SEPARATE connection to the admin store so a
@@ -563,19 +516,16 @@ int main(int argc, char* argv[])
             // stack's audit repository (its own connection, mutex-serialized).
             // The job runs on its own dedicated thread (hourly), with small bounded
             // batches so a pass never blocks admin request handling.
-            admin_retention_auth_session = std::make_unique<soci::session>(
-                soci::sqlite3, admin_store->path());
+            admin_retention_auth_session = std::make_unique<soci::session>(soci::sqlite3, admin_store->path());
             *admin_retention_auth_session << "PRAGMA busy_timeout = 5000;";
-            admin_retention_auth_log = std::make_unique<AuthAuditLogRepository>(
-                *admin_retention_auth_session);
+            admin_retention_auth_log = std::make_unique<AuthAuditLogRepository>(*admin_retention_auth_session);
             constexpr std::size_t k_retention_batch = 500;
             admin_audit_retention_job =
-                std::make_unique<admin::AdminAuditRetentionJob>(
-                    admin_stack->auditRepository(),
-                    *admin_retention_auth_log,
-                    admin_stack->auditSink(),
-                    config.admin.admin_audit_retention_days,
-                    k_retention_batch);
+                std::make_unique<admin::AdminAuditRetentionJob>(admin_stack->auditRepository(),
+                                                                *admin_retention_auth_log,
+                                                                admin_stack->auditSink(),
+                                                                config.admin.admin_audit_retention_days,
+                                                                k_retention_batch);
             admin_audit_retention_job->start(std::chrono::hours(1));
 
             // Identity retention (Task 05.0, T-179): deletes aged tracking rows
@@ -585,22 +535,19 @@ int main(int argc, char* argv[])
             // per pass. Identity summaries are retained while referenced. The
             // flag floor (7 days) was enforced at startup by the CLI parser.
             admin_identity_retention_job =
-                std::make_unique<admin::IdentityRetentionJob>(
-                    admin_store->path(),
-                    admin_stack->auditSink(),
-                    config.admin.admin_identity_retention_days,
-                    k_retention_batch);
+                std::make_unique<admin::IdentityRetentionJob>(admin_store->path(),
+                                                              admin_stack->auditSink(),
+                                                              config.admin.admin_identity_retention_days,
+                                                              k_retention_batch);
             admin_identity_retention_job->start(std::chrono::hours(1));
         }
 
         if (fs::exists(uri_filename)) {
-            UriMapSingleton::getInstance().deserialize(
-                std::string(uri_filename));
+            UriMapSingleton::getInstance().deserialize(std::string(uri_filename));
             logger.info("data_loaded", {{"path", std::string(uri_filename)}});
         }
         else {
-            logger.info("data_file_missing",
-                        {{"path", std::string(uri_filename)}});
+            logger.info("data_file_missing", {{"path", std::string(uri_filename)}});
         }
 
         server.run();
@@ -610,11 +557,8 @@ int main(int argc, char* argv[])
 #else
         net::signal_set signals(io_context, SIGINT, SIGTERM);
 #endif
-        auto signal_handler = std::make_shared<
-            std::function<void(const boost::system::error_code&, int)>>();
-        *signal_handler =
-            [&](const boost::system::error_code& ec, int signal_number)
-        {
+        auto signal_handler = std::make_shared<std::function<void(const boost::system::error_code&, int)>>();
+        *signal_handler = [&](const boost::system::error_code& ec, int signal_number) {
             if (ec) {
                 return;
             }
@@ -622,7 +566,8 @@ int main(int argc, char* argv[])
             if (signal_number == SIGHUP) {
                 try {
                     server.reloadTlsContext();
-                } catch (const std::exception& ex) {
+                }
+                catch (const std::exception& ex) {
                     logger.error("tls_reload_failed", {{"error", ex.what()}});
                 }
                 signals.async_wait(*signal_handler);
@@ -644,17 +589,16 @@ int main(int argc, char* argv[])
             // before flushing the backend, so an in-flight import/export job
             // finishes or is cancelled while its service dependencies are still
             // alive (05.0/20; order per 02.0/12: stop -> drain jobs -> flush).
-            url_shortener::composition::shutdown_process_job_runtime(
-                std::chrono::seconds(30));
+            url_shortener::composition::shutdown_process_job_runtime(std::chrono::seconds(30));
             backend.flush();  // persist pending redirect counters before stop.
             io_context.stop();
         };
         signals.async_wait(*signal_handler);
 
         io_context.run();
-    } catch (const std::exception& e) {
-        auto logger =
-            url_shortener::observability::LoggerFactory::Component("main");
+    }
+    catch (const std::exception& e) {
+        auto logger = url_shortener::observability::LoggerFactory::Component("main");
         logger.fatal("unhandled_exception", {{"error", e.what()}});
         return 1;
     }

@@ -197,21 +197,52 @@ Namespaces provide a method for preventing name conflicts in large programs, and
 * Do not use a class simply to group static members, use a namespace and functions instead
 * Namespaces should have unique names based on the project name
 * C++11 inline namespaces can be particularly confusing because names aren't actually restricted to the namespace where they are declared. Avoid them if possible
-* In `*.cpp` files, prefer a `using` declaration or directive over enclosing function and method definitions in a `namespace { ... }` block, e.g. `using namespace url_shortener::admin;`. It keeps definitions at zero indentation and makes the file's dependencies explicit at the top. "Prefer" means the tooling warns and the developer decides: the `urlshortener-prefer-using-namespace` clang-tidy check (project plugin in `tools/clang_tidy_plugin/`, run through `tools/clang_tidy.sh`) reports a named namespace block that encloses function definitions; a developer who keeps the block on purpose silences it with `// NOLINT(urlshortener-prefer-using-namespace)` on the `namespace` line. Anonymous namespaces and `std` specializations are not reported
-* With such a `using`, define **methods** with the class qualifier (`int Widget::area() const`), and define **free functions** with the fully qualified name (`bool url_shortener::admin::isMutatingMethod(...)`). An unqualified free-function definition does not define the declared function: it silently declares a *new* function in the global namespace, and the build fails only at link time. A qualified definition also turns any signature mismatch with the header into a compile error instead of a silent overload. Enforced by `-Wmissing-prototypes` in `.clang-tidy` (`ExtraArgs`)
-* Prefer using-declarations (`using std::string`) to using-directives (`using namespace std`) for names from outside the project, especially the standard library and other large libraries: `<vector>` may interfere with vectors from OpenCV and other computer vision libraries
+
+The following four rules are mandatory. Each one is reported as a clang-tidy warning, see [Clang tooling, Namespace rules](clang_tooling.md#namespace-rules). A deliberate exception needs a `// NOLINT(<check>)` comment with a reason on the reported line.
+
+1. **Namespace blocks only in headers.** A named `namespace X { ... }` block may appear only in a `*.hpp` file. In a `*.cpp` file, do not open a named namespace: write the definitions with qualified names (rules 3-4 and the bullets below). Exceptions are unnamed namespaces for file-local code and `namespace std { ... }` for explicit specializations such as `std::hash<T>`. Enforced by `urlshortener-prefer-using-namespace` (project plugin).
+2. **C++17 nested namespace definitions.** Write `namespace url_shortener::admin { ... }`, never `namespace url_shortener { namespace admin { ... } }`. Enforced by `modernize-concat-nested-namespaces`.
+3. **Using-declarations for other namespaces.** In a `*.cpp` file, bring in each name from any namespace not declared in the paired header with a using-declaration at the top of the file, e.g. `using std::vector;`. A using-directive for such a namespace (`using namespace std;`, `using namespace ftxui;`) is not allowed, in any scope.
+4. **Using-directives only for the paired header.** A using-directive in a `*.cpp` file may name only a namespace declared in the paired header, which is the header with the same file stem (`admin_routes.cpp` → `admin_routes.hpp`), e.g. `using namespace url_shortener::admin;`. A namespace counts as declared there when the header opens it: `namespace url_shortener::admin { }` declares both `url_shortener` and `url_shortener::admin`. A `*.cpp` file without a paired header (`main.cpp`, tests) uses no using-directive at all. Rules 3 and 4 are enforced by `urlshortener-using-namespace-paired-header` (project plugin). It reports the forbidden directive; replacing qualified names written in the code body with using-declarations is checked in review.
+
+The plugin lives in `tools/clang_tidy_plugin/`; run clang-tidy through `tools/clang_tidy.sh` to load it.
+
+* With `using namespace X;` for the paired header's namespace, define **methods** with the class qualifier (`int Widget::area() const`), and define **free functions** with the fully qualified name (`bool url_shortener::admin::isMutatingMethod(...)`). An unqualified free-function definition does not define the declared function: it silently declares a *new* function in the global namespace, and the build fails only at link time. A qualified definition also turns any signature mismatch with the header into a compile error instead of a silent overload. Enforced by `-Wmissing-prototypes` in `.clang-tidy` (`ExtraArgs`)
+* Namespace aliases (`namespace http = boost::beast::http;`) are not namespace blocks and are allowed in `*.cpp` files
 * Never use `using` declarations or directives at namespace scope in header files (`*.h`, `*.hpp`): every file that includes the header inherits them. Type aliases (`using Name = Type;`) and class-member using-declarations (inheriting constructors `using Base::Base;`, `using Base::method;`) are not affected. Enforced at global scope by the `google-global-names-in-headers` clang-tidy check; a `using` inside a `namespace` block in a header is caught only in review
 
 Examples:
+
+```C++
+// @file: export_routes.hpp
+namespace url_shortener::admin  // rule 2: one C++17 nested namespace definition
+{
+class ExportRoutes
+{
+public:
+    std::string describe() const;  // headers qualify names, no using
+};
+
+bool isMutatingMethod(boost::beast::http::verb method);
+}  // namespace url_shortener::admin
+```
 
 ```C++
 // @file: export_routes.cpp
 #include "url_shortener/admin/export_routes.hpp"
 
 #include <string>
+#include <vector>
 
-using namespace url_shortener::admin;
-using std::string;
+using namespace url_shortener::admin;  // rule 4: declared in the paired header
+using std::string;                     // rule 3: names from other namespaces
+using std::vector;
+
+namespace
+{
+// File-local helper: an unnamed namespace is allowed
+vector<string> splitPath(const string& path);
+}  // namespace
 
 // Method: the class qualifier is enough
 string ExportRoutes::describe() const
@@ -227,12 +258,16 @@ bool url_shortener::admin::isMutatingMethod(boost::beast::http::verb method)
 ```
 
 ```C++
-// Do not use in a header:
-using namespace std;
-using std::string;
+// Not allowed in a .cpp file:
+namespace url_shortener::admin  // rule 1: namespace block outside a header
+{
+}
+using namespace std;            // rules 3-4: std is not declared in the paired header
 
-// Use instead: qualify names in headers
-std::string describe() const;
+// Not allowed in a header:
+namespace url_shortener { namespace admin {  // rule 2: use url_shortener::admin
+using std::string;                           // no using at namespace scope in headers
+} }
 ```
 
 * When definitions in a `.cpp` file do not need to be referenced outside that file, give them internal linkage by placing them in an unnamed namespace or declaring them static

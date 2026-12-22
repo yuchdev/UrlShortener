@@ -52,7 +52,7 @@ enum class ExportResultAccess : uint8_t
  * meanwhile. @ref writing lets a second concurrent reader fail closed instead
  * of writing a duplicate row while the first reader's append is in flight.
  */
-enum class TerminalAuditClaim
+enum class TerminalAuditClaim : uint8_t
 {
     ///< The id is unknown/evicted: there is nothing to audit. The caller treats
     ///< this as "settled" (the record is already gone; no row is owed).
@@ -68,7 +68,7 @@ enum class TerminalAuditClaim
     ///< body) until that append settles.
     writing,
 
-    ///< The caller now owns the write: it must append the row, then call
+    ///< The caller now owns the writing: it must append the row, then call
     ///< @ref ExportJobRegistry::settleTerminalAudit with the append's success.
     claimed
 };
@@ -131,7 +131,7 @@ public:
      * id overwrites its owner/permission/command and resets its terminal-audit
      * latch but does not change its eviction position (export ids are unique
      * per submit, so this is only a defensive overwrite).
-     * @param job_id The `j-`-prefixed job id returned by the submit; must be
+     * @param job_id The `j-`-prefixed job id returned by submit; must be
      * non-empty.
      * @param command The submitting command name (`export.analytics`,
      * `export.events` or `link.export`), used as the `<command>.completed` /
@@ -170,7 +170,7 @@ public:
     /**
      * @brief Begins the one-shot terminal-audit write for @p job_id (D4),
      * transitioning the latch `none -> writing` under the registry mutex and
-     * returning whether the caller now owns the append.
+     * returning whether the caller now owns the appending.
      *
      * The first caller to observe a job in a terminal state transitions the
      * latch to `writing`, receives the recorded command name (for the
@@ -227,8 +227,8 @@ private:
     /**
      * @brief Three-state terminal-audit latch for one job (D4).
      *
-     * `none` -> `writing` (a reader claimed the append) -> `written` (the
-     * append succeeded). A failed append reverts `writing` -> `none` so the
+     * `none` -> `writing` (a reader claimed append) -> `written` (append succeeded).
+     * A failed append reverts `writing` -> `none` so the
      * next read retries the row; the row is thus appended exactly once and only
      * after a successful write (close-review L1 fix).
      */
@@ -293,9 +293,9 @@ private:
  *
  * This guard closes that window: construct it immediately after a `claimed`
  * result; call @ref markAppended with the append's success before the normal
- * return. On destruction it settles the latch with the last value given to
+ * return. On destruction, it settles the latch with the last value given to
  * @ref markAppended (default `false`). So on the normal path it settles
- * `true`/`false` exactly as the append reported, and on an exception between
+ * `true`/`false` exactly as the appending reported, and on an exception between
  * the claim and @ref markAppended it settles `false` — reverting the latch to
  * `none` so the owner's next read re-claims and retries (a transient, retryable
  * `503` instead of a permanently pinned one).

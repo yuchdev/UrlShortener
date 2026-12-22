@@ -1,7 +1,7 @@
+#include "url_shortener/admin/commands/admin_command_registration.hpp"
+
 #include <string>
 #include <vector>
-
-#include "url_shortener/admin/commands/admin_command_registration.hpp"
 
 #include "url_shortener/admin/commands/analytics_commands.hpp"
 #include "url_shortener/admin/commands/audit_commands.hpp"
@@ -30,10 +30,7 @@ void registerAdminCommands(commands::CommandRegistry& registry,
     descriptor.permission = commands::Permission::read;
     descriptor.kind = commands::ExecutionKind::sync;
     descriptor.mutating = false;
-    descriptor.handler =
-        [](commands::CommandContext& ctx,
-           const commands::ArgsView&) -> commands::CommandResult
-    {
+    descriptor.handler = [](commands::CommandContext& ctx, const commands::ArgsView&) -> commands::CommandResult {
         // Identity comes straight from the session-derived caller (the registry
         // authorized `read` before the handler ran). `permissions[]` is a
         // derived UI hint from the role (ADR 0004 §5), never a backend
