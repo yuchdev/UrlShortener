@@ -19,7 +19,7 @@
 # readability-trailing-comma (recent clang-tidy, e.g. CLion's bundled one): a
 # trailing comma after the last enumerator or initializer is optional
 # urlshortener-*: project checks from the plugin in tools/clang_tidy_plugin/,
-# enabled by "*" when clang-tidy runs through tools/clang_tidy.sh (which passes
+# enabled by "*" when clang-tidy runs through tools/clang_tidy.py (which passes
 # --load). Without the plugin they are simply absent.
 Checks: "*,\
   -google-readability-todo,\

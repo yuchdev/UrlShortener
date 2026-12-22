@@ -1,6 +1,6 @@
 # Clang-tidy manual tools
 
-Use `tools/clang_tidy.sh` with `--fix` for one file, or LLVM's `run-clang-tidy` script for a directory.
+Use `tools/clang_tidy.py` with `--fix` for one file, or LLVM's `run-clang-tidy` script for a directory.
 First, though, you need a compile database that covers the project's own files: the existing ones
 don't. Every check and option is explained in [clang_tooling.md](clang_tooling.md).
 
@@ -28,11 +28,20 @@ Configuring is enough; you don't need to build it. You also need the plugin buil
 ## 1. A single file
 
 ```bash
-tools/clang_tidy.sh -p cmake-build-tidy --fix --format-style=file src/admin/http/admin_auth_endpoints.cpp
+python3 tools/clang_tidy.py -p cmake-build-tidy --fix --format-style=file src/admin/http/admin_auth_endpoints.cpp
 ```
 
-- `--fix` applies every fix clang-tidy suggests for the enabled checks.
+- `--fix` applies every fix clang-tidy suggests for the enabled checks. `tools/clang_tidy.py` does it in
+  passes: export the fixes, apply them with `clang-apply-replacements`, run again, until no fix is left
+  (at most `--passes=N`, default 5). One pass is not enough when fixes overlap: clang-tidy then drops one
+  of them, and a fix can enable another (`modernize-concat-nested-namespaces` first merges the head, then
+  `urlshortener-prefer-using-namespace` can rewrite the block).
+- It prints progress every 15 seconds and a summary per pass; the last pass lists the warnings that have
+  no automatic fix.
+- If a pass leaves the file with new compiler errors, the script restores the files of that pass and
+  exits with 1.
 - `--format-style=file` runs clang-format, using `.clang-format`, on the code around each fix.
+- `--export-fixes` cannot be combined with `--fix` here; for a review-first run, see the last section.
 - Without a header filter, `clang-tidy` skips all warnings and fixes in headers. Adding
   `--header-filter='.*/include/url_shortener/.*'` covers **every project header the file includes**,
   not only its paired header. For `admin_auth_endpoints.cpp` that means 16 headers. To limit the run to
@@ -47,7 +56,7 @@ over every file in the database.
 ```bash
 run-clang-tidy-mp-17 'src/admin/' \
   -p cmake-build-tidy \
-  -clang-tidy-binary "$PWD/tools/clang_tidy.sh" \
+  -clang-tidy-binary "$PWD/tools/clang_tidy.py" \
   -clang-apply-replacements-binary clang-apply-replacements-mp-17 \
   -fix -format -style=file -j8
 ```
@@ -64,7 +73,7 @@ run-clang-tidy-mp-17 'src/admin/' \
 ```bash
 run-clang-tidy-mp-17 'src/admin/' \
   -p cmake-build-tidy \
-  -clang-tidy-binary "$PWD/tools/clang_tidy.sh" \
+  -clang-tidy-binary "$PWD/tools/clang_tidy.py" \
   -clang-apply-replacements-binary clang-apply-replacements-mp-17 \
   -fix -format -style=file -j8 \
   -checks='-*,modernize-concat-nested-namespaces,llvm-namespace-comment'
@@ -77,7 +86,7 @@ The `-checks` value is **appended** to the `Checks` list in `.clang-tidy`; it do
 - Naming a check that `.clang-tidy` disables (e.g. `-checks='google-build-using-namespace'`) turns it
   back **on**.
 
-Spelling: `tools/clang_tidy.sh` (step 1) takes `--checks=` and `--header-filter=`; `run-clang-tidy`
+Spelling: `tools/clang_tidy.py` (step 1) takes `--checks=` and `--header-filter=`; `run-clang-tidy`
 takes `-checks=` and `-header-filter=`.
 
 ## What to watch for
@@ -88,8 +97,10 @@ takes `-checks=` and `-header-filter=`.
 - **Overlapping fixes.** When two checks fix the same code, the result can be wrong. Example:
   `modernize-concat-nested-namespaces` together with `llvm-namespace-comment` leaves a stray
   `// namespace demo` comment after the merged namespace. Run once, review `git diff`, then run again.
-- **Fixes without an automatic solution.** The `urlshortener-*` plugin checks, `-Wmissing-prototypes`
-  and several others only warn; fix those by hand.
+- **Fixes without an automatic solution.** `urlshortener-using-namespace-paired-header`,
+  `-Wmissing-prototypes` and several others only warn; fix those by hand.
+  `urlshortener-prefer-using-namespace` fixes a block only when the rewrite is certainly safe (see
+  [clang_tooling.md](clang_tooling.md#project-clang-tidy-plugin)); otherwise it only warns.
 - **Renames across files.** `readability-identifier-naming` renames only in the files the run covers.
   A renamed header declaration leaves other `.cpp` files using the old name, and the build breaks.
   Either cover all users in one `run-clang-tidy` run, or exclude the check
@@ -105,7 +116,7 @@ Export the fixes instead of applying them, check every `FilePath` in the YAML, t
 fix_dir=$(mktemp -d cmake-build-tidy/fixes.XXXXXX)
 run-clang-tidy-mp-17 'src/admin/' \
   -p cmake-build-tidy \
-  -clang-tidy-binary "$PWD/tools/clang_tidy.sh" \
+  -clang-tidy-binary "$PWD/tools/clang_tidy.py" \
   -export-fixes "$fix_dir/fixes.yaml"
 grep 'FilePath' "$fix_dir/fixes.yaml" | sort -u      # every target must be in scope
 clang-apply-replacements-mp-17 --format --style=file "$fix_dir"

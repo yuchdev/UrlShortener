@@ -1,6 +1,7 @@
 #include "url_shortener/admin/commands/admin_command_registration.hpp"
 
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "url_shortener/admin/commands/analytics_commands.hpp"
@@ -9,20 +10,18 @@
 #include "url_shortener/admin/commands/identity_commands.hpp"
 #include "url_shortener/admin/commands/user_commands.hpp"
 #include "url_shortener/admin/service/admin_auth_service.hpp"
+#include "url_shortener/commands/arg_spec.hpp"
 #include "url_shortener/commands/command_descriptor.hpp"
 #include "url_shortener/commands/command_registry.hpp"
 #include "url_shortener/core/utils.hpp"
 #include "url_shortener/security/control_set.hpp"
 
-namespace url_shortener
-{
-namespace admin
-{
+using namespace url_shortener::admin;
 
-void registerAdminCommands(commands::CommandRegistry& registry,
-                           const AdminRuntimeServices& services,
-                           AdminAnalyticsService* analytics_service,
-                           const ExportCommandDeps* export_deps)
+void url_shortener::admin::registerAdminCommands(commands::CommandRegistry& registry,
+                                                 const AdminRuntimeServices& services,
+                                                 AdminAnalyticsService* analytics_service,
+                                                 const ExportCommandDeps* export_deps)
 {
     commands::CommandDescriptor descriptor;
     descriptor.name = "auth.me";
@@ -144,6 +143,3 @@ void registerAdminCommands(commands::CommandRegistry& registry,
         registerExportCommands(registry, *export_deps);
     }
 }
-
-}  // namespace admin
-}  // namespace url_shortener

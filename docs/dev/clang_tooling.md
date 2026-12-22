@@ -30,7 +30,7 @@ This document explains every setting in the repository's [`.clang-format`](../..
 | Tool | Version | Notes |
 |---|---|---|
 | `clang-format` | 17 | `clang-format-mp-17` on MacPorts. Older versions reject `InsertBraces` (added in 15). |
-| `clang-tidy` | 17 | Run through [`tools/clang_tidy.sh`](../../tools/clang_tidy.sh) to load the project plugin. IDEs may bundle a newer clang-tidy (CLion does) with checks 17 lacks; `.clang-tidy` disables those by name where needed (e.g. `-readability-trailing-comma`), and 17 ignores names it does not know. |
+| `clang-tidy` | 17 | Run through [`tools/clang_tidy.py`](../../tools/clang_tidy.py) to load the project plugin (`tools/clang_tidy.sh` is a wrapper for it). IDEs may bundle a newer clang-tidy (CLion does) with checks 17 lacks; `.clang-tidy` disables those by name where needed (e.g. `-readability-trailing-comma`), and 17 ignores names it does not know. |
 | clang-tidy plugin | built against the same LLVM as `clang-tidy` | [`tools/clang_tidy_plugin/`](../../tools/clang_tidy_plugin/); see [Project clang-tidy plugin](#project-clang-tidy-plugin). |
 
 ## clang-format
@@ -376,13 +376,13 @@ are checked. All of them are warnings (`WarningsAsErrors: ''`). Rules 1, 3 and 4
 
 Checks that clang-tidy does not provide are implemented in a plugin, built separately from the main
 project and loaded with `clang-tidy --load=<plugin>`. A `.clang-tidy` file cannot load plugins, so
-[`tools/clang_tidy.sh`](../../tools/clang_tidy.sh) wraps clang-tidy and passes `--load`; `*` in `Checks`
+[`tools/clang_tidy.py`](../../tools/clang_tidy.py) wraps clang-tidy and passes `--load`; `*` in `Checks`
 then enables the plugin checks. Without the plugin they are simply absent and nothing fails.
 
 <!-- table:clang-tidy-plugin -->
 | Check | Option | Default | Effect | Reason |
 |---|---|---|---|---|
-| `urlshortener-prefer-using-namespace` | - | - | Warns on every outermost named `namespace … { }` block in a `.cpp` file, including inline namespaces, once per block; `namespace a::b { }` is reported as `a::b`. Not reported: unnamed namespaces, namespaces in `IgnoredNamespaces`, headers (the translation unit's main file is `.h`/`.hpp`/`.hh`/`.hxx`). | C++ Coding Standard, Namespaces, rule 1 (namespace blocks only in headers) |
+| `urlshortener-prefer-using-namespace` | - | - | Warns on every outermost named `namespace … { }` block in a `.cpp` file, including inline namespaces, once per block; `namespace a::b { }` is reported as `a::b`. Not reported: unnamed namespaces, namespaces in `IgnoredNamespaces`, headers (the translation unit's main file is `.h`/`.hpp`/`.hh`/`.hxx`). **Fix-it**, offered only when the rewrite is meaning-preserving: the head is one C++17 nested name (`namespace a::b`) declared in the paired header, and the block holds only definitions of methods, free functions, function templates and variables declared outside the `.cpp` file, whose leading types still resolve at global scope. The head becomes `using namespace a::b;` (omitted when present), the closing brace and its comment are removed, and free functions and variables get the `a::b::` qualifier. | C++ Coding Standard, Namespaces, rule 1 (namespace blocks only in headers) |
 | `urlshortener-prefer-using-namespace` | `IgnoredNamespaces` | `std` | Semicolon-separated outermost namespaces never reported. | Explicit specializations such as `std::hash<T>` must be written inside `namespace std` |
 | `urlshortener-using-namespace-paired-header` | - | - | Warns on a using-directive in a `.cpp` file, at any scope, whose namespace is not declared in the paired header. The paired header is any header with the same file stem (`admin_routes.cpp` → `admin_routes.hpp`). A namespace counts as declared when one of its declarations is in that header, so `namespace a::b { }` declares `a` and `a::b`. A `.cpp` file without a paired header (`main.cpp`, tests) may use no using-directive. Implicit directives for unnamed namespaces are ignored. | C++ Coding Standard, Namespaces, rules 3 and 4 (using-declarations for other namespaces; using-directives only for the paired header) |
 
@@ -395,11 +395,13 @@ cmake -S tools/clang_tidy_plugin -B cmake-build-tidy-plugin -G Ninja \
 cmake --build cmake-build-tidy-plugin
 ```
 
-**Run:** use `tools/clang_tidy.sh` exactly like `clang-tidy`. Overrides: `URL_SHORTENER_CLANG_TIDY`
-(clang-tidy binary) and `URL_SHORTENER_TIDY_PLUGIN` (plugin path).
+**Run:** use `tools/clang_tidy.py` exactly like `clang-tidy`; with `--fix` it runs a multi-pass fix loop
+(see [clang_commands.md](clang_commands.md#1-a-single-file)). Overrides: `URL_SHORTENER_CLANG_TIDY`
+(clang-tidy binary), `URL_SHORTENER_TIDY_PLUGIN` (plugin path) and
+`URL_SHORTENER_CLANG_APPLY_REPLACEMENTS` (used by `--fix`).
 
 **CLion:** Settings → Languages & Frameworks → C/C++ → Clang-Tidy → *Use external Clang-Tidy* →
-`tools/clang_tidy.sh`. CLion's bundled clang-tidy cannot load plugins.
+`tools/clang_tidy.py` (or `tools/clang_tidy.sh`, which calls it). CLion's bundled clang-tidy cannot load plugins.
 
 **Adding a check:** add the check class and its `registerCheck<…>("urlshortener-…")` line to the plugin,
 add its rows (and any `Options.get` options) to the plugin table above, and reference the standard rule.
