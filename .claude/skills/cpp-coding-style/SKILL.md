@@ -44,25 +44,27 @@ directory, and the current targeted diff. A configured build directory such as
 `cmake-build-debug` must contain `compile_commands.json`; use the build directory
 that actually contains the database for the affected configuration.
 
-Format only the selected files, then use the project wrapper and compilation
-database for diagnostics:
+Format only the selected files, then use the project Python wrapper and
+compilation database for diagnostics:
 
 ```bash
 clang-format-mp-17 --dry-run --Werror path/to/file.cpp
 clang-format-mp-17 -i path/to/file.cpp
-tools/clang_tidy.sh -p cmake-build-debug path/to/file.cpp
+python3 tools/clang_tidy.py -p cmake-build-debug path/to/file.cpp
 ```
 
 The wrapper loads the project clang-tidy plugin when it is present. Verify that
-the project check is enabled with `tools/clang_tidy.sh -list-checks` and confirm
+the project check is enabled with `python3 tools/clang_tidy.py -list-checks` and confirm
 `urlshortener-prefer-using-namespace` appears. If the wrapper warns that the
 plugin is missing, or that check is absent, do not report the run as complete:
 the project-specific coverage is missing. Do not silently substitute a bundled
 or mismatched clang-tidy. The plugin and clang-tidy must be built against the same
 LLVM version; the build instructions are in `docs/dev/clang_tooling.md`.
-On Windows, run the wrapper from Git Bash or WSL when available; if that is not
-possible, report that project-plugin coverage could not be run rather than
-claiming a direct clang-tidy invocation is equivalent.
+Use `python3` for direct CLI calls on POSIX, Git Bash, or WSL. CLion and
+`run-clang-tidy.py` launch the configured executable directly, so the script
+must have an executable bit and usable shebang; do not assume `python3` CLI
+syntax is interchangeable with IDE configuration. See
+[`docs/dev/clang_commands.md`](../../../docs/dev/clang_commands.md) for details.
 
 If the compilation database is absent, stale, or does not include a selected
 translation unit, stop and identify that limitation rather than guessing compiler
@@ -93,7 +95,7 @@ empty fixes directory for each pass):
 
 ```bash
 fix_dir=$(mktemp -d cmake-build-debug/cpp-style-fixes.XXXXXX)
-tools/clang_tidy.sh -p cmake-build-debug \
+python3 tools/clang_tidy.py -p cmake-build-debug \
   -export-fixes="$fix_dir/file.yaml" \
   path/to/file.cpp
 # Inspect the YAML and verify every FilePath is in the approved scope first.
@@ -101,7 +103,7 @@ clang-apply-replacements-mp-17 --format --style=file \
   "$fix_dir"
 clang-format-mp-17 -i path/to/file.cpp
 clang-format-mp-17 --dry-run --Werror path/to/file.cpp
-tools/clang_tidy.sh -p cmake-build-debug path/to/file.cpp
+python3 tools/clang_tidy.py -p cmake-build-debug path/to/file.cpp
 # Remove only this run's exported file and directory after review.
 rm -f "$fix_dir/file.yaml" && rmdir "$fix_dir"
 ```
@@ -125,7 +127,7 @@ To isolate the check for diagnosis, use the affected translation unit and its
 real compilation database:
 
 ```bash
-tools/clang_tidy.sh -p cmake-build-debug \
+python3 tools/clang_tidy.py -p cmake-build-debug \
   --checks=-*,modernize-concat-nested-namespaces path/to/file.cpp
 ```
 
@@ -146,7 +148,9 @@ only when the inspection provides a deterministic, semantics-preserving fix and
 all affected files are in scope. Re-run the inspections and review the diff.
 
 For clang-tidy diagnostics inside CLion, configure **Use external Clang-Tidy** to
-`tools/clang_tidy.sh` as described in `docs/dev/clang_tooling.md`; CLion's bundled
+`tools/clang_tidy.py` as described in `docs/dev/clang_commands.md`. CLion launches
+the script directly, so it requires an executable script/launcher; direct CLI
+calls can use `python3` regardless of the executable bit. CLion's bundled
 clang-tidy cannot load the project plugin. Do not claim plugin coverage when the
 external wrapper/check is not active. CLion versions and inspections vary, so
 record the version and do not assume every warning has a batch fix.

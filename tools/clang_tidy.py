@@ -3,9 +3,12 @@
 
 Use it exactly like clang-tidy; all arguments are passed through and the
 project plugin (tools/clang_tidy_plugin: urlshortener-prefer-using-namespace,
-urlshortener-using-namespace-paired-header) is loaded with --load. Point the
-IDE at this script to see the project checks inline (CLion: Settings >
-Languages & Frameworks > C/C++ > Clang-Tidy > "Use external Clang-Tidy").
+urlshortener-using-namespace-paired-header) is loaded with --load. Direct CLI
+calls can use `python3 tools/clang_tidy.py ...` even when this file is not
+executable. CLion and run-clang-tidy launch the configured binary directly, so
+they require an executable script/launcher and a usable shebang. See
+docs/dev/clang_commands.md for the manual CLI, review-first, CLion, and MCP
+workflows.
 
 With --fix (or -fix) the script runs its own fix loop instead of clang-tidy's
 single pass, because fixes from different checks can overlap (clang-tidy then
@@ -15,12 +18,16 @@ drops one of them) and one fix can enable another:
   2. stop when no replacement is left;
   3. back up every file the replacements touch, apply them with
      clang-apply-replacements (formatted when --format-style is given);
-  4. if the next pass finds compiler errors the previous one did not have,
-     restore the backups and stop with exit code 1;
+  4. if the next pass reports more compiler errors than the previous pass,
+     restore that preceding pass's backups and stop with exit code 1;
   5. repeat, at most --passes=N times (default 5).
 
 The final pass prints the warnings that remain (those without an automatic
-fix). Examples:
+fix). The rollback compares error counts between adjacent passes; it cannot
+prove that a fix compiles or preserves behavior, so build and test after
+refactorings. `--fix-errors` bypasses the initial compiler-error guard and is
+not intended for routine cleanup. `--export-fixes` is review-only and cannot
+be combined with `--fix` in this wrapper. Examples:
 
   python3 tools/clang_tidy.py -p cmake-build-tidy --fix --format-style=file \\
       src/admin/commands/admin_command_registration.cpp
@@ -28,6 +35,8 @@ fix). Examples:
 
 For a directory use LLVM's run-clang-tidy with
 -clang-tidy-binary "$PWD/tools/clang_tidy.py" (see docs/dev/clang_commands.md).
+The runner needs the wrapper to be executable; do not assume the direct
+`python3` invocation shown above satisfies that executable requirement.
 
 Environment overrides:
   URL_SHORTENER_CLANG_TIDY                 clang-tidy binary (default: the

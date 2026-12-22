@@ -31,7 +31,7 @@ Strip a leading `Clang-Tidy:` / `Clang-Format:` / `Clang:` and surrounding quote
    are aliases: all of them must be handled.
 2. Otherwise reproduce it. Write a minimal probe `.cpp` in the scratchpad, copy
    `.clang-tidy` next to it, and run
-   `tools/clang_tidy.sh <probe>.cpp -- -std=c++17`. The check name is printed in
+   `python3 tools/clang_tidy.py <probe>.cpp -- -std=c++17`. The check name is printed in
    brackets. Copying the config matters: `--checks=` on the command line overrides
    the `Checks` list and gives misleading results.
 3. If LLVM 17 (`clang-tidy-mp-17 --checks='*' --list-checks`) does not have a

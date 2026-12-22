@@ -30,7 +30,7 @@ This document explains every setting in the repository's [`.clang-format`](../..
 | Tool | Version | Notes |
 |---|---|---|
 | `clang-format` | 17 | `clang-format-mp-17` on MacPorts. Older versions reject `InsertBraces` (added in 15). |
-| `clang-tidy` | 17 | Run through [`tools/clang_tidy.py`](../../tools/clang_tidy.py) to load the project plugin (`tools/clang_tidy.sh` is a wrapper for it). IDEs may bundle a newer clang-tidy (CLion does) with checks 17 lacks; `.clang-tidy` disables those by name where needed (e.g. `-readability-trailing-comma`), and 17 ignores names it does not know. |
+| `clang-tidy` | 17 | Run through [`tools/clang_tidy.py`](../../tools/clang_tidy.py) to load the project plugin. Direct CLI calls use `python3 tools/clang_tidy.py`; CLion and `run-clang-tidy.py` launch it directly and require an executable script/launcher. IDEs may bundle a newer clang-tidy (CLion does) with checks 17 lacks; `.clang-tidy` disables those by name where needed (e.g. `-readability-trailing-comma`), and 17 ignores names it does not know. See [manual commands and IDE workflows](clang_commands.md). |
 | clang-tidy plugin | built against the same LLVM as `clang-tidy` | [`tools/clang_tidy_plugin/`](../../tools/clang_tidy_plugin/); see [Project clang-tidy plugin](#project-clang-tidy-plugin). |
 
 ## clang-format
@@ -401,7 +401,9 @@ cmake --build cmake-build-tidy-plugin
 `URL_SHORTENER_CLANG_APPLY_REPLACEMENTS` (used by `--fix`).
 
 **CLion:** Settings → Languages & Frameworks → C/C++ → Clang-Tidy → *Use external Clang-Tidy* →
-`tools/clang_tidy.py` (or `tools/clang_tidy.sh`, which calls it). CLion's bundled clang-tidy cannot load plugins.
+`tools/clang_tidy.py`. CLion launches the script directly, so it must be executable and the IDE process
+must inherit the matching plugin/tool environment. CLion's bundled clang-tidy cannot load a project plugin
+built for another LLVM version. See [manual commands and IDE workflows](clang_commands.md).
 
 **Adding a check:** add the check class and its `registerCheck<…>("urlshortener-…")` line to the plugin,
 add its rows (and any `Options.get` options) to the plugin table above, and reference the standard rule.
